@@ -48,3 +48,15 @@ yt-dlp, FFmpeg and Deno are in `tools/` in the data folder, one folder for each 
 Velopack makes them, and updates the app from the releases on GitHub. `scripts/packages/pack.ps1` is for Windows, `pack.sh` for Linux and macOS. The Windows version uses the .NET that is installed, and setup gets it when it is missing. The others bring their own. `.github/workflows/build.yml` installs, uses, updates and removes every package on a clean machine (`scripts/try`). `release.yml` publishes when a tag is pushed.
 
 On Windows the command line is `odd-downloader.exe`, next to the app. On Linux and macOS it is the app itself, with `cli` as the first word.
+
+## Measured
+
+On a clean Windows computer of GitHub Actions, both apps with `scripts/try/measure.ps1`, 45 seconds after they started, twice:
+
+| | OddDownloader 0.1.0 | OddSnap |
+| --- | --- | --- |
+| Installer for most PCs | 14.4 MB | 18.0 MB |
+| Memory of its own, idle | 51 and 37 MB | 45 and 45 MB |
+| Processor, idle | 0.0 % | 0.0 % |
+
+From start to a window that can be used takes about 0.6 seconds there, and 2.7 the first time (`OddDownloader.exe --check-start`). The helpers are not in the installer: they are up to 170 MB to download, and about 330 MB on the disk.

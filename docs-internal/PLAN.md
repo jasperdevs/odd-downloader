@@ -7,9 +7,9 @@ Where this stands, so that somebody else can go on from the repository alone. Wh
 | Engine and command line, with tests against recorded yt-dlp output | done |
 | The window on Windows, Linux and macOS, with pictures of every page from the tests | done |
 | Logo, icons | done |
-| Packages for six kinds of computer, each installed, used, updated and removed on the Actions | in progress |
-| Website in `site/`, published to `docs/` | open |
-| README, comparison, blog posts | open |
+| Packages for six kinds of computer, each installed, used, updated and removed on the Actions | done |
+| Website in `site/`, published to `docs/` | live |
+| README, comparison, blog posts | done |
 | First release, v0.1.0 | open |
 
 ## After the first version
