@@ -20,6 +20,7 @@ internal static partial class AppSystem
 
     public static void Copy(string text)
     {
+        LastCopied = text;
         try { System.Windows.Clipboard.SetDataObject(text, true); }
         catch (ExternalException e) { Log.Write("WARN", "clipboard", "Could not copy.", e); }
     }
@@ -44,6 +45,9 @@ internal static partial class AppSystem
         if (Path.GetDirectoryName(path) is { } folder && Directory.Exists(folder))
             Open(folder);
     }
+
+    /// <summary>Windows asks first when a place has no Recycle Bin, such as a stick.</summary>
+    private static void SendToTrash(string file) => OddSnap.Native.RecycleBin.Send(file);
 
     /// <summary>The PC does not go to sleep until this is disposed. The screen may.</summary>
     public static IDisposable KeepAwake() => new Awake();

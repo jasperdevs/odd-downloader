@@ -28,6 +28,31 @@ public static class PassedOn
         ["-f"] = "--format", ["-S"] = "--format-sort", ["-N"] = "--concurrent-fragments", ["-R"] = "--retries", ["-4"] = "--force-ipv4", ["-6"] = "--force-ipv6",
     };
 
+    /// <summary>The same for one line of text, as it is typed into a terminal: spaces separate, and quotes keep together.</summary>
+    public static bool TryRead(string text, out IReadOnlyList<string> options, out string problem)
+    {
+        (options, problem) = ([], "");
+        try { options = Read(Split(text)); return true; }
+        catch (FormatException e) { problem = e.Message; return false; }
+    }
+
+    private static List<string> Split(string text)
+    {
+        var words = new List<string>();
+        var word = new System.Text.StringBuilder();
+        var (quote, isWord) = ('\0', false);
+        foreach (var c in text)
+        {
+            if (quote != '\0') { if (c == quote) quote = '\0'; else word.Append(c); }
+            else if (c is '"' or '\'') (quote, isWord) = (c, true);
+            else if (char.IsWhiteSpace(c)) { if (isWord) { words.Add(word.ToString()); word.Clear(); isWord = false; } }
+            else { word.Append(c); isWord = true; }
+        }
+        if (quote != '\0') throw new FormatException($"A {quote} is missing at the end.");
+        if (isWord) words.Add(word.ToString());
+        return words;
+    }
+
     /// <summary>The options as yt-dlp gets them. Throws a FormatException that says which one can't be passed on.</summary>
     public static List<string> Read(IReadOnlyList<string> typed)
     {

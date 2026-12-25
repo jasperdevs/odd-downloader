@@ -8,14 +8,19 @@ Made from the commands themselves. Don't edit it by hand.
 |---|---|
 | [`get`](#get) | Downloads videos, playlists, or only their sound. |
 | [`info`](#info) | Shows what a link leads to: sizes, chapters, and subtitles. |
+| [`search`](#search) | Looks for videos by words, and shows their links. |
+| [`convert`](#convert) | Makes another kind of file from videos and sounds you have. |
 | [`queue`](#queue) | Shows the list of the window. |
 | [`add`](#add) | Puts videos into the list of the window, which gets them when it is open. |
 | [`pause`](#pause) | Pauses these downloads in the list of the window, or all of them. |
 | [`resume`](#resume) | Goes on with them. With a number it also tries again what did not work. |
 | [`first`](#first) | Puts a download at the front of the list. |
 | [`remove`](#remove) | Takes downloads off the list. Finished files stay. |
-| [`clear`](#clear) | Takes everything that is over off the list. The files stay. |
+| [`clear`](#clear) | Takes what is finished off the list. The files stay. |
+| [`follow`](#follow) | Gets what is new in a playlist or a channel from now on, and shows what you follow. |
+| [`unfollow`](#unfollow) | Stops to follow. The files stay. |
 | [`forget`](#forget) | Forgets what was downloaded before. The files stay. |
+| [`presets`](#presets) | Shows your presets, or takes the choices of one for the window. |
 | [`settings`](#settings) | Shows all settings, shows one, or changes one. |
 | [`open`](#open) | Opens the window, with these links in it. |
 | [`update`](#update) | Gets the newest OddDownloader and the newest helpers. |
@@ -36,16 +41,24 @@ odddownloader get LINK...
 
 | Option | |
 |---|---|
-| `--audio mp3\|m4a\|original` | only the sound |
+| `--audio mp3\|m4a\|opus\|flac\|wav\|original` | only the sound |
+| `--audio-quality NUMBER` | kilobits per second, such as 192. Without it, the best |
 | `--quality HEIGHT` | at most this size, such as 720. best is the largest there is |
+| `--format mp4\|mkv\|webm` | what kind of video file. MP4 plays everywhere |
+| `--preset NAME` | the choices that you have saved under this name |
 | `-o, --output PATH` | where the result goes. - writes to a pipe |
 | `--name TEXT` | name the file yourself, when it is a single video |
+| `--names PATTERN` | how to name the files, such as "{author} - {title}" |
 | `--items NUMBERS` | which videos of a playlist, such as 1-5,8 |
 | `--playlist` | all of the playlist, when the link is one video in it |
 | `--from TIME` | start here, such as 1:20 |
 | `--to TIME` | end here, such as 2:05 |
 | `--chapter NAME...` | only this chapter. It can be given more than once |
 | `--subtitles LANGUAGES` | put these in, such as en,de |
+| `--only-subtitles` | the words as .srt files, and no video |
+| `--audio-language CODE` | the sound in this language when there is one, such as es |
+| `--sponsors keep\|mark\|remove\|more` | the parts that SponsorBlock knows. more also takes out intros and endings |
+| `--at TIME` | start at this time of the day, such as 23:30 |
 | `--speed SIZE` | at most so much each second, such as 2MB |
 | `--at-once NUMBER` | how many downloads at the same time, 1 to 10 |
 | `--sign-in BROWSER` | show the site your sign-ins from this browser, such as firefox |
@@ -88,6 +101,49 @@ odddownloader info https://media.w3.org/2010/05/sintel/trailer.mp4
 odddownloader info https://media.w3.org/2010/05/sintel/trailer.mp4 --json
 ```
 
+## search
+
+Looks for videos by words, and shows their links.
+
+```
+odddownloader search WORDS...
+```
+
+| Option | |
+|---|---|
+| `--on youtube\|soundcloud` | where to look |
+| `--most NUMBER` | how many to show, 1 to 100. Without it, 10 |
+| `--json` | write the result as JSON, one object on each line |
+| `--quiet` | no progress and no notes, only results and errors |
+| `-h, --help` | show how it works |
+
+```
+odddownloader search elephants dream
+odddownloader search open film --most 3 --json
+```
+
+## convert
+
+Makes another kind of file from videos and sounds you have.
+
+```
+odddownloader convert FILE...
+```
+
+| Option | |
+|---|---|
+| `--to mp4\|mkv\|webm\|mp3\|m4a\|opus\|flac\|wav` | what it becomes |
+| `--audio-quality NUMBER` | kilobits per second, such as 192. Without it, the best |
+| `-o, --output PATH` | the folder for the new files. Without it, beside the old ones |
+| `--json` | write the result as JSON, one object on each line |
+| `--quiet` | no progress and no notes, only results and errors |
+| `-h, --help` | show how it works |
+
+```
+odddownloader convert holiday.mkv --to mp4
+odddownloader convert *.mp4 --to mp3 -o Music
+```
+
 ## queue
 
 Shows the list of the window.
@@ -117,13 +173,20 @@ odddownloader add LINK...
 
 | Option | |
 |---|---|
-| `--audio mp3\|m4a\|original` | only the sound |
+| `--audio mp3\|m4a\|opus\|flac\|wav\|original` | only the sound |
+| `--audio-quality NUMBER` | kilobits per second, such as 192. Without it, the best |
 | `--quality HEIGHT` | at most this size, such as 720. best is the largest there is |
+| `--format mp4\|mkv\|webm` | what kind of video file. MP4 plays everywhere |
+| `--preset NAME` | the choices that you have saved under this name |
 | `--items NUMBERS` | which videos of a playlist, such as 1-5,8 |
 | `--playlist` | all of the playlist, when the link is one video in it |
 | `--from TIME` | start here, such as 1:20 |
 | `--to TIME` | end here, such as 2:05 |
 | `--chapter NAME...` | only this chapter. It can be given more than once |
+| `--only-subtitles` | the words as .srt files, and no video |
+| `--audio-language CODE` | the sound in this language when there is one, such as es |
+| `--sponsors keep\|mark\|remove\|more` | the parts that SponsorBlock knows. more also takes out intros and endings |
+| `--at TIME` | start at this time of the day, such as 23:30 |
 | `--again` | also what you have already |
 | `--sign-in BROWSER` | show the site your sign-ins from this browser, such as firefox |
 | `--files-from FILE` | take the links from this file. - reads a pipe |
@@ -215,7 +278,7 @@ odddownloader remove 3 4 --yes
 
 ## clear
 
-Takes everything that is over off the list. The files stay.
+Takes what is finished off the list. The files stay.
 
 ```
 odddownloader clear
@@ -223,12 +286,59 @@ odddownloader clear
 
 | Option | |
 |---|---|
+| `--failed` | what did not work instead |
 | `--json` | write the result as JSON, one object on each line |
 | `--quiet` | no progress and no notes, only results and errors |
 | `-h, --help` | show how it works |
 
 ```
 odddownloader clear
+odddownloader clear --failed
+```
+
+## follow
+
+Gets what is new in a playlist or a channel from now on, and shows what you follow.
+
+```
+odddownloader follow [LINK...]
+```
+
+| Option | |
+|---|---|
+| `--now` | look for new videos now |
+| `--audio mp3\|m4a\|opus\|flac\|wav\|original` | only the sound |
+| `--audio-quality NUMBER` | kilobits per second, such as 192. Without it, the best |
+| `--quality HEIGHT` | at most this size, such as 720. best is the largest there is |
+| `--format mp4\|mkv\|webm` | what kind of video file. MP4 plays everywhere |
+| `--preset NAME` | the choices that you have saved under this name |
+| `-o, --output PATH` | where the result goes. - writes to a pipe |
+| `--sign-in BROWSER` | show the site your sign-ins from this browser, such as firefox |
+| `--json` | write the result as JSON, one object on each line |
+| `--quiet` | no progress and no notes, only results and errors |
+| `-h, --help` | show how it works |
+
+```
+odddownloader follow
+odddownloader follow https://example.com/channel --audio mp3
+odddownloader follow --now
+```
+
+## unfollow
+
+Stops to follow. The files stay.
+
+```
+odddownloader unfollow NUMBER...
+```
+
+| Option | |
+|---|---|
+| `--quiet` | no progress and no notes, only results and errors |
+| `-h, --help` | show how it works |
+
+```
+odddownloader unfollow 2
 ```
 
 ## forget
@@ -246,6 +356,28 @@ odddownloader forget
 
 ```
 odddownloader forget
+```
+
+## presets
+
+Shows your presets, or takes the choices of one for the window.
+
+```
+odddownloader presets [NAME]
+```
+
+| Option | |
+|---|---|
+| `--save` | keep the choices of the window under this name |
+| `--remove` | take this one away |
+| `--json` | write the result as JSON, one object on each line |
+| `--quiet` | no progress and no notes, only results and errors |
+| `-h, --help` | show how it works |
+
+```
+odddownloader presets
+odddownloader presets Podcast --save
+odddownloader https://media.w3.org/2010/05/sintel/trailer.mp4 --preset Podcast
 ```
 
 ## settings
@@ -382,17 +514,32 @@ odddownloader completions fish > ~/.config/fish/completions/odddownloader.fish
 
 | Name | In the window | It can be |
 |---|---|---|
+| `kind` | Video or audio | video or audio |
+| `quality` | Quality | plays-everywhere, best, or a height such as 1080 |
+| `format` | Format | mp4, mkv, webm |
+| `audio-quality` | Quality | best, or kilobits per second from 32 to 512 |
+| `audio-format` | Format | mp3, m4a, original, opus, flac, wav |
+| `auto` | Auto | on or off |
+| `many-links` | Many links | on or off |
+| `notice-links` | Notice copied links | on or off |
+| `search-site` | Search on | youtube or soundcloud |
 | `folder` | Folder | a folder, or default |
 | `at-once` | Downloads at the same time | a number from 1 to 10 |
 | `speed-limit` | Speed limit | a size for each second such as 2MB, or off |
+| `file-names` | File names | a pattern of {title}, {author}, {date}, {site}, {quality}, {id}, {number}, {playlist} |
 | `details` | Details | on or off |
 | `cover` | Cover | on or off |
 | `chapters` | Chapters | on or off |
 | `subtitles` | Subtitles | on or off |
 | `subtitle-languages` | Languages | short codes such as en,de |
+| `subtitle-files` | Save them beside the video | on or off |
+| `automatic-subtitles` | Also automatic ones | on or off |
+| `sound-language` | Language of the sound | original, or a short code such as es |
+| `sponsor-parts` | Sponsor parts | keep, mark, remove, more |
 | `playlist-folders` | A folder for each playlist | on or off |
 | `sign-in` | Use the sign-in of my browser | off, brave, chrome, chromium, edge, firefox, opera, safari, vivaldi, whale |
 | `daily-yt-dlp` | Use the daily yt-dlp when needed | on or off |
+| `yt-dlp-options` | Options for yt-dlp | options such as "-N 8", or off |
 | `keep-going` | Keep going when the window is closed | on or off |
 | `tell-when-done` | Tell me when a download is done | on or off |
 | `scale` | UI scale | a number from 80 to 140 |
@@ -522,5 +669,8 @@ With `--json` every result is one object on a line of its own. These names stay 
 | `format-gone` | This quality is gone |
 | `browser-locked` | Your browser keeps its sign-in locked |
 | `bad-link` | This is not a link to a page |
+| `file-gone` | The file is gone |
+| `cannot-convert` | The file could not be converted |
+| `no-subtitles` | No subtitles in your languages |
 | `no-such-item` | The playlist has no video with this number |
 | `no-such-chapter` | The video has no chapter with this name |

@@ -25,24 +25,28 @@ internal sealed class LinkCard : Border
     private readonly Downloader _host;
     private readonly CancellationTokenSource _stop = new();
     private readonly StackPanel _content = new();
+    private readonly bool _auto, _quiet;
     private bool _wholeList;
 
-    // What is chosen now
+    // What is chosen now. The rest is what the page says.
     private MediaInfo? _info;
-    private DownloadChoice _choice;
     private PartChoice? _part;
+    private int? _picked;
+    private bool _filling;
     private readonly HashSet<int> _chosen = [];
-    private IReadOnlyList<Offer> _videos = [], _sounds = [];
+    private IReadOnlyList<Offer> _videos = [];
     private System.Windows.Controls.ComboBox? _quality;
-    private TextBlock? _hint;
+    private TextBlock? _hint, _sound;
+    private CheckBox? _follow;
     private Button? _download;
 
-    public LinkCard(Downloader host, string link, bool wholeList = false)
+    /// <param name="auto">A single video is downloaded as soon as it is known, and a list still asks which ones.</param>
+    /// <param name="quiet">Nobody asked for this link, so nothing is said when there is no video behind it.</param>
+    public LinkCard(Downloader host, string link, bool auto = false, bool wholeList = false, bool quiet = false)
     {
         _host = host;
         Link = link;
-        _wholeList = wholeList;
-        _choice = new DownloadChoice { AudioOnly = host.Settings.AudioOnly, MaxHeight = host.Settings.MaxHeight, AnyCodec = host.Settings.AnyCodec, Audio = host.Settings.Audio };
+        (_auto, _wholeList, _quiet) = (auto, wholeList, quiet);
         this.Styled("SettingCard");
         Child = _content;
         _ = LookUpAsync();
@@ -57,6 +61,15 @@ internal sealed class LinkCard : Border
     public event Action? SitesWanted;
 
     public bool CanDownload => _download is { IsEnabled: true };
+
+    /// <summary>The choices of the page have changed.</summary>
+    public void Refresh()
+    {
+        if (_info is null || _hint is null) return;
+        _picked = null;
+        FillQuality();
+        CountChosen();
+    }
 
     public void Close()
     {
@@ -74,6 +87,13 @@ internal sealed class LinkCard : Border
                 return;
             if (info.Live == LiveState.LiveNow)
                 throw new FetchException(new Failure(FailureKind.LiveNow, Remedy.WaitUntilOver, ""));
+            _info = info;
+            _videos = ChoiceMaker.VideoOffers(info);
+            if (_auto && !info.IsList && !IsThere)
+            {
+                Take();
+                return;
+            }
             Show(info);
         }
         catch (OperationCanceledException) { }
@@ -104,6 +124,11 @@ internal sealed class LinkCard : Border
 
     private void ShowFailure(Failure failure)
     {
+        if (_quiet)
+        {
+            Close();
+            return;
+        }
         _content.Children.Clear();
         _content.Children.Add(FailureView(failure, OneLine(Link), Close, () => _ = LookUpAsync(), () => SitesWanted?.Invoke()));
     }
@@ -170,14 +195,7 @@ internal sealed class LinkCard : Border
 
     private void Show(MediaInfo info)
     {
-        _info = info;
         _content.Children.Clear();
-        _videos = ChoiceMaker.VideoOffers(info);
-        _sounds = ChoiceMaker.AudioOffers(info);
-        if (!info.IsList && _videos.Count == 0)
-            _choice.AudioOnly = true;
-        else if (_sounds.Count == 0)
-            _choice.AudioOnly = false;
 
         // Above: the picture, the title and where it is from.
         var top = new DockPanel();
@@ -185,7 +203,7 @@ internal sealed class LinkCard : Border
         close.VerticalAlignment = VerticalAlignment.Top;
         DockPanel.SetDock(close, Dock.Right);
         top.Children.Add(close);
-        var picture = Picture(144, 81, info.IsList ? "\uE8FD" : _choice.AudioOnly && _videos.Count == 0 ? "\uE767" : "\uE714",
+        var picture = Picture(144, 81, info.IsList ? "\uE8FD" : _videos.Count == 0 ? "\uE767" : "\uE714",
             _host.Pictures.GetAsync(info.Picture ?? info.Entries.FirstOrDefault(e => e.Picture is not null)?.Picture, 288));
         picture.Margin = new Thickness(0, 4, 16, 0);
         DockPanel.SetDock(picture, Dock.Left);
@@ -204,25 +222,17 @@ internal sealed class LinkCard : Border
         if (info.Site.Length > 0) about.Add(info.Site);
         words.Children.Add(Note(string.Join(" · ", about)));
 
-        // The choices: video or audio, and how good.
-        var line = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-        if ((info.IsList || _videos.Count > 0) && _sounds.Count > 0)
-        {
-            var tabs = WithIndicator(Tabs("Video or audio", _choice.AudioOnly ? 1 : 0, index =>
-            {
-                _choice.AudioOnly = index == 1;
-                _host.Settings.Change(s => s.AudioOnly = _choice.AudioOnly);
-                FillQuality();
-            }, "Video", "Audio"));
-            tabs.Margin = new Thickness(tabs.Margin.Left, 0, 12, 0);
-            line.Children.Add(tabs);
-        }
-
-        _quality = new System.Windows.Controls.ComboBox { MinWidth = 220, VerticalAlignment = VerticalAlignment.Center };
+        // The sizes that this video has. What kind of file it becomes is chosen above, for all links.
+        _quality = new System.Windows.Controls.ComboBox { MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
         AutomationProperties.SetName(_quality, T("Quality"));
         _quality.SelectionChanged += (_, _) => QualityChanged();
-        line.Children.Add(_quality);
-        words.Children.Add(line);
+        _sound = Note("");
+        _sound.Margin = new Thickness(0, 8, 0, 0);
+        if (!info.IsList)
+        {
+            words.Children.Add(_quality);
+            words.Children.Add(_sound);
+        }
         _hint = Note("");
         _hint.Margin = new Thickness(0, 8, 0, 0);
         words.Children.Add(_hint);
@@ -231,6 +241,8 @@ internal sealed class LinkCard : Border
 
         if (info.IsList)
             _content.Children.Add(MakeList(info));
+        else
+            _follow = null;
         var part = info is { IsList: false, Seconds: > 1 } ? MakePart(info) : null;
         if (part is not null)
             _content.Children.Add(part);
@@ -243,9 +255,15 @@ internal sealed class LinkCard : Border
         var more = new WrapPanel();
         if (part is not null)
             more.Children.Add(Toggle("Only a part", part));
+        if (!info.IsList && (info.SubtitleLanguages.Count > 0 || info.HasAutomaticSubtitles))
+        {
+            var subtitles = Do("Only the subtitles", () => { _host.Add([_host.Queue.MakeJob(info, new DownloadChoice { OnlySubtitles = true }, null)]); Close(); });
+            subtitles.Margin = new Thickness(more.Children.Count > 0 ? 8 : 0, 0, 0, 0);
+            more.Children.Add(subtitles);
+        }
         if (!info.IsList && !_wholeList && LinkReader.IsVideoInList(Link))
         {
-            var list = Do("Show the whole list", () => { _wholeList = true; _ = LookUpAsync(); });
+            var list = Do("Show the whole list", () => { _wholeList = true; _picked = null; _ = LookUpAsync(); });
             list.Margin = new Thickness(more.Children.Count > 0 ? 8 : 0, 0, 0, 0);
             more.Children.Add(list);
         }
@@ -272,87 +290,79 @@ internal sealed class LinkCard : Border
 
     // ── Quality ──────────────────────────────────────────────────
 
+    private bool IsAudio => _info is { IsList: false } && _videos.Count == 0 && _info.Formats.Count > 0 || _host.Settings.AudioOnly && _info?.Formats.Any(f => f.HasAudio) != false;
+
+    /// <summary>What the page says, with the size that was picked here and the part.</summary>
+    private DownloadChoice Final
+    {
+        get
+        {
+            var choice = _host.Choice with { AudioOnly = IsAudio, Part = _part };
+            return _picked is { } height && !choice.AudioOnly ? choice with { MaxHeight = height, AnyCodec = false } : choice;
+        }
+    }
+
+    private string Key => Job.MakeKey(_info!.Site, _info.Id, _info.Link, null, Final);
+    private bool IsThere => _host.Queue.AlreadyThere(Key) is not null || _host.Queue.IsQueued(Key);
+
     private void FillQuality()
     {
         if (_quality is null || _info is null)
             return;
+        _filling = true;
         double share = ChoiceMaker.PartShare(_info, _part);
-        if (_choice.AudioOnly)
-            Fill(_quality, _choice.Audio, [.. _sounds.Select(o => (Words.SayAudio(o, share), o.Choice.Audio))]);
-        else if (_info.IsList)
-            Fill(_quality, _choice with { Audio = default, Part = null }, Words.ListQualities());
-        else
-            Fill(_quality, ChoiceMaker.Suggested(_videos, _choice.MaxHeight, _choice.AnyCodec)?.Height ?? 0, [.. _videos.Select(o => (Words.Say(o, share), o.Height ?? 0))]);
+        bool sizes = !IsAudio && _videos.Count > 0;
+        _quality.Visibility = sizes ? Visibility.Visible : Visibility.Collapsed;
+        _sound!.Visibility = sizes ? Visibility.Collapsed : Visibility.Visible;
+        if (sizes)
+            Fill(_quality, ChoiceMaker.Expected(_videos, Final)?.Height ?? 0, [.. _videos.Select(o => (Words.Say(o, share), o.Height ?? 0))]);
+        else if (!_info.IsList)
+            _sound.Text = Words.Say(new Job { Id = "", Link = Link, Folder = "", Choice = Final with { Part = null } })
+                + (ChoiceMaker.AudioBytes(_info, Final) is { } bytes ? " · " + T("about {0}", Words.Size((long)(bytes * share))) : "");
+        _filling = false;
         ShowHint();
     }
-
-    private bool _userChose;
 
     private void QualityChanged()
     {
-        if (_quality is not { SelectedIndex: >= 0 } || _info is null)
+        if (_filling || ChosenOffer is not { } offer)
             return;
-        int index = _quality.SelectedIndex;
-        if (_choice.AudioOnly)
-            _choice.Audio = _sounds[index].Choice.Audio;
-        else if (_info.IsList)
-            (_choice.MaxHeight, _choice.AnyCodec) = Words.ListQualities()[index].Value is var chosen ? (chosen.MaxHeight, chosen.AnyCodec) : default;
-        // The size of this video, which says nothing about the next one unless the person picked it.
-        else if (_quality.IsDropDownOpen || _quality.IsKeyboardFocusWithin)
-            _userChose = true;
+        // For this video only. What is chosen above stays.
+        _picked = offer.Name ?? offer.Height;
         ShowHint();
     }
 
-    private Offer? ChosenOffer => _quality is not { SelectedIndex: >= 0 and var i } || _info is null or { IsList: true } ? null
-        : _choice.AudioOnly ? _sounds.ElementAtOrDefault(i) : _videos.ElementAtOrDefault(i);
+    private Offer? ChosenOffer => _quality is not { SelectedIndex: >= 0 and var i } || _info is null or { IsList: true } || IsAudio ? null : _videos.ElementAtOrDefault(i);
 
     private void ShowHint()
     {
-        if (_hint is null)
+        if (_hint is null || _info is null)
             return;
         var offer = ChosenOffer;
-        var plain = _videos.FirstOrDefault(o => o.PlaysEverywhere);
-        string text = "";
-        if (!_choice.AudioOnly && offer is { PlaysEverywhere: false })
+        var text = "";
+        if (!_info.IsList && IsThere)
+            text = T(_host.Queue.IsQueued(Key) ? "This one is in the list already." : "You already have this one. Downloading it again makes a second file.");
+        else if (offer is not null && Words.Missing(_picked is null ? _host.Choice.MaxHeight : null, offer.Name ?? offer.Height) is { Length: > 0 } missing)
+            text = missing;
+        else if (offer is { PlaysEverywhere: false } && _host.Settings.Video == VideoKind.Mp4)
             text = T("Some TVs, older phones, and video editors can't play {0}.", offer.Codec.Length > 0 ? offer.Codec : T("this format"))
-                + (plain?.Height is { } height ? " " + T("{0}p plays everywhere.", height) : "");
-        else if (!_choice.AudioOnly && offer is not null && _videos.Any(o => !o.PlaysEverywhere && o.Height > offer.Height))
+                + (_videos.FirstOrDefault(o => o.PlaysEverywhere) is { } plain && (plain.Name ?? plain.Height) is { } height ? " " + T("{0}p plays everywhere.", height) : "");
+        else if (offer is not null && _videos.Any(o => !o.PlaysEverywhere && o.Height > offer.Height))
             text = T("Plays everywhere. The larger sizes need a newer player.");
-        else if (_choice is { AudioOnly: true, Audio: AudioKind.Original } && offer?.Codec == "Opus")
-            text = T("The best sound there is. Some car radios and older players can't play Opus.");
-        if (offer is not null && _info is not null && _host.Queue.AlreadyThere(KeyOf(_info, offer)) is not null)
-            text = T("You already have this one. Downloading it again makes a second file.");
+        else if (_host.Settings.AudioOnly && IsAudio == false && !_info.IsList)
+            text = T("There is no sound in this one, so it stays a video.");
+        else if (!_host.Settings.AudioOnly && IsAudio && !_info.IsList)
+            text = T("There is only sound here, so it becomes a sound file.");
         _hint.Text = text;
         _hint.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
-
-    private DownloadChoice FinalChoice(Offer? offer) => new()
-    {
-        AudioOnly = _choice.AudioOnly,
-        Audio = _choice.Audio,
-        MaxHeight = _choice.AudioOnly ? null : offer is null ? _choice.MaxHeight : offer.Height,
-        AnyCodec = !_choice.AudioOnly && offer is null && _choice.AnyCodec,
-        Part = _part,
-    };
-
-    private string KeyOf(MediaInfo info, Offer offer) => Job.MakeKey(info.Site, info.Id, info.Link, null, FinalChoice(offer));
 
     // ── A part of it ─────────────────────────────────────────────
 
     private void SetPart(PartChoice? part)
     {
         _part = part is { IsEmpty: false } ? part : null;
-        FillQualityKeepingChoice();
-    }
-
-    private void FillQualityKeepingChoice()
-    {
-        if (_quality is null)
-            return;
-        int index = _quality.SelectedIndex;
         FillQuality();
-        if (index >= 0 && index < _quality.Items.Count)
-            _quality.SelectedIndex = index;
     }
 
     private StackPanel MakePart(MediaInfo info)
@@ -486,6 +496,10 @@ internal sealed class LinkCard : Border
 
         ShowMore();
         all.Children.Add(new ScrollViewer { MaxHeight = 264, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list });
+        _follow = new CheckBox { Content = T("From now on, also get new videos of this list"), IsChecked = _host.Following.Has(info.Link), Margin = new Thickness(0, 8, 0, 0) };
+        _follow.ToolTip = T("OddDownloader looks for them every few hours while it is open. Files shows what you follow.");
+        _follow.Click += (_, _) => CountChosen();
+        all.Children.Add(_follow);
         return all;
     }
 
@@ -518,7 +532,7 @@ internal sealed class LinkCard : Border
     }
 
     private string? Have(MediaEntry entry) => _host.Queue.AlreadyThere(Job.MakeKey(entry.Site.Length > 0 ? entry.Site : _info!.Site, entry.Id,
-        entry.Link.Length > 0 ? entry.Link : _info!.Link, entry.Link.Length > 0 ? null : entry.ListItem, FinalChoice(null)));
+        entry.Link.Length > 0 ? entry.Link : _info!.Link, entry.Link.Length > 0 ? null : entry.ListItem, Final));
 
     private void Choose(IEnumerable<int> numbers)
     {
@@ -536,33 +550,34 @@ internal sealed class LinkCard : Border
             return;
         if (_count is not null)
             _count.Text = T("{0} of {1} chosen", _chosen.Count, _info.Entries.Count);
-        _download.Content = _chosen.Count == 1 ? T("Download 1 video") : T("Download {0} videos", _chosen.Count);
-        _download.IsEnabled = _chosen.Count > 0;
+        bool onlyFollow = _chosen.Count == 0 && _follow?.IsChecked == true;
+        _download.Content = onlyFollow ? T("Follow the list") : _chosen.Count == 1 ? T("Download 1 video") : T("Download {0} videos", _chosen.Count);
+        _download.IsEnabled = _chosen.Count > 0 || onlyFollow;
     }
 
     // ── Into the queue ───────────────────────────────────────────
 
     public void Download()
     {
-        if (_info is null || _download is not { IsEnabled: true })
-            return;
-        var offer = ChosenOffer;
-        if (_info.IsList)
+        if (_info is not null && _download is { IsEnabled: true }) Take();
+    }
+
+    private void Take()
+    {
+        var choice = Final;
+        if (_info!.IsList)
         {
-            _host.Settings.Change(s => (s.MaxHeight, s.AnyCodec, s.Audio) = _choice.AudioOnly ? (s.MaxHeight, s.AnyCodec, _choice.Audio) : (_choice.MaxHeight, _choice.AnyCodec, _choice.Audio));
-            _host.Queue.Add(_host.Queue.MakeJobs(_info, [.. _info.Entries.Where(e => _chosen.Contains(e.Number))], FinalChoice(null)));
+            var jobs = _host.Queue.MakeJobs(_info, [.. _info.Entries.Where(e => _chosen.Contains(e.Number))], choice);
+            if (_follow?.IsChecked == true)
+                _host.Following.Add(_info, choice, _host.Queue.MakeJobs(_info, [.. _info.Entries.Take(1)], choice)[0].Folder);
+            else if (_host.Following.All.FirstOrDefault(f => f.Link == _info.Link) is { } before)
+                _host.Following.Remove(before.Id);
+            _host.Add(jobs);
         }
         else
         {
-            // The tallest one means "the best", also for the next video.
-            _host.Settings.Change(s =>
-            {
-                s.Audio = _choice.Audio;
-                if (_userChose && !_choice.AudioOnly)
-                    (s.MaxHeight, s.AnyCodec) = _quality!.SelectedIndex == 0 ? (null, offer is { PlaysEverywhere: false }) : (offer?.Height, false);
-            });
-            long? bytes = offer?.Bytes is { } size ? (long)(size * ChoiceMaker.PartShare(_info, _part)) : null;
-            _host.Queue.Add([_host.Queue.MakeJob(_info, FinalChoice(offer), bytes)]);
+            var known = choice.AudioOnly ? ChoiceMaker.AudioBytes(_info, choice) : ChoiceMaker.Expected(_videos, choice)?.Bytes;
+            _host.Add([_host.Queue.MakeJob(_info, choice, known is { } size ? (long)(size * ChoiceMaker.PartShare(_info, _part)) : null)]);
         }
 
         Close();

@@ -16,7 +16,11 @@ namespace OddDownloader.Looks;
 internal sealed class Scenes : IDisposable
 {
     public static readonly string[] Names =
-        ["Setup", "Empty", "Video", "Audio", "Part", "List", "Many", "Failed", "Downloads", "General", "Files", "Sites", "About", "Narrow", "NarrowMenu", "Toast", "News"];
+        ["Start", "Empty", "Smallest", "More", "Search", "Video", "Audio", "Part", "List", "Many", "Failed", "Downloads", "General", "Files", "Sites", "About", "Narrow", "NarrowMenu", "Toast", "News"];
+
+    /// <summary>For a quick look at some of them: "mac-dark-Empty,Video". Without it, all are drawn.</summary>
+    public static bool IsWanted(string picture) => Environment.GetEnvironmentVariable("ODDDOWNLOADER_LOOKS") is not { Length: > 0 } wanted
+        || wanted.Split(',').Any(w => picture.EndsWith("-" + w, StringComparison.Ordinal) || picture == w || w.EndsWith('-') && picture.StartsWith(w, StringComparison.Ordinal));
 
     internal const string Elephants = "https://videos.example/elephants-dream", Films = "https://videos.example/open-films", Gone = "https://videos.example/gone";
     private readonly string _folder;
@@ -49,7 +53,7 @@ internal sealed class Scenes : IDisposable
         (TerminalCommand.Program, TerminalCommand.Folder, TerminalCommand.Profile) = ("/app", Path.Combine(_folder, "bin"), Path.Combine(_folder, "profile"));
 #endif
         var settings = Preferences.Load(_folder);
-        settings.Change(s => (s.IsSetUp, s.Folder, s.MaxHeight) = (true, Path.Combine(_folder, "Downloads"), 1080));
+        settings.Change(s => (s.Folder, s.MaxHeight) = (Path.Combine(_folder, "Downloads"), 1080));
         _host = new Downloader(_folder, settings, new FakeWeb(), new FakeRunner((program, args, say, stop) => download is not null && args.Contains("--paths") ? download(args, say, stop) : AnswerAsync(program, args, say, stop)));
         Directory.CreateDirectory(settings.Folder);
     }
@@ -59,7 +63,7 @@ internal sealed class Scenes : IDisposable
     private static object Format(int height, long bytes, string video, string audio, double fps = 24) =>
         new { format_id = $"{height}-{video[..3]}", ext = "mp4", height, width = height * 16 / 9, vcodec = video, acodec = audio, filesize = bytes, fps, protocol = "https", tbr = bytes * 8 / 654000.0 };
 
-    private static string Json(string link) => JsonSerializer.Serialize<object>(link == Films
+    private static string Json(string link) => JsonSerializer.Serialize<object>(link == Films || link.StartsWith("ytsearch", StringComparison.Ordinal)
         ? new
         {
             _type = "playlist", id = "films", title = "Open films", extractor_key = "Example", webpage_url = Films,
@@ -116,10 +120,9 @@ internal sealed class Scenes : IDisposable
     {
         switch (name)
         {
-            case "Setup":
-                var setup = new SetupWindow(_host) { ShowActivated = false };
-                setup.Show();
-                return setup;
+            case "Start":
+                foreach (var folder in Directory.GetDirectories(Path.Combine(_folder, "tools"))) Directory.Delete(folder, recursive: true);
+                break;
             case "Toast":
                 FillQueue();
                 return DoneToast.Tell(_host, _host.Queue.Jobs.First(j => j.Id == "done"), () => { });
@@ -129,12 +132,18 @@ internal sealed class Scenes : IDisposable
                 return news;
         }
 
+        if (name is "Video" or "Audio" or "Part" or "Failed")
+            _host.Settings.Change(s => s.Auto = false);
+        if (name is "Many")
+            _host.Settings.Change(s => (s.Auto, s.ManyLinks) = (false, true));
         if (name is "Downloads" or "Narrow" or "NarrowMenu")
             FillQueue();
         // Not in front: nobody should lose the keyboard to a test.
         var window = new MainWindow(_host) { ShowActivated = false };
         if (name is "Narrow" or "NarrowMenu")
             window.Width = 560;
+        if (name is "Smallest")
+            (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
         window.Show();
         settle();
         switch (name)
@@ -150,6 +159,12 @@ internal sealed class Scenes : IDisposable
                 Press(Find<Wpf.Ui.Controls.Button>(window).First(b => b.Content as string == "Only a part"));
                 break;
             case "List": window.AddText(Films, typed: false); break;
+            case "More":
+                _host.Settings.SavePreset("Evening");
+                window.SettingsChanged();
+                Find<ChoicesCard>(window).First().ShowMore(open: true);
+                break;
+            case "Search": window.Search("open film"); break;
             case "Many": window.AddText(string.Join('\n', Enumerable.Range(1, 12).Select(n => "https://videos.example/" + n)), typed: false); break;
             case "Failed": window.AddText(Gone, typed: false); break;
             case "NarrowMenu": Press((System.Windows.Controls.Primitives.ButtonBase)window.FindName("MenuButton")); break;

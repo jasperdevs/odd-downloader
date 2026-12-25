@@ -1,6 +1,7 @@
 using System.IO;
 using System.Net.Http;
 using OddDownloader.Engine;
+using OddDownloader.Engine.Media;
 using OddDownloader.Engine.Queue;
 using OddDownloader.Engine.Tools;
 using OddDownloader.Engine.YtDlp;
@@ -20,6 +21,7 @@ public sealed class Downloader : IDisposable
         Fetcher = new Fetcher(Tools, runner, dataFolder) { StaysReady = true };
         _runner = runner as IDisposable;
         Queue = new DownloadQueue(Fetcher, dataFolder, settings.ToOptions());
+        Following = new Following(dataFolder);
         Pictures = new Pictures(Path.Combine(dataFolder, "pictures"));
         settings.Changed += () => Queue.Options = settings.ToOptions();
     }
@@ -33,6 +35,37 @@ public sealed class Downloader : IDisposable
     public Fetcher Fetcher { get; }
     public DownloadQueue Queue { get; }
     public Pictures Pictures { get; }
+    public Following Following { get; }
+
+    /// <summary>When new downloads start, or null for at once. Only until the app is closed.</summary>
+    public DateTimeOffset? StartAt { get => _startAt > DateTimeOffset.Now ? _startAt : null; set => _startAt = value; }
+
+    private DateTimeOffset? _startAt;
+
+    /// <summary>What the page says now, for the next download.</summary>
+    public DownloadChoice Choice => Queue.Whole(Settings.ToChoice());
+
+    public void Add(IEnumerable<Job> jobs)
+    {
+        var at = StartAt;
+        Queue.Add(jobs.Select(job => at is null ? job : job with { StartAt = at }));
+    }
+
+    /// <summary>Gets what is new in the lists that are followed. All of them, or those whose time has come.</summary>
+    public async Task<int> LookAtFollowedAsync(bool all, CancellationToken stop = default)
+    {
+        try
+        {
+            var jobs = await Following.LookAsync(Fetcher, Queue, all, stop).ConfigureAwait(false);
+            if (jobs.Count > 0) Queue.Add(jobs);
+            return jobs.Count;
+        }
+        catch (Exception e) when (e is ToolException or HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException or System.ComponentModel.Win32Exception)
+        {
+            Log.Write("WARN", "following", "Could not look for new videos.", e);
+            return -1;
+        }
+    }
 
     public static string Name(Tool tool) => tool.Name();
 

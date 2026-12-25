@@ -1,6 +1,7 @@
 using System.IO;
 using Odd.Commands;
 using OddDownloader.Engine;
+using OddDownloader.Engine.Files;
 using OddDownloader.Engine.Links;
 using OddDownloader.Engine.Media;
 using OddDownloader.Engine.Queue;
@@ -19,6 +20,8 @@ internal sealed class Getting : IDisposable
     private readonly HashSet<int>? _items;
     private readonly Target _target;
     private readonly string? _name;
+    private readonly Preset? _preset;
+    private readonly DateTimeOffset? _startAt;
     private readonly ToolStore _tools;
     private readonly Fetcher _fetcher;
 
@@ -29,8 +32,17 @@ internal sealed class Getting : IDisposable
     public Getting(Run run, IReadOnlyList<string> passedOn, bool gets = false)
     {
         _run = run;
+        var settings = Preferences.Load(AppFolders.Data);
+        if (Value("--preset") is { } wanted)
+        {
+            _preset = settings.FindPreset(wanted) ?? throw new Mistake(settings.Presets.Count == 0 ? "There are no presets yet. \"odddownloader presets NAME --save\" makes one."
+                : $"There is no preset \"{wanted}\". There are: {string.Join(", ", settings.Presets.Select(p => p.Name))}.");
+            // Only here. The window keeps what it has.
+            _preset.PutInto(settings);
+        }
         _target = Target.Read(Value(Option.Output.Name));
         _choice = ReadChoice();
+        _startAt = Value("--at") is { } at ? Clock.Next(at) ?? throw new Mistake($"--at needs a time of the day such as 23:30, not \"{at}\".") : null;
         try { _items = Value("--items") is { } items ? ItemNumbers.Read(items) : null; }
         catch (FormatException e) { throw new Mistake(e.Message); }
         _name = Value("--name");
@@ -38,7 +50,6 @@ internal sealed class Getting : IDisposable
         if (_target.Pipe && Has(Option.Json.Name)) throw new Mistake("Use either -o - or --json. Both write to the same place.");
         if (_target.File is not null && _name is not null) throw new Mistake("Use either --name or a file behind -o, not both.");
 
-        var settings = Preferences.Load(AppFolders.Data);
         var plain = Has("--plain");
         var browser = Value("--sign-in")?.ToLowerInvariant() ?? settings.SignInBrowser;
         if (browser is not null && !YtDlpSetup.Browsers.Contains(browser)) throw new Mistake($"--sign-in can be {string.Join(", ", YtDlpSetup.Browsers[..^1])}, or {YtDlpSetup.Browsers[^1]}, not \"{browser}\".");
@@ -46,10 +57,17 @@ internal sealed class Getting : IDisposable
         List<string> more;
         try { more = PassedOn.Read(passedOn); }
         catch (FormatException e) { throw new Mistake(e.Message); }
-        if (_target.File is { } file && Path.GetExtension(file).Equals(".mkv", StringComparison.OrdinalIgnoreCase)) more.InsertRange(0, ["--remux-video", "mkv"]);
+        var names = Value("--names");
+        if (names is not null && NamePattern.Check(names) is { } wrong) throw new Mistake("--names: " + wrong);
+        if (names is not null && IsSingle) throw new Mistake("Use either a name or a pattern for names, not both.");
 
-        _options = settings.ToOptions() with
+        var usual = settings.ToOptions();
+        _options = usual with
         {
+            // A name that somebody has given is the name.
+            Names = IsSingle ? NamePattern.Usual : names ?? usual.Names,
+            Sponsors = Value("--sponsors") is { } sponsors ? Enum.Parse<SponsorParts>(sponsors, ignoreCase: true) : usual.Sponsors,
+            SoundLanguage = Value("--audio-language") is { } spoken ? spoken == "original" ? "" : Preferences.Languages(spoken) is [{ } one] && one == spoken ? one : throw new Mistake($"--audio-language needs a short code such as es, not \"{spoken}\".") : usual.SoundLanguage,
             Folder = _target.Folder ?? settings.RealFolder,
             AtOnce = Has("--at-once") ? run.Number("--at-once", 1, 10)!.Value : settings.AtOnce,
             SpeedLimit = Has("--speed") ? run.Size("--speed") : settings.SpeedLimit,
@@ -59,7 +77,8 @@ internal sealed class Getting : IDisposable
             Subtitles = languages is { Length: > 0 } || (settings.Subtitles && !plain),
             SubtitleLanguages = languages is { Length: > 0 } ? languages : Preferences.Languages(settings.SubtitleLanguages),
             SignInBrowser = browser,
-            More = more,
+            // What is typed here comes last, so it wins.
+            More = [.. usual.More, .. more],
         };
 
         var web = Played?.Web ?? new Web();
@@ -88,6 +107,16 @@ internal sealed class Getting : IDisposable
             if (audio is not null && audio != _target.Audio) throw new Mistake($"--audio {audio.ToString()!.ToLowerInvariant()} does not make a {Path.GetExtension(file)} file.");
             audio = _target.Audio;
         }
+        if (Has("--only-subtitles") && (_target.File is not null || _target.Pipe || new[] { "--audio", "--audio-quality", "--quality", "--format", "--from", "--to", "--chapter" }.Any(Has)))
+            throw new Mistake("--only-subtitles is for the whole video, and leaves the video out. It goes with a folder behind -o.");
+        var video = Value("--format") is { } form ? Enum.Parse<VideoKind>(form, ignoreCase: true) : (VideoKind?)null;
+        if (video is not null && audio is not null) throw new Mistake("--format is for a video, and this is only the sound. Use --audio.");
+        if (video is not null && _target.Video is { } end && end != video) throw new Mistake($"--format {video.ToString()!.ToLowerInvariant()} does not make a {Path.GetExtension(_target.File)} file.");
+        video ??= _target.Video;
+        // What the command does not say comes from the preset, and without one it is a video that plays everywhere.
+        if (audio is null && video is null && Value("--quality") is null && _preset is { AudioOnly: true }) audio = _preset.Audio;
+        var rate = Has("--audio-quality") ? _run.Number("--audio-quality", 32, 512) : _preset?.AudioRate;
+        if (Has("--audio-quality") && (audio is null || !ChoiceMaker.HasRate(audio.Value))) throw new Mistake("--audio-quality is for --audio mp3, m4a, or opus.");
         int? height = null;
         var quality = Value("--quality");
         if (quality is not null)
@@ -98,13 +127,16 @@ internal sealed class Getting : IDisposable
                     ? lines : throw new Mistake($"--quality can be a height such as 720, or best, not \"{quality}\".");
         }
 
+        else if (_preset is not null) (height, quality) = (_preset.MaxHeight, _preset.AnyCodec ? "best" : null);
+
         double? Time(string option) => Value(option) is not { } text ? null : Times.Read(text) ?? throw new Mistake($"{option} needs a time such as 1:20, not \"{text}\".");
         var (from, to) = (Time("--from"), Time("--to"));
         var chapters = Has("--chapter") ? _run.Values("--chapter") : [];
         if (chapters.Count > 0 && (from ?? to) is not null) throw new Mistake("Use either times or chapters, not both.");
         if (to is not null && to <= (from ?? 0)) throw new Mistake("--to has to be later than --from.");
         var part = new PartChoice { Start = from, End = to, Chapters = chapters };
-        return new DownloadChoice { AudioOnly = audio is not null, Audio = audio ?? AudioKind.Mp3, MaxHeight = height, AnyCodec = quality == "best", Part = part.IsEmpty ? null : part };
+        if (Has("--only-subtitles")) return new DownloadChoice { OnlySubtitles = true };
+        return new DownloadChoice { AudioOnly = audio is not null, Audio = audio ?? AudioKind.Mp3, AudioRate = audio is null ? null : rate, Video = video ?? _preset?.Video ?? VideoKind.Mp4, MaxHeight = height, AnyCodec = quality == "best", Part = part.IsEmpty ? null : part };
     }
 
     private async Task<List<string>> LinksAsync()
@@ -148,8 +180,10 @@ internal sealed class Getting : IDisposable
                 Missing(link, info.Title, "no-such-chapter", info.Chapters.Count == 0 ? "This video has no chapters." : $"There is no chapter \"{missing}\". There are: {string.Join(", ", info.Chapters.Select(c => c.Title))}.");
                 return [];
             }
-            var offer = _choice.AudioOnly ? ChoiceMaker.AudioOffers(info).FirstOrDefault(o => o.Choice.Audio == _choice.Audio) : ChoiceMaker.Expected(ChoiceMaker.VideoOffers(info), _choice);
-            return Named([queue.MakeJob(info, _choice, offer?.Bytes is { } bytes ? (long)(bytes * ChoiceMaker.PartShare(info, _choice.Part)) : null)]);
+            var offer = _choice.AudioOnly ? null : ChoiceMaker.Expected(ChoiceMaker.VideoOffers(info), _choice);
+            if (_choice is { AudioOnly: false, MaxHeight: { } asked } && offer?.Height is { } there && there != asked && Value("--quality") is not null)
+                _run.Note($"{info.Title}: There is no {asked}p. {(there < asked ? $"The best it has is {there}p." : $"The smallest it has is {there}p.")}");
+            return Named([queue.MakeJob(info, _choice, (_choice.AudioOnly ? ChoiceMaker.AudioBytes(info, _choice) : offer?.Bytes) is { } bytes ? (long)(bytes * ChoiceMaker.PartShare(info, _choice.Part)) : null)]);
         }
         catch (FetchException e)
         {
@@ -160,6 +194,7 @@ internal sealed class Getting : IDisposable
 
     private IReadOnlyList<Job> Named(IReadOnlyList<Job> jobs)
     {
+        foreach (var job in jobs) job.StartAt = _startAt;
         if (!IsSingle) return jobs;
         if (jobs.Count > 1) throw new Mistake($"One name is for one video, and this link has {jobs.Count}. Use a folder, or choose one with --items.");
         if (jobs.Count == 1 && (_name ?? Path.GetFileNameWithoutExtension(_target.File)) is { } name) jobs[0].Title = name;
@@ -239,6 +274,7 @@ internal sealed class Getting : IDisposable
         };
         queue.Ended += job =>
         {
+            if (job.Note.Length > 0) _run.Note($"{job.Title}: {job.Note}");
             if (job.State == JobState.Done) Got(job, PutInPlace(job.Files), before: false);
             else Missing(job.Link, job.Title, new Failure(job.Failure ?? FailureKind.Unknown, job.Remedy, job.FailureDetail));
             lock (gate) over++;
@@ -252,9 +288,10 @@ internal sealed class Getting : IDisposable
                 var jobs = (await LookUpAsync(link, queue)).ToList();
                 foreach (var job in jobs.ToList())
                 {
-                    var there = Has("--again") || options.More.Count > 0 ? null : queue.AlreadyThere(job.Key);
+                    var there = Has("--again") ? null : queue.AlreadyThere(job.Key);
                     // Only when it is where it was asked for: a script that wants it in another folder gets it there.
-                    var isThere = there is not null && (_target.File is { } file ? there == file : Path.GetDirectoryName(there) == Path.TrimEndingDirectorySeparator(job.Folder));
+                    var isThere = there is not null && (_target.File is { } file ? there == file
+                        : Path.GetDirectoryName(there) == Path.TrimEndingDirectorySeparator(job.Folder) || (options.Names.Contains('/') && there.StartsWith(Path.TrimEndingDirectorySeparator(job.Folder) + Path.DirectorySeparatorChar, StringComparison.Ordinal)));
                     if (Has(Option.DryRun.Name)) Plan(job, isThere);
                     else if (isThere)
                     {
@@ -271,6 +308,7 @@ internal sealed class Getting : IDisposable
                     count += jobs.Count;
                     foreach (var job in jobs) titles[job.Id] = job.Title;
                 }
+                if (_startAt is { } at) _run.Note($"It starts at {at.LocalDateTime:HH:mm}. This command has to go on running until then.");
                 queue.Add(jobs);
             }
             for (var i = 0; i < count; i++) await free.WaitAsync(_run.Stop);
@@ -308,7 +346,7 @@ internal sealed class Getting : IDisposable
 
     private void Plan(Job job, bool isThere)
     {
-        var quality = _choice.AudioOnly ? _choice.Audio.ToString().ToLowerInvariant() : _choice.MaxHeight is { } height ? $"{height}p" : _choice.AnyCodec ? "best" : "plays everywhere";
+        var quality = _choice.AudioOnly ? _choice.Audio.ToString().ToLowerInvariant() + (_choice.AudioRate is { } rate ? " " + rate : "") : _choice.MaxHeight is { } height ? $"{height}p" : _choice.AnyCodec ? "best" : "plays everywhere";
         _run.Result(new PlanRow { Link = job.Link, Title = job.Title, Folder = job.Folder, Quality = quality, Bytes = job.ExpectedBytes, Seconds = job.Seconds, AlreadyThere = isThere }, Rows.Default.PlanRow, p =>
             $"{(isThere ? "Is there already: " : "Would get: ")}{p.Title}, {p.Quality}{(p.Bytes is { } bytes ? ", about " + Engine.Media.Sizes.Say(bytes) : "")}, in {p.Folder}");
     }
@@ -319,6 +357,7 @@ internal sealed class Getting : IDisposable
         Step.MakingAudio => "Making the sound file",
         Step.WritingDetails => "Writing the details",
         Step.Cutting => "Cutting",
+        Step.Converting => "Converting",
         Step.Finishing => "Finishing",
         _ => progress.Bytes > 0 ? Engine.Media.Sizes.Say(progress.Bytes) : "Starting",
     };
@@ -339,6 +378,117 @@ internal sealed class Getting : IDisposable
             if (jobs.Count > 0) TheList.Show(_run, (await TheList.AskAsync(new QueueRequest(QueueControl.Add, [], jobs), _run.Stop)).Rows);
         }
         if (!WindowLine.IsOpen) _run.Note("The window gets them when it is open: odddownloader open");
+    }
+
+    // ── search ───────────────────────────────────────────────────
+
+    public async Task SearchAsync()
+    {
+        var words = string.Join(' ', _run.Words);
+        var site = Value("--on")?.ToLowerInvariant() ?? "youtube";
+        try
+        {
+            _run.Progress(0, 0, "Searching");
+            var found = await _fetcher.SearchAsync(words, site, Has("--most") ? _run.Number("--most", 1, 100)!.Value : 10, _options, _run.Stop);
+            foreach (var one in found.Entries)
+                _run.Result(new FoundRow(one.Number, one.Title, one.Link, one.Uploader.Length > 0 ? one.Uploader : null, one.Seconds, one.Picture), Rows.Default.FoundRow,
+                    r => $"{r.Number,3}  {r.Title}{(r.By is { } by ? ", " + by : "")}{(r.Seconds is { } s ? "  " + Times.Say(s) : "")}{Environment.NewLine}     {r.Link}");
+            if (found.Entries.Count == 0) _run.Note("Nothing was found.");
+        }
+        catch (FetchException e) { Missing(words, "", e.Failure); }
+    }
+
+    // ── follow ───────────────────────────────────────────────────
+
+    public async Task FollowAsync()
+    {
+        if (_target.File is not null || _target.Pipe) throw new Mistake("What is followed needs a folder, not a file.");
+        var following = new Following(AppFolders.Data);
+        using var queue = new DownloadQueue(_fetcher, AppFolders.Data, _options, onlyList: true);
+        foreach (var link in _run.Words.Count == 0 ? [] : await LinksAsync())
+        {
+            try
+            {
+                _run.Progress(0, 0, "Looking at " + link);
+                var info = await _fetcher.LookUpAsync(link, true, _options, _run.Stop);
+                if (info.IsList) following.Add(info, queue.Whole(_choice), queue.MakeJobs(info, [.. info.Entries.Take(1)], _choice)[0].Folder);
+                else Missing(link, info.Title, "no-list", "This is one video. Only a playlist or a channel can be followed.");
+            }
+            catch (FetchException e) { Missing(link, "", e.Failure); }
+        }
+        if (Has("--now"))
+        {
+            _run.Progress(0, 0, "Looking for new videos");
+            var jobs = await following.LookAsync(_fetcher, queue, all: true, _run.Stop);
+            if (jobs.Count == 0) _run.Note("There is nothing new.");
+            else TheList.Show(_run, (await TheList.AskAsync(new QueueRequest(QueueControl.Add, [], jobs), _run.Stop)).Rows);
+            if (jobs.Count > 0 && !WindowLine.IsOpen) _run.Note("The window gets them when it is open: odddownloader open");
+            return;
+        }
+        ShowFollowed(_run, following);
+    }
+
+    public static void ShowFollowed(Run run, Following following)
+    {
+        var number = 0;
+        foreach (var one in following.All)
+            run.Result(new FollowRow(++number, one.Title, one.Link, one.Folder, one.LookedAt, one.Problem is { } kind ? FailureWords.Name(kind) : null, one.Problem is { } why ? FailureWords.Sentence(why) : null), Rows.Default.FollowRow,
+                r => $"{r.Number,3}  {r.Title}{(r.Message is { } message ? $"{Environment.NewLine}     {message}" : "")}");
+        if (number == 0) run.Note("You follow nothing yet. \"odddownloader follow LINK\" follows a playlist or a channel.");
+    }
+
+    public static Task UnfollowAsync(Run run)
+    {
+        var following = new Following(AppFolders.Data);
+        var all = following.All;
+        foreach (var word in run.Words)
+        {
+            var one = int.TryParse(word, out var number) && number >= 1 && number <= all.Count ? all[number - 1] : all.FirstOrDefault(f => f.Link == word);
+            if (one is null) run.Fail(word, "That is not followed. \"odddownloader follow\" shows what is.");
+            else following.Remove(one.Id);
+        }
+        return Task.CompletedTask;
+    }
+
+    // ── convert ──────────────────────────────────────────────────
+
+    /// <summary>Gives files that are here another form, beside the first ones.</summary>
+    public static async Task ConvertAsync(Run run)
+    {
+        var to = run.Value("--to") ?? throw new Mistake("--to is missing: mp4, mkv, webm, mp3, m4a, opus, flac, or wav.");
+        var choice = Target.Kind<AudioKind>("x." + to) is { } audio ? new DownloadChoice { AudioOnly = true, Audio = audio, AudioRate = run.Number("--audio-quality", 32, 512) } : new DownloadChoice { Video = Target.Kind<VideoKind>("x." + to)!.Value };
+        if (run.Has("--audio-quality") && !(choice.AudioOnly && ChoiceMaker.HasRate(choice.Audio))) throw new Mistake("--audio-quality is for mp3, m4a, and opus.");
+        var folder = run.Value(Option.Output.Name) is { } typed ? Path.GetFullPath(typed) : null;
+        var files = run.Files().Select(Path.GetFullPath).ToList();
+
+        var web = Played?.Web ?? new Web();
+        var runner = Played?.Runner ?? new ProgramRunner();
+        using var own = runner as IDisposable;
+        var fetcher = new Fetcher(new ToolStore(AppFolders.Tools, new ToolSources(web), web, runner), runner, AppFolders.Data);
+        fetcher.ToolLoading += progress => TheApp.Loading(run, progress);
+        var options = Preferences.Load(AppFolders.Data).ToOptions();
+        using var queue = new DownloadQueue(fetcher, AppFolders.Data, options, onlyList: true);
+        for (var i = 0; i < files.Count; i++)
+        {
+            var file = files[i];
+            void Problem(FailureKind kind, string detail)
+            {
+                if (run.Has(Option.Json)) run.Result(new GotRow { Link = "", Title = file, Error = FailureWords.Name(kind), Message = FailureWords.Sentence(kind), Detail = detail }, Rows.Default.GotRow, _ => "");
+                run.Fail(file, FailureWords.Sentence(kind));
+                if (detail.Length > 0) run.Note("  " + detail);
+            }
+            if (Path.GetExtension(file).Equals("." + to, StringComparison.OrdinalIgnoreCase)) { run.Note($"{file} is one already."); continue; }
+            var job = queue.MakeConversion(file, choice);
+            if (folder is not null) job = job with { Folder = folder };
+            var place = files.Count > 1 ? $"{i + 1} of {files.Count}  " : "";
+            try
+            {
+                var made = await fetcher.DownloadAsync(job, options, p => run.Progress(p.Share is { } share ? (long)(share * 1000) : 0, p.Share is null ? 0 : 1000, place + Path.GetFileName(file)), run.Stop);
+                run.Result(new GotRow { Link = "", Title = job.Title, Output = made.Files[0], Bytes = new FileInfo(made.Files[0]).Length }, Rows.Default.GotRow, r => r.Output!);
+            }
+            catch (FetchException e) { Problem(e.Failure.Kind, e.Failure.Detail); }
+            finally { fetcher.Forget(job); }
+        }
     }
 
     // ── info ─────────────────────────────────────────────────────

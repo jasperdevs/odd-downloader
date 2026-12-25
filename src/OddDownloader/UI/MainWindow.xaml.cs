@@ -42,7 +42,8 @@ public partial class MainWindow : Window
         {
             LocalizationService.ApplyTo(this);
             MenuChanged();
-            _linkBox?.Focus();
+            _paste?.Focus();
+            ListenToClipboard();
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, PrepareNextPage);
         };
         Activated += (_, _) =>
@@ -113,6 +114,8 @@ public partial class MainWindow : Window
             ShowHelpers();
     }
 
+    private const double ScrollBarWidth = 14;
+
     private ScrollViewer PageOf(RadioButton tab)
     {
         if (_pages.TryGetValue(tab, out var page)) return page;
@@ -121,6 +124,14 @@ public partial class MainWindow : Window
             Content = Build(tab), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Padding = new Thickness(24, 48, 24, 0),
         };
+        // The scroll bar takes its place from the margin, so that nothing moves when it comes.
+        if (OperatingSystem.IsWindows())
+            page.ScrollChanged += (sender, e) =>
+            {
+                if (e.OriginalSource != sender) return;
+                var right = page.ScrollableHeight > 0 ? 24 - ScrollBarWidth : 24;
+                if (page.Padding.Right != right) page.Padding = new Thickness(24, 48, right, 0);
+            };
         PageHost.Children.Add(page);
         LocalizationService.ApplyTo(page);
         return page;
@@ -167,6 +178,7 @@ public partial class MainWindow : Window
     /// <summary>The settings were changed on the command line.</summary>
     internal void SettingsChanged()
     {
+        ListenToClipboard();
         foreach (var tab in new[] { GeneralTab, FilesTab, SitesTab, AboutTab })
             Forget(tab);
     }

@@ -13,7 +13,7 @@ public class WindowLookTests
         foreach (var name in Scenes.Names)
             foreach (var mac in (bool[])[true, false])
                 foreach (var dark in (bool[])[true, false])
-                    all.Add(name, mac, dark);
+                    if (Scenes.IsWanted($"{(mac ? "mac" : "linux")}-{(dark ? "dark" : "light")}-{name}")) all.Add(name, mac, dark);
         return all;
     }
 

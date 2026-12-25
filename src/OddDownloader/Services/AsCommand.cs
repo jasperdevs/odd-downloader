@@ -14,12 +14,19 @@ internal static class AsCommand
 
     internal static IReadOnlyList<string> Words(Job job, string usualFolder)
     {
-        var words = new List<string> { job.Link };
         var choice = job.Choice;
+        var kind = (choice.AudioOnly ? choice.Audio.ToString() : choice.Video.ToString()).ToLowerInvariant();
+        string[] rate = choice is { AudioOnly: true, AudioRate: { } bits } ? ["--audio-quality", bits.ToString(CultureInfo.InvariantCulture)] : [];
+        if (job.Source is { } file) return ["convert", file, "--to", kind, .. rate];
+        var words = new List<string> { job.Link };
         if (job.ListItem is { } item) words.AddRange(["--items", item.ToString(CultureInfo.InvariantCulture)]);
-        if (choice.AudioOnly) words.AddRange(["--audio", choice.Audio.ToString().ToLowerInvariant()]);
+        if (choice.OnlySubtitles) words.Add("--only-subtitles");
+        else if (choice.AudioOnly) words.AddRange(["--audio", kind, .. rate]);
         else if (choice.MaxHeight is { } height) words.AddRange(["--quality", height.ToString(CultureInfo.InvariantCulture)]);
         else if (choice.AnyCodec) words.AddRange(["--quality", "best"]);
+        if (choice is { AudioOnly: false, OnlySubtitles: false, Video: not VideoKind.Mp4 }) words.AddRange(["--format", kind]);
+        if (choice.Sponsors != SponsorParts.Keep) words.AddRange(["--sponsors", choice.Sponsors.ToString().ToLowerInvariant()]);
+        if (choice.SoundLanguage.Length > 0) words.AddRange(["--audio-language", choice.SoundLanguage]);
         if (choice.Part is { IsEmpty: false } part)
         {
             foreach (var chapter in part.Chapters) words.AddRange(["--chapter", chapter]);
@@ -27,6 +34,7 @@ internal static class AsCommand
             if (part.Chapters.Count == 0 && part.End is { } to) words.AddRange(["--to", Exact(to)]);
         }
         if (job.Folder != usualFolder) words.AddRange(["--output", job.Folder]);
+        if (choice.More.Count > 0) words.AddRange(["--", .. choice.More]);
         return words;
     }
 

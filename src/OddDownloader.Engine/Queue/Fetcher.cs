@@ -20,7 +20,7 @@ public sealed class FetchException(Failure failure) : Exception(failure.Kind + "
 public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataFolder, TimeProvider? clock = null)
 {
     private static readonly TimeSpan BetweenRepairs = TimeSpan.FromHours(3);
-    private static readonly TimeSpan LongestLookup = TimeSpan.FromMinutes(6);
+    private static readonly TimeSpan LongestLookup = TimeSpan.FromMinutes(6), LongestSearch = TimeSpan.FromMinutes(1);
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly Answers _answers = new(clock ?? TimeProvider.System);
     private readonly SemaphoreSlim _repair = new(1, 1);
@@ -82,6 +82,21 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
         return info;
     }
 
+    /// <summary>What a site finds for these words, as a list.</summary>
+    public async Task<MediaInfo> SearchAsync(string words, string site, int most, EngineOptions options, CancellationToken stop) =>
+        await WithCareAsync("https://" + site + ".com/", options, async (program, setup, ct) =>
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(LongestSearch);
+            RunResult result;
+            // A search shows the same to everyone, so no sign-in is sent along.
+            try { result = await runner.RunAsync(program, YtDlpArgs.Search(words, site, most, setup with { CookiesFromBrowser = null }), null, limit.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return (null, new Failure(FailureKind.NoNetwork, Remedy.TryAgain, "No answer in time.")); }
+            if (result.Output.LastOrDefault(line => line.StartsWith('{')) is not { } json) return ((MediaInfo?)null, FailureReader.Read(result.Errors));
+            try { var found = MediaInfo.Parse(json); return (found with { Entries = [.. found.Entries.Where(e => !e.IsList && e.Link.Length > 0)] }, null); }
+            catch (Exception e) when (e is JsonException or InvalidOperationException) { return (null, new Failure(FailureKind.SiteChanged, Remedy.UpdateHelpers, e.Message)); }
+        }, stop, needsDeno: false).ConfigureAwait(false);
+
     /// <summary>The front page of a channel holds its tabs (Videos, Shorts). What people want is what is on them.</summary>
     private async Task<MediaInfo> OpenTabsAsync(MediaInfo info, EngineOptions options, CancellationToken stop)
     {
@@ -100,8 +115,8 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
         return info with { Entries = all };
     }
 
-    /// <summary>Downloads one job into place. Returns the files it made.</summary>
-    public async Task<IReadOnlyList<string>> DownloadAsync(Job job, EngineOptions options, Action<JobProgress>? report, CancellationToken stop)
+    /// <summary>Downloads one job into place, or gives a file that is here another form.</summary>
+    public async Task<Outcome> DownloadAsync(Job job, EngineOptions options, Action<JobProgress>? report, CancellationToken stop)
     {
         try { Directory.CreateDirectory(job.Folder); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -116,6 +131,9 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
         if (!tools.IsReady(Tool.Ffmpeg)) report?.Invoke(new JobProgress(Step.Loading, null, 0, null, null, "helpers"));
         await NeedAsync(Tool.Ffmpeg, stop).ConfigureAwait(false);
 
+        if (job.Source is not null) return await ConvertAsync(job, work, report, stop).ConfigureAwait(false);
+
+        var note = "";
         var files = await WithCareAsync(job.Link, options, async (program, setup, ct) =>
         {
             var finished = new List<FinishedFile>();
@@ -125,15 +143,20 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
                 Link = job.Link,
                 ListItem = job.ListItem,
                 WorkFolder = work,
-                Choice = job.Choice,
+                Choice = job.Pick is { } pick ? job.Choice with { MaxHeight = pick } : job.Choice,
                 EmbedDetails = options.Details,
                 EmbedChapters = options.Chapters,
                 EmbedCover = options.Cover,
                 EmbedSubtitles = options.Subtitles,
+                SubtitleFiles = options.SubtitleFiles,
+                AutoSubtitles = options.AutoSubtitles,
                 SubtitleLanguages = options.SubtitleLanguages,
                 SpeedLimit = options.SpeedLimit,
-                More = options.More,
             };
+            note = "";
+            // They are for the whole video, and would come at the wrong moments.
+            if ((request.EmbedSubtitles || request.SubtitleFiles) && request.Choice is { AudioOnly: false, OnlySubtitles: false, Part.IsEmpty: false })
+                (request, note) = (request with { EmbedSubtitles = false, SubtitleFiles = false }, "Subtitles were left out, because this is only a part.");
 
             void Read(string line)
             {
@@ -152,13 +175,26 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
                 }
             }
 
+            void OnlyThoseThere()
+            {
+                lock (finished)
+                {
+                    if (request.Choice.OnlySubtitles && finished is [var about, ..])
+                    {
+                        finished.Clear();
+                        finished.AddRange(Directory.GetFiles(work, "*.srt").Order(StringComparer.Ordinal).Select(f => about with { Path = f }));
+                    }
+                    finished.RemoveAll(f => !File.Exists(f.Path));
+                }
+            }
+
             // The site was asked a moment ago. When that is not good enough, it is asked again below.
             if (job.ListItem is null && options.SignInBrowser is null && _answers.Find(job.Link) is { } answer && await WriteAsync(answer, work, ct).ConfigureAwait(false) is { } file)
             {
                 try
                 {
                     var quick = await runner.RunAsync(program, YtDlpArgs.Download(request with { AnswerFile = file }, setup), Read, ct, keepOutput: false).ConfigureAwait(false);
-                    lock (finished) finished.RemoveAll(f => !File.Exists(f.Path));
+                    OnlyThoseThere();
                     if (finished.Count > 0 && quick.ExitCode == 0) return (finished, null);
                 }
                 finally { try { File.Delete(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
@@ -166,19 +202,73 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
                 lock (finished) finished.Clear();
             }
 
-            var result = await runner.RunAsync(program, YtDlpArgs.Download(request, setup), Read, ct, keepOutput: false).ConfigureAwait(false);
-            lock (finished) finished.RemoveAll(f => !File.Exists(f.Path));
-            if (finished.Count > 0 && result.ExitCode == 0) return (finished, null);
+            RunResult result;
+            while (true)
+            {
+                result = await runner.RunAsync(program, YtDlpArgs.Download(request, setup), Read, ct, keepOutput: false).ConfigureAwait(false);
+                OnlyThoseThere();
+                if (finished.Count > 0 && result.ExitCode == 0) return (finished, null);
+                // The video is worth more than what comes with it.
+                bool About(string what) => result.Errors.Any(line => line.StartsWith("ERROR:", StringComparison.Ordinal) && line.Contains(what, StringComparison.OrdinalIgnoreCase));
+                if (request.Choice.Sponsors != SponsorParts.Keep && About("SponsorBlock"))
+                    (request, note) = (request with { Choice = request.Choice with { Sponsors = SponsorParts.Keep } }, "SponsorBlock did not answer, so the sponsor parts are still in it.");
+                else if ((request.EmbedSubtitles || request.SubtitleFiles) && About("subtitle"))
+                    (request, note) = (request with { EmbedSubtitles = false, SubtitleFiles = false }, "The site did not give the subtitles.");
+                else break;
+                lock (finished) finished.Clear();
+            }
+            if (result.ExitCode == 0 && request.Choice.OnlySubtitles) return (null, new Failure(FailureKind.NoSubtitles, Remedy.None, ""));
             // The one thing that makes yt-dlp end well without a file is our filter for streams that are still running.
             if (result.ExitCode == 0) return (null, new Failure(FailureKind.LiveNow, Remedy.WaitUntilOver, "Still live."));
             return ((List<FinishedFile>?)null, FailureReader.Read(result.Errors));
         }, stop).ConfigureAwait(false);
 
+        // Of the kind that was asked for, also where a site has only another one. Whoever passes on options for that knows best.
+        if (!job.Choice.AudioOnly && !job.Choice.OnlySubtitles && !job.Choice.More.Any(Shapes.Contains))
+        {
+            var wanted = ChoiceMaker.Extension(job.Choice);
+            for (var i = 0; i < files.Count; i++)
+            {
+                if (Path.GetExtension(files[i].Path).Equals(wanted, StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    var made = Path.Combine(work, Path.GetFileNameWithoutExtension(files[i].Path) + "-made" + wanted);
+                    var parts = await Converter.RunAsync(runner, tools.Program(Tool.Ffmpeg)!, files[i].Path, made, job.Choice, everywhere: false,
+                        share => report?.Invoke(new JobProgress(Step.Converting, share, 0, null, null)), stop).ConfigureAwait(false);
+                    files[i] = files[i] with { Path = made, Size = files[i].Size ?? parts.Size };
+                }
+                // The file is good, only not of this kind.
+                catch (IOException e) when (!IsDiskFull(e)) { note = "It could not be converted, so it stays as the site has it."; }
+            }
+        }
+
         report?.Invoke(new JobProgress(Step.Finishing, 0.99, 0, null, null));
-        var placed = await Task.Run(() => Place(job, files, stop), stop).ConfigureAwait(false);
+        var placed = await Task.Run(() => Place(job, files, options, stop), stop).ConfigureAwait(false);
         Forget(job);
         tools.Prove(Tool.Ffmpeg);
-        return placed;
+        return new Outcome(placed, files[0].Size, note);
+    }
+
+    /// <summary>Options that say what kind of file it becomes.</summary>
+    private static readonly HashSet<string> Shapes = ["--remux-video", "--recode-video", "--merge-output-format"];
+
+    private async Task<Outcome> ConvertAsync(Job job, string work, Action<JobProgress>? report, CancellationToken stop)
+    {
+        if (!File.Exists(job.Source)) throw new FetchException(new Failure(FailureKind.FileGone, Remedy.None, "It is not there any more: " + job.Source));
+        var extension = ChoiceMaker.Extension(job.Choice);
+        var made = Path.Combine(work, "made" + extension);
+        FileParts parts;
+        try
+        {
+            report?.Invoke(new JobProgress(Step.Converting, null, 0, null, null));
+            parts = await Converter.RunAsync(runner, tools.Program(Tool.Ffmpeg)!, job.Source, made, job.Choice, everywhere: true, share => report?.Invoke(new JobProgress(Step.Converting, share, 0, null, null)), stop).ConfigureAwait(false);
+        }
+        catch (IOException e) when (IsDiskFull(e) || e.Message.Contains("No space left", StringComparison.OrdinalIgnoreCase)) { throw new FetchException(new Failure(FailureKind.DiskFull, Remedy.FreeSpace, e.Message)); }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception) { throw new FetchException(new Failure(FailureKind.CannotConvert, Remedy.None, e.Message)); }
+        report?.Invoke(new JobProgress(Step.Finishing, 0.99, 0, null, null));
+        var placed = await Task.Run(() => Move(made, job.Folder, Path.GetFileNameWithoutExtension(job.Source), stop), stop).ConfigureAwait(false);
+        Forget(job);
+        return new Outcome([placed], job.Choice.AudioOnly ? null : parts.Size, "");
     }
 
     private static async Task<string?> WriteAsync(string answer, string work, CancellationToken stop)
@@ -203,33 +293,54 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
         }
     }
 
-    private static List<string> Place(Job job, List<FinishedFile> files, CancellationToken stop)
+    private static List<string> Place(Job job, List<FinishedFile> files, EngineOptions options, CancellationToken stop)
     {
         var placed = new List<string>();
         foreach (var file in files)
         {
             var title = job.Title.Length > 0 ? job.Title : file.Title;
-            var name = FileNames.From(title, file.Id);
-            if (job.ListNumber is { } number && job.ListCount is { } count)
-                name = number.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(count.ToString(System.Globalization.CultureInfo.InvariantCulture).Length, '0') + " " + name;
+            var place = job is { ListNumber: { } number, ListCount: { } count }
+                ? number.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(count.ToString(System.Globalization.CultureInfo.InvariantCulture).Length, '0') : "";
+            var (folders, name) = NamePattern.Make(options.Names, new NameParts
+            {
+                Title = title, Author = file.Author, Date = file.Date, Site = file.Site.Length > 0 && file.Site != "Generic" ? file.Site : job.Site, Id = file.Id, Playlist = job.ListTitle, Number = place,
+                Quality = job.Choice.AudioOnly ? Path.GetExtension(file.Path).TrimStart('.').ToUpperInvariant() : file.Size is { } size ? size.ToString(System.Globalization.CultureInfo.InvariantCulture) + "p" : "",
+            });
+            if (place.Length > 0 && !NamePattern.Uses(options.Names, "number")) name = place + " " + name;
             if (job.Choice.Part is { IsEmpty: false } part)
             {
                 var end = file.SectionEnd ?? part.End;
                 var about = part.Chapters.Count > 0 ? file.SectionTitle : NameClock(file.SectionStart ?? part.Start ?? 0) + " to " + (end is { } last ? NameClock(last) : "end");
-                if (about.Length > 0) name = FileNames.From(FileNames.From(title, file.Id, 110) + " (" + FileNames.From(about, "", 60) + ")");
+                if (about.Length > 0) name = FileNames.From(FileNames.From(name, file.Id, 110) + " (" + FileNames.From(about, "", 60) + ")");
             }
 
-            try
-            {
-                var path = SafeFile.MoveIntoPlace(file.Path, job.Folder, name, Path.GetExtension(file.Path), stop);
-                // The day it was downloaded, so that it is at the top of the folder.
-                try { File.SetLastWriteTimeUtc(path, DateTime.UtcNow); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-                placed.Add(path);
-            }
-            catch (IOException e) when (IsDiskFull(e)) { throw new FetchException(new Failure(FailureKind.DiskFull, Remedy.FreeSpace, e.Message)); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new FetchException(new Failure(FailureKind.CannotWrite, Remedy.ChooseFolder, e.Message)); }
+            var folder = Path.Combine([job.Folder, .. folders]);
+            // "Film.en.srt": players look for the language there.
+            if (job.Choice.OnlySubtitles && Path.GetExtension(Path.GetFileNameWithoutExtension(file.Path)) is { Length: > 0 } language) name += language;
+            var path = Move(file.Path, folder, name, stop);
+            placed.Add(path);
+
+            // Subtitles beside it have its name, so that players find them.
+            var stem = Path.GetFileNameWithoutExtension(file.Path);
+            if (stem.EndsWith("-made", StringComparison.Ordinal)) stem = stem[..^5];
+            if (options.SubtitleFiles && !job.Choice.OnlySubtitles)
+                foreach (var subtitle in Directory.GetFiles(Path.GetDirectoryName(file.Path)!, stem + ".*.srt"))
+                    Move(subtitle, folder, Path.GetFileNameWithoutExtension(path) + Path.GetFileNameWithoutExtension(subtitle)[stem.Length..], stop);
         }
         return placed;
+    }
+
+    private static string Move(string from, string folder, string name, CancellationToken stop)
+    {
+        try
+        {
+            var path = SafeFile.MoveIntoPlace(from, folder, name, Path.GetExtension(from), stop);
+            // The day it was downloaded, so that it is at the top of the folder.
+            try { File.SetLastWriteTimeUtc(path, DateTime.UtcNow); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            return path;
+        }
+        catch (IOException e) when (IsDiskFull(e)) { throw new FetchException(new Failure(FailureKind.DiskFull, Remedy.FreeSpace, e.Message)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new FetchException(new Failure(FailureKind.CannotWrite, Remedy.ChooseFolder, e.Message)); }
     }
 
     /// <summary>1-02-03 or 2-03: a colon cannot be in a file name.</summary>
@@ -293,10 +404,10 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
 
     private delegate Task<(T? Value, Failure? Failure)> Attempt<T>(string program, YtDlpSetup setup, CancellationToken stop) where T : class;
 
-    private async Task<T> WithCareAsync<T>(string link, EngineOptions options, Attempt<T> attempt, CancellationToken stop) where T : class
+    private async Task<T> WithCareAsync<T>(string link, EngineOptions options, Attempt<T> attempt, CancellationToken stop, bool needsDeno = true) where T : class
     {
         var program = await NeedAsync(Tool.YtDlp, stop).ConfigureAwait(false);
-        if (LinkReader.NeedsJavaScript(link)) await NeedAsync(Tool.Deno, stop).ConfigureAwait(false);
+        if (needsDeno && LinkReader.NeedsJavaScript(link)) await NeedAsync(Tool.Deno, stop).ConfigureAwait(false);
 
         var setup = Setup(options);
         var (value, failure) = await TryAsync(attempt, program, setup, stop).ConfigureAwait(false);

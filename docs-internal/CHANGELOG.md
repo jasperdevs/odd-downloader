@@ -1,8 +1,13 @@
 ### New
 
-- **The first version:** paste a link, choose the quality, and get a file that plays everywhere. For Windows, Mac, and Linux.
+- **The first version:** paste a link, and it downloads in the quality and format you chose above. For Windows, Mac, and Linux.
 - **Lists:** playlists, channels, and posts with several videos. Choose the ones you want.
 - **Only a part:** by time or by chapter.
-- **Only the sound:** as MP3, M4A, or as it is.
+- **Only the sound:** as MP3, M4A, Opus, FLAC, WAV, or as it is.
+- **Search:** look for a video by words, on YouTube or SoundCloud.
+- **Follow:** new videos of a playlist or a channel come by themselves.
+- **Copied links:** turn it on, and links you copy anywhere come in by themselves.
+- **Convert:** make another format from a finished file.
+- **Your way:** presets, names by a pattern, a time to start, sponsor parts left out, and your own options for yt-dlp.
 - **Goes on where it stopped:** pause, resume, and restart whenever you like.
 - **In a terminal:** type `odddownloader` and a link. It does all the window does, also in scripts.

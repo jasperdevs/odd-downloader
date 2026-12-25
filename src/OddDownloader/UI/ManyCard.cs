@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using OddDownloader.Engine.Media;
 using OddDownloader.Engine.Queue;
@@ -11,61 +10,20 @@ using ProgressBar = System.Windows.Controls.ProgressBar;
 
 namespace OddDownloader.UI;
 
-/// <summary>Many links at once: one choice for all of them. Each is looked at when its turn comes.</summary>
+/// <summary>Many links at once, with the choices of the page for all of them. Each is looked at when its turn comes.</summary>
 internal sealed class ManyCard : Border
 {
     private readonly Downloader _host;
     private readonly IReadOnlyList<string> _links;
     private readonly CancellationTokenSource _stop = new();
     private readonly StackPanel _content = new();
-    private bool _audio;
-    private DownloadChoice _picture;
-    private AudioKind _kind;
 
     public ManyCard(Downloader host, IReadOnlyList<string> links)
     {
-        _host = host;
-        _links = links;
-        (_audio, _picture, _kind) = (host.Settings.AudioOnly, new DownloadChoice { MaxHeight = host.Settings.MaxHeight, AnyCodec = host.Settings.AnyCodec }, host.Settings.Audio);
+        (_host, _links) = (host, links);
         this.Styled("SettingCard");
         Child = _content;
-
-        var top = new DockPanel();
-        var close = Icon("\uE711", T("Remove"), Close);
-        DockPanel.SetDock(close, Dock.Right);
-        top.Children.Add(close);
-        var title = Text(T("{0} links", links.Count));
-        title.FontWeight = FontWeights.SemiBold;
-        var words = new StackPanel { Margin = new Thickness(0, 4, 8, 0), Children = { title, Note(T("The same choice for all of them.")) } };
-        top.Children.Add(words);
-        _content.Children.Add(top);
-
-        var line = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-        var quality = new System.Windows.Controls.ComboBox { MinWidth = 180, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(quality, T("Quality"));
-        void FillQuality()
-        {
-            if (_audio) Fill(quality, _kind, [("MP3", AudioKind.Mp3), ("M4A", AudioKind.M4a), (T("Original"), AudioKind.Original)]);
-            else Fill(quality, _picture, Words.ListQualities());
-        }
-
-        quality.SelectionChanged += (_, _) =>
-        {
-            if (quality.SelectedIndex < 0) return;
-            if (_audio) _kind = (AudioKind)quality.SelectedIndex;
-            else _picture = Words.ListQualities()[quality.SelectedIndex].Value;
-        };
-        var tabs = WithIndicator(Tabs("Video or audio", _audio ? 1 : 0, index => { _audio = index == 1; FillQuality(); }, "Video", "Audio"));
-        tabs.Margin = new Thickness(tabs.Margin.Left, 0, 12, 0);
-        line.Children.Add(tabs);
-        line.Children.Add(quality);
-        FillQuality();
-        _content.Children.Add(line);
-
-        var download = Do(T("Download {0} links", links.Count), () => _ = RunAsync(), main: true);
-        download.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
-        download.Margin = new Thickness(0, 8, 0, 4);
-        _content.Children.Add(download);
+        _ = RunAsync(host.Choice);
     }
 
     public event Action<ManyCard>? Closed;
@@ -76,18 +34,18 @@ internal sealed class ManyCard : Border
         Closed?.Invoke(this);
     }
 
-    private async Task RunAsync()
+    private async Task RunAsync(DownloadChoice choice)
     {
-        _host.Settings.Change(s => (s.AudioOnly, s.MaxHeight, s.AnyCodec, s.Audio) = (_audio, _picture.MaxHeight, _picture.AnyCodec, _kind));
-        _content.Children.Clear();
         var status = Text("");
         Announce(status);
         var bar = new ProgressBar { Maximum = _links.Count, Margin = new Thickness(0, 8, 0, 8) };
-        var cancel = Do("Cancel", Close);
-        cancel.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
-        _content.Children.Add(status);
+        var top = new DockPanel();
+        var cancel = Icon("\uE711", T("Cancel"), Close);
+        DockPanel.SetDock(cancel, Dock.Right);
+        top.Children.Add(cancel);
+        top.Children.Add(status);
+        _content.Children.Add(top);
         _content.Children.Add(bar);
-        _content.Children.Add(cancel);
 
         int done = 0, had = 0;
         var failed = new List<(string Link, FailureKind Kind)>();
@@ -110,12 +68,12 @@ internal sealed class ManyCard : Border
                     var info = await _host.Fetcher.LookUpAsync(link, false, _host.Queue.Options, _stop.Token);
                     if (info.Live == LiveState.LiveNow)
                         throw new FetchException(new Failure(FailureKind.LiveNow, Remedy.WaitUntilOver, ""));
-                    var choice = _audio ? new DownloadChoice { AudioOnly = true, Audio = _kind } : _picture with { };
-                    IReadOnlyList<Job> jobs = info.IsList ? _host.Queue.MakeJobs(info, info.Entries, choice) : [_host.Queue.MakeJob(info, choice, null)];
+                    var able = choice with { AudioOnly = choice.AudioOnly || !info.IsList && info.Formats.Count > 0 && ChoiceMaker.VideoOffers(info).Count == 0 };
+                    IReadOnlyList<Job> jobs = info.IsList ? _host.Queue.MakeJobs(info, info.Entries, able) : [_host.Queue.MakeJob(info, able, null)];
                     var fresh = jobs.Where(job => _host.Queue.AlreadyThere(job.Key) is null && !_host.Queue.IsQueued(job.Key)).ToList();
                     had += jobs.Count - fresh.Count;
                     if (fresh.Count > 0)
-                        _host.Queue.Add(fresh);
+                        _host.Add(fresh);
                 }
                 finally { few.Release(); }
             }
@@ -149,9 +107,14 @@ internal sealed class ManyCard : Border
                 _content.Children.Add(Note($"{link}\n{T(FailureWords.Say(kind).Title)}"));
         }
 
-        var close = Do("Close", Close);
-        close.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
-        close.Margin = new Thickness(0, 8, 0, 4);
-        _content.Children.Add(close);
+        var answers = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 4) };
+        if (failed.Count > 0)
+        {
+            var copy = Do("Copy these links", () => AppSystem.Copy(string.Join('\n', failed.Select(f => f.Link))));
+            copy.Margin = new Thickness(0, 0, 8, 0);
+            answers.Children.Add(copy);
+        }
+        answers.Children.Add(Do("Close", Close));
+        _content.Children.Add(answers);
     }
 }

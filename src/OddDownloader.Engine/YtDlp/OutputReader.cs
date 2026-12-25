@@ -3,13 +3,23 @@ using System.Text.Json;
 
 namespace OddDownloader.Engine.YtDlp;
 
-public enum Step { Loading, Joining, MakingAudio, WritingDetails, Cutting, Finishing }
+public enum Step { Loading, Joining, MakingAudio, WritingDetails, Cutting, Converting, Finishing }
 
 /// <summary>One line of progress from yt-dlp.</summary>
 public readonly record struct LoadLine(bool Finished, long Bytes, long? Total, double? BytesPerSecond, double? SecondsLeft, int? Piece, int? Pieces);
 
 /// <summary>A finished file, as yt-dlp named it in the work folder, and what the real name is made of.</summary>
-public sealed record FinishedFile(string Path, string Title, string SectionTitle, double? SectionStart, double? SectionEnd, string Id, int? ListNumber);
+public sealed record FinishedFile(string Path, string Title, string SectionTitle, double? SectionStart, double? SectionEnd, string Id, int? ListNumber)
+{
+    public string Author { get; init; } = "";
+
+    /// <summary>The day it was put on the site, as 20261224, or empty.</summary>
+    public string Date { get; init; } = "";
+    public string Site { get; init; } = "";
+
+    /// <summary>The shorter side of the picture, which is what "1080p" means.</summary>
+    public int? Size { get; init; }
+}
 
 /// <summary>Reads the lines OddDownloader asked yt-dlp to write. See <see cref="YtDlpArgs.Download"/>.</summary>
 public static class OutputReader
@@ -45,7 +55,8 @@ public static class OutputReader
         step = parts[1] switch
         {
             "Merger" => Step.Joining,
-            "ExtractAudio" or "FFmpegExtractAudio" or "VideoConvertor" or "VideoRemuxer" => Step.MakingAudio,
+            "ExtractAudio" or "FFmpegExtractAudio" => Step.MakingAudio,
+            "VideoConvertor" or "VideoRemuxer" => Step.Converting,
             "Metadata" or "EmbedThumbnail" or "EmbedSubtitle" or "FFmpegMetadata" or "FFmpegEmbedSubtitle" or "ThumbnailsConvertor" => Step.WritingDetails,
             "ModifyChapters" or "SplitChapters" => Step.Cutting,
             _ => Step.Finishing,
@@ -63,6 +74,9 @@ public static class OutputReader
         var path = Text(parts[1]);
         if (path.Length == 0) return false;
         file = new FinishedFile(path, Text(parts[2]), Text(parts[3]), JsonNumber(parts[4]), JsonNumber(parts[5]), Text(parts[6]), (int?)JsonNumber(parts[7]));
+        // Those of an older version end here.
+        if (parts.Length >= 13)
+            file = file with { Author = Text(parts[8]), Date = Text(parts[9]), Site = Text(parts[10]), Size = JsonNumber(parts[11]) is > 0 and var width && JsonNumber(parts[12]) is > 0 and var height ? Media.ChoiceMaker.NameOf((int)width, (int)height) : null };
         return true;
     }
 

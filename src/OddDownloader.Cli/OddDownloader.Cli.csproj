@@ -18,7 +18,7 @@
     <ProjectReference Include="..\Odd.Commands\Odd.Commands.csproj" />
     <InternalsVisibleTo Include="OddDownloader.Tests" />
     <!-- What the window and the command line share, and is not the engine's. On Linux and macOS both are one program. -->
-    <Compile Include="..\OddDownloader\Services\Preferences.cs;..\OddDownloader\Services\Log.cs;..\OddDownloader\Services\WindowLine.cs;..\OddDownloader\Services\SettingNames.cs;..\OddDownloader\Services\AsCommand.cs;..\OddDownloader\Services\TerminalCommand.cs;..\OddDownloader\Services\TerminalCommand.Windows.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\OddDownloader\Services\Preferences.cs;..\OddDownloader\Services\Preset.cs;..\OddDownloader\Services\Clock.cs;..\OddDownloader\Services\Log.cs;..\OddDownloader\Services\WindowLine.cs;..\OddDownloader\Services\SettingNames.cs;..\OddDownloader\Services\AsCommand.cs;..\OddDownloader\Services\TerminalCommand.cs;..\OddDownloader\Services\TerminalCommand.Windows.cs" Link="Shared\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

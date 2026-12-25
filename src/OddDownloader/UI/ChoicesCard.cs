@@ -1,0 +1,207 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using OddDownloader.Engine.Media;
+using OddDownloader.Services;
+using static OddDownloader.UI.Parts;
+using Button = Wpf.Ui.Controls.Button;
+using ComboBox = System.Windows.Controls.ComboBox;
+using Orientation = System.Windows.Controls.Orientation;
+using TextBlock = System.Windows.Controls.TextBlock;
+
+namespace OddDownloader.UI;
+
+/// <summary>Video or audio, how good, and in what kind of file. For the next link, and remembered.</summary>
+internal sealed class ChoicesCard : Border
+{
+    private readonly Downloader _host;
+    private readonly Preferences _settings;
+    private readonly WrapPanel _line = new();
+    private readonly StackPanel _more = new() { Visibility = Visibility.Collapsed };
+    private readonly ComboBox _quality = new() { MinWidth = 188 }, _format = new() { MinWidth = 96 }, _preset = new() { MinWidth = 140 };
+    private readonly TextBlock _qualityName, _startNote = Note(""), _presetNote = Note("");
+    private readonly Button _moreButton;
+    private FrameworkElement? _tabs;
+    private ComboBox? _start;
+    private Wpf.Ui.Controls.TextBox? _time;
+    private Button? _removePreset;
+    private StackPanel? _naming;
+    private bool _filling;
+
+    /// <summary>What the controls show now, so that a change of something else does not build them again.</summary>
+    private object? _shown;
+
+    public ChoicesCard(Downloader host)
+    {
+        (_host, _settings) = (host, host.Settings);
+        this.Styled("SettingCard");
+        Padding = new Thickness(16, 4, 12, 4);
+
+        var quality = Named("Quality", _quality);
+        _qualityName = (TextBlock)quality.Children[0];
+        _line.Children.Add(quality);
+        _line.Children.Add(Named("Format", _format));
+        _quality.SelectionChanged += (_, _) => QualityChosen();
+        _format.SelectionChanged += (_, _) => FormatChosen();
+
+        _moreButton = Icon("\uE712", T("Presets, and when to start"), () => ShowMore(_more.Visibility != Visibility.Visible));
+        _moreButton.VerticalAlignment = VerticalAlignment.Top;
+        _moreButton.Margin = new Thickness(0, 6, 0, 0);
+        var top = new DockPanel();
+        DockPanel.SetDock(_moreButton, Dock.Right);
+        top.Children.Add(_moreButton);
+        top.Children.Add(_line);
+        BuildMore();
+        Child = new StackPanel { Children = { top, _more } };
+        Refresh();
+    }
+
+    /// <summary>From the settings, which can also be changed on the command line.</summary>
+    public void Refresh()
+    {
+        var now = (_settings.AudioOnly, _settings.MaxHeight, _settings.AnyCodec, _settings.Video, _settings.Audio, _settings.AudioRate, _settings.Sponsors, _settings.YtDlpOptions, _settings.Folder, _settings.Presets);
+        if (now.Equals(_shown)) return;
+        _shown = now;
+        _filling = true;
+        var audio = _settings.AudioOnly;
+        if (_tabs is null || (bool)_tabs.Tag != audio)
+        {
+            var hadFocus = _tabs is { IsKeyboardFocusWithin: true };
+            if (_tabs is not null) _line.Children.Remove(_tabs);
+            _tabs = WithIndicator(Tabs("Video or audio", audio ? 1 : 0, index => Change(s => s.AudioOnly = index == 1), "Video", "Audio"));
+            _tabs.Tag = audio;
+            _tabs.Margin = new Thickness(_tabs.Margin.Left, 4, 16, 4);
+            _line.Children.Insert(0, _tabs);
+            if (hadFocus) ((StackPanel)((Grid)_tabs).Children[0]).Children[audio ? 1 : 0].Focus();
+        }
+
+        if (audio)
+        {
+            var rated = ChoiceMaker.HasRate(_settings.Audio);
+            if (rated) Fill(_quality, _settings.AudioRate, Words.Rates(_settings.AudioRate));
+            else Fill(_quality, 0, [(T("All of it"), 0)]);
+            _quality.IsEnabled = rated;
+            _quality.ToolTip = rated ? null : T("This keeps all the sound that the site has. It can't add what isn't there.");
+            Fill(_format, _settings.Audio, [.. new[] { AudioKind.Mp3, AudioKind.M4a, AudioKind.Opus, AudioKind.Flac, AudioKind.Wav, AudioKind.Original }.Select(k => (Words.Say(k), k))]);
+        }
+        else
+        {
+            var choice = _settings.ToChoice();
+            Fill(_quality, (choice.MaxHeight, choice.AnyCodec), Words.Qualities(choice.Video, choice.MaxHeight));
+            _quality.IsEnabled = true;
+            _quality.ToolTip = null;
+            Fill(_format, _settings.Video, [.. Enum.GetValues<VideoKind>().Select(k => (Words.Say(k), k))]);
+        }
+
+        var current = _settings.Presets.FirstOrDefault(p => Preset.Of(_settings, p.Name) == p)?.Name ?? "";
+        Fill(_preset, current, [(T(_settings.Presets.Count == 0 ? "None yet" : "None"), ""), .. _settings.Presets.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).Select(p => (p.Name, p.Name))]);
+        _removePreset!.Visibility = current.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _filling = false;
+    }
+
+    private void Change(Action<Preferences> change)
+    {
+        if (_filling) return;
+        _settings.Change(change);
+        Refresh();
+    }
+
+    private void QualityChosen()
+    {
+        if (_filling || _quality.SelectedIndex < 0) return;
+        var index = _quality.SelectedIndex;
+        if (_settings.AudioOnly) Change(s => s.AudioRate = Words.Rates(s.AudioRate)[index].Value);
+        else Change(s => (s.MaxHeight, s.AnyCodec) = Words.Qualities(s.Video, s.MaxHeight)[index].Value);
+    }
+
+    private void FormatChosen()
+    {
+        if (_filling || _format.SelectedIndex < 0) return;
+        var name = (_format.SelectedItem as ComboBoxItem)?.Content as string;
+        if (_settings.AudioOnly) Change(s => s.Audio = Enum.GetValues<AudioKind>().First(k => Words.Say(k) == name));
+        else Change(s => s.Video = Enum.GetValues<VideoKind>().First(k => Words.Say(k) == name));
+    }
+
+    // ── Presets, and when to start ───────────────────────────────
+
+    internal void ShowMore(bool open)
+    {
+        _more.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetHelpText(_moreButton, T(open ? "Open" : "Closed"));
+    }
+
+    private void BuildMore()
+    {
+        var line = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+        var preset = Named("Preset", _preset);
+        _preset.SelectionChanged += (_, _) =>
+        {
+            if (_filling || (_preset.SelectedItem as ComboBoxItem)?.Content is not string name || _preset.SelectedIndex == 0) return;
+            if (_settings.FindPreset(name) is { } one) Change(one.PutInto);
+        };
+        preset.Children.Add(Icon("\uE74E", T("Save the choices and the folder as a preset"), () => { _naming!.Visibility = Visibility.Visible; _naming.Children.OfType<Wpf.Ui.Controls.TextBox>().First().Focus(); }));
+        _removePreset = Icon("\uE74D", T("Delete this preset"), () =>
+        {
+            if ((_preset.SelectedItem as ComboBoxItem)?.Content is string name) Change(s => s.Presets = [.. s.Presets.Where(p => p.Name != name)]);
+        });
+        preset.Children.Add(_removePreset);
+        line.Children.Add(preset);
+
+        _start = new ComboBox { MinWidth = 120 };
+        Fill(_start, false, [(T("At once"), false), (T("At a time"), true)]);
+        _time = new Wpf.Ui.Controls.TextBox { Width = 88, Height = Sizes.ControlHeight, PlaceholderText = Clock.Say(DateTimeOffset.Now.Date.AddHours(23)), ClearButtonEnabled = false, MaxLength = 8, Margin = new Thickness(8, 0, 0, 0), Visibility = Visibility.Collapsed };
+        AutomationProperties.SetName(_time, T("Time"));
+        _start.SelectionChanged += (_, _) =>
+        {
+            var later = _start.SelectedIndex == 1;
+            _time.Visibility = later ? Visibility.Visible : Visibility.Collapsed;
+            if (later) _time.Focus();
+            TimeChanged();
+        };
+        _time.TextChanged += (_, _) => TimeChanged();
+        var start = Named("Start", _start);
+        start.Children.Add(_time);
+        line.Children.Add(start);
+        _more.Children.Add(line);
+
+        // The name of a new preset
+        var name = new Wpf.Ui.Controls.TextBox { Width = 200, Height = Sizes.ControlHeight, PlaceholderText = T("Name of the preset"), ClearButtonEnabled = false, MaxLength = Preset.LongestName };
+        AutomationProperties.SetName(name, T("Name of the preset"));
+        void Save()
+        {
+            if (name.Text.Trim() is not { Length: > 0 } typed) return;
+            _settings.SavePreset(typed);
+            name.Text = "";
+            _naming!.Visibility = Visibility.Collapsed;
+            Refresh();
+        }
+        name.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Enter) { e.Handled = true; Save(); }
+            else if (e.Key == System.Windows.Input.Key.Escape) { e.Handled = true; _naming!.Visibility = Visibility.Collapsed; }
+        };
+        var save = Do("Save", Save);
+        save.Margin = new Thickness(8, 0, 0, 0);
+        _naming = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 4), Visibility = Visibility.Collapsed, Children = { name, save } };
+        _more.Children.Add(_naming);
+        _startNote.Margin = _presetNote.Margin = new Thickness(0, 0, 0, 8);
+        _startNote.Visibility = Visibility.Collapsed;
+        Announce(_startNote);
+        _more.Children.Add(_startNote);
+    }
+
+    private void TimeChanged()
+    {
+        var later = _start!.SelectedIndex == 1;
+        _host.StartAt = later ? Clock.Next(_time!.Text) : null;
+        _startNote.Text = !later ? "" : _host.StartAt is { } at ? T("New downloads wait until {0}. OddDownloader has to be open then.", Clock.Say(at))
+            : _time!.Text.Trim().Length == 0 ? T("Write a time, such as {0}.", _time.PlaceholderText) : T("This is not a time. Write one such as {0}.", _time.PlaceholderText);
+        _startNote.Visibility = later ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>The time has come, so the next ones start at once again.</summary>
+    public void Tick()
+    {
+        if (_start?.SelectedIndex == 1 && _host.StartAt is null && Clock.Next(_time!.Text) is not null) _start.SelectedIndex = 0;
+    }
+}

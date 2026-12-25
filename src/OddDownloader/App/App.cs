@@ -161,16 +161,7 @@ public partial class App : Application
             return;
         }
 
-        if (settings.IsSetUp)
-            Begin();
-        else
-        {
-            var setup = new SetupWindow(_host);
-            bool done = false;
-            setup.Finished += () => { done = true; Begin(); OfferTerminal(); };
-            setup.Closed += (_, _) => { if (!done) Quit(); };
-            setup.Show();
-        }
+        Begin();
     }
 
     private async Task SayStartedAsync()
@@ -198,15 +189,16 @@ public partial class App : Application
             });
             return new QueueAnswer([], []);
         }
+        if (request is { What: Preset.Save or Preset.Remove or Preset.Use, Names: [var preset] })
+        {
+            Dispatcher.Invoke(() => { Preset.Do(_host!.Settings, request.What, preset); _window?.SettingsChanged(); });
+            return new QueueAnswer([], []);
+        }
         if (request.What == QueueControl.Forget)
             _host!.ForgetDone();
         return QueueControl.Do(_host!.Queue, request);
     }
 
-    /// <summary>Only on a Mac there is something to ask.</summary>
-    partial void OfferTerminal();
-
-    /// <summary>After the setup, or at once.</summary>
     private void Begin()
     {
         ShowWindow();
@@ -227,6 +219,13 @@ public partial class App : Application
             if (_host.Settings.CheckForUpdates && _window is not null)
                 await _window.LookForUpdateAsync();
             await Task.Run(() => _host.RefreshHelpersAsync());
+            // Not all apps at the moment they start, and then every half hour a look at what is due.
+            await Task.Delay(TimeSpan.FromMinutes(1));
+            while (!_quitting)
+            {
+                if (_host.Following.All.Count > 0) await Task.Run(() => _host.LookAtFollowedAsync(all: false));
+                await Task.Delay(TimeSpan.FromMinutes(30));
+            }
         });
     }
 

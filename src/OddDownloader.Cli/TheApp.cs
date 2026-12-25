@@ -52,6 +52,38 @@ internal static class TheApp
         Show(setting);
     }
 
+    public static async Task PresetsAsync(Run run)
+    {
+        var settings = Preferences.Load(AppFolders.Data);
+        static PresetRow Row(Preset p) => new(p.Name, p.AudioOnly ? "audio" : "video", p.AudioOnly ? p.AudioRate?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "best" : p.MaxHeight?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? (p.AnyCodec ? "best" : "plays-everywhere"),
+            (p.AudioOnly ? p.Audio.ToString() : p.Video.ToString()).ToLowerInvariant(), p.Folder.Length > 0 ? p.Folder : AppFolders.Downloads);
+        void Show(Preset one) => run.Result(Row(one), Rows.Default.PresetRow, r => $"{r.Name}: {r.Kind}, {r.Quality}, {r.Format}, {r.Folder}");
+
+        if (run.Words.Count == 0)
+        {
+            if (run.Has("--save") || run.Has("--remove")) throw new Mistake("NAME is missing.");
+            foreach (var one in settings.Presets) Show(one);
+            if (settings.Presets.Count == 0) run.Note("There are no presets yet. \"odddownloader presets NAME --save\" makes one.");
+            return;
+        }
+        var name = run.Words[0].Trim();
+        var what = run.Has("--save") ? Preset.Save : run.Has("--remove") ? Preset.Remove : Preset.Use;
+        if (what == Preset.Save && (name.Length is 0 or > Preset.LongestName)) throw new Mistake($"A name can have 1 to {Preset.LongestName} letters.");
+        if (what != Preset.Save && settings.FindPreset(name) is null) throw new Mistake($"There is no preset \"{name}\".");
+        // The window has the settings in its memory and would write over the file.
+        if (await WindowLine.AskAsync(new QueueRequest(what, [name]), run.Stop) is { } answer)
+        {
+            if (answer.Problem is { } problem) throw new IOException(problem);
+            settings = Preferences.Load(AppFolders.Data);
+        }
+        else
+        {
+            Preset.Do(settings, what, name);
+        }
+        if (settings.FindPreset(name) is { } there) Show(there);
+        else run.Note($"{name} is gone.");
+    }
+
     public static Task OpenAsync(Run run)
     {
         var links = LinksOf(run.Words);

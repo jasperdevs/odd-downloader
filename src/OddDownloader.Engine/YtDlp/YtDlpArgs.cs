@@ -42,13 +42,12 @@ public sealed record DownloadRequest
     public bool EmbedChapters { get; init; } = true;
     public bool EmbedCover { get; init; } = true;
     public bool EmbedSubtitles { get; init; }
+    public bool SubtitleFiles { get; init; }
+    public bool AutoSubtitles { get; init; }
     public IReadOnlyList<string> SubtitleLanguages { get; init; } = [];
 
     /// <summary>Bytes per second, or null for no limit.</summary>
     public long? SpeedLimit { get; init; }
-
-    /// <summary>Checked by <see cref="PassedOn"/>. They come last, so they win over the ones above.</summary>
-    public IReadOnlyList<string> More { get; init; } = [];
 }
 
 /// <summary>
@@ -96,6 +95,18 @@ public static class YtDlpArgs
         return args;
     }
 
+    /// <summary>The sites that can be searched, by what yt-dlp calls their search.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Searches = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["youtube"] = "ytsearch", ["soundcloud"] = "scsearch" };
+
+    /// <summary>Looks for words on a site. Only a site of <see cref="Searches"/>, and the words can't end the search or begin an option.</summary>
+    public static List<string> Search(string words, string site, int most, YtDlpSetup setup)
+    {
+        var plain = string.Join(' ', new string([.. words.Select(c => char.IsControl(c) ? ' ' : c)]).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        if (plain.Length == 0 || !Searches.TryGetValue(site, out var search)) throw new ArgumentException("Nothing to look for.", nameof(words));
+        if (plain.Length > 300) plain = plain[..300];
+        return [.. Common(setup), "--dump-single-json", "--flat-playlist", "--no-warnings", "--", string.Create(CultureInfo.InvariantCulture, $"{search}{Math.Clamp(most, 1, 100)}:{plain}")];
+    }
+
     public static List<string> Download(DownloadRequest request, YtDlpSetup setup)
     {
         var args = Common(setup);
@@ -105,8 +116,9 @@ public static class YtDlpArgs
         args.AddRange(["--progress-template",
             $"download:{ProgressMark}\t%(progress.status)s\t%(progress.downloaded_bytes)s\t%(progress.total_bytes)s\t%(progress.total_bytes_estimate)s\t%(progress.speed)s\t%(progress.eta)s\t%(progress.fragment_index)s\t%(progress.fragment_count)s"]);
         args.AddRange(["--progress-template", $"postprocess:{StepMark}\t%(progress.postprocessor)s\t%(progress.status)s"]);
+        // Without a video there is no path. Then the place only says that the rest of the line is there.
         args.AddRange(["--print",
-            $"after_move:{FileMark}\t%(filepath)j\t%(title)j\t%(section_title)j\t%(section_start)j\t%(section_end)j\t%(id)j\t%(playlist_index)j"]);
+            $"{(choice.OnlySubtitles ? "before_dl" : "after_move")}:{FileMark}\t{(choice.OnlySubtitles ? "\"subtitles\"" : "%(filepath)j")}\t%(title)j\t%(section_title)j\t%(section_start)j\t%(section_end)j\t%(id)j\t%(playlist_index)j\t%(uploader,channel,creator)j\t%(upload_date)j\t%(extractor_key)j\t%(width)j\t%(height)j"]);
 
         // In the work folder the names are short and plain. The real name is given when the file is moved into place.
         args.AddRange(["--paths", request.WorkFolder]);
@@ -124,19 +136,38 @@ public static class YtDlpArgs
             // A link that turns out to be a list must not fetch all of it: which ones is chosen before.
             args.AddRange(["--no-playlist", "--playlist-items", "1"]);
 
+        if (choice.OnlySubtitles)
+        {
+            args.AddRange(["--skip-download", "--write-subs", "--write-auto-subs", "--convert-subs", "srt", "--sub-langs", SubtitleList(request.SubtitleLanguages, automatic: true) is { Length: > 0 } wanted ? wanted : "en,en-.*"]);
+            args.AddRange(PassedOn.Read(choice.More));
+            if (request.AnswerFile is { } known) args.AddRange([FromAnswer, known]);
+            else End(args, request.Link);
+            return args;
+        }
+
+        var spoken = choice.SoundLanguage is { Length: > 0 and <= 12 } code && char.IsAsciiLetter(code[0]) && code.All(c => char.IsAsciiLetterOrDigit(c) || c == '-') ? $"[language^={code}]" : "";
         if (choice.AudioOnly)
         {
+            var first = spoken.Length > 0 ? $"ba{spoken}/b{spoken}/" : "";
             switch (choice.Audio)
             {
-                case AudioKind.Mp3:
-                    args.AddRange(["--format", "ba/b", "--extract-audio", "--audio-format", "mp3", "--audio-quality", "0"]);
-                    break;
                 case AudioKind.M4a:
-                    args.AddRange(["--format", "ba[ext=m4a]/ba[acodec^=mp4a]/ba/b", "--extract-audio", "--audio-format", "m4a", "--audio-quality", "0"]);
+                    args.AddRange(["--format", first + "ba[ext=m4a]/ba[acodec^=mp4a]/ba/b"]);
+                    break;
+                case AudioKind.Opus:
+                    args.AddRange(["--format", first + "ba[acodec=opus]/ba/b"]);
                     break;
                 default:
-                    args.AddRange(["--format", "ba/b", "--extract-audio"]);
+                    args.AddRange(["--format", first + "ba/b"]);
                     break;
+            }
+            args.Add("--extract-audio");
+            if (choice.Audio != AudioKind.Original) args.AddRange(["--audio-format", choice.Audio.ToString().ToLowerInvariant()]);
+            if (ChoiceMaker.HasRate(choice.Audio))
+            {
+                args.AddRange(["--audio-quality", choice.AudioRate is { } rate ? rate.ToString(CultureInfo.InvariantCulture) + "K" : "0"]);
+                // What is in the right form already is not made again, so the size has to be right from the start.
+                if (choice is { AudioRate: { } most, Audio: AudioKind.M4a or AudioKind.Opus }) args.AddRange(["--format-sort", string.Create(CultureInfo.InvariantCulture, $"lang,abr:{most}")]);
             }
         }
         else
@@ -144,27 +175,49 @@ public static class YtDlpArgs
             // "-sr" is a picture the site made bigger itself. It is only taken when there is nothing else.
             var formats = "bv*[format_id!$=-sr]+ba/b[format_id!$=-sr]/bv*+ba/b";
             // When nobody asked for a size, the largest that plays everywhere, unless that one is small.
-            if (choice is { MaxHeight: null, AnyCodec: false })
+            if (choice is { MaxHeight: null, AnyCodec: false, Video: not VideoKind.WebM })
             {
                 var plain = string.Create(CultureInfo.InvariantCulture, $"[format_id!$=-sr][vcodec~='^(avc|h264)'][height>={ChoiceMaker.LeastGood}][width>={ChoiceMaker.LeastGood}]");
                 formats = $"bv*{plain}+ba/b{plain}/{formats}";
             }
+            // First all of these in the language that was asked for, then as the site has them.
+            if (spoken.Length > 0) formats = string.Join('/', formats.Split('/').Select(f => f + spoken)) + "/" + formats;
             args.AddRange(["--format", formats]);
             // The original language before a dubbed one. The largest picture up to the one asked for ("res" is its shorter side); then smooth before choppy; then H.264 and AAC, which play
             // everywhere, before codecs that only newer devices know.
             var height = choice.MaxHeight is > 0 ? "res:" + choice.MaxHeight.Value.ToString(CultureInfo.InvariantCulture) : "res";
-            args.AddRange(["--format-sort", $"lang,{height},fps,vcodec:h264,acodec:aac"]);
-            args.AddRange(["--merge-output-format", "mp4/mkv"]);
+            if (choice.Video == VideoKind.WebM)
+                args.AddRange(["--prefer-free-formats", "--format-sort", $"lang,{height},fps,ext", "--merge-output-format", "webm/mkv", "--remux-video", "webm>webm/mkv"]);
+            else
+            {
+                args.AddRange(["--format-sort", $"lang,{height},fps,vcodec:h264,acodec:aac"]);
+                args.AddRange(choice.Video == VideoKind.Mkv ? ["--merge-output-format", "mkv", "--remux-video", "mkv"] 
+                    // Whatever is not an MP4 gets room for the cover first, and becomes an MP4 at the end. See Fetcher.
+                    : ["--merge-output-format", "mp4/mkv", "--remux-video", "mp4>mp4/mov>mov/mkv"]);
+            }
         }
 
         if (request.EmbedDetails) args.Add("--embed-metadata");
         if (request.EmbedChapters) args.Add("--embed-chapters");
-        if (request.EmbedCover) args.Add("--embed-thumbnail");
-        if (request.EmbedSubtitles && !choice.AudioOnly)
+        // These two have no room for a picture.
+        if (request.EmbedCover && choice is not ({ AudioOnly: true, Audio: AudioKind.Wav } or { AudioOnly: false, Video: VideoKind.WebM }))
         {
-            var languages = SubtitleList(request.SubtitleLanguages);
-            if (languages.Length > 0) args.AddRange(["--embed-subs", "--sub-langs", languages]);
+            args.Add("--embed-thumbnail");
+            // Music players show a square. One that is a JPG already would not be made again, and so not be cut.
+            if (choice.AudioOnly) args.AddRange(["--convert-thumbnails", "jpg>png/jpeg>png/jpg", "--postprocessor-args", "ThumbnailsConvertor+ffmpeg_o:-q:v 2 -vf \"crop=min(iw\\,ih):min(iw\\,ih)\""]);
         }
+        if ((request.EmbedSubtitles || request.SubtitleFiles) && !choice.AudioOnly)
+        {
+            var languages = SubtitleList(request.SubtitleLanguages, request.AutoSubtitles);
+            if (languages.Length > 0)
+            {
+                if (request.SubtitleFiles) args.AddRange(["--write-subs", "--convert-subs", "srt"]);
+                if (request.EmbedSubtitles) args.Add("--embed-subs");
+                if (request.AutoSubtitles) args.Add("--write-auto-subs");
+                args.AddRange(["--sub-langs", languages]);
+            }
+        }
+        if (choice.Sponsors != SponsorParts.Keep) args.AddRange([choice.Sponsors == SponsorParts.Mark ? "--sponsorblock-mark" : "--sponsorblock-remove", choice.Sponsors == SponsorParts.More ? "sponsor,selfpromo,interaction,intro,outro" : "sponsor"]);
 
         if (choice.Part is { IsEmpty: false } part)
         {
@@ -186,7 +239,7 @@ public static class YtDlpArgs
         if (request.SpeedLimit is { } limit and > 0)
             args.AddRange(["--limit-rate", limit.ToString(CultureInfo.InvariantCulture)]);
 
-        args.AddRange(PassedOn.Read(request.More));
+        args.AddRange(PassedOn.Read(choice.More));
         if (request.AnswerFile is { } answer) args.AddRange([FromAnswer, answer]);
         else End(args, request.Link);
         return args;
@@ -215,8 +268,8 @@ public static class YtDlpArgs
         args.Add(clean);
     }
 
-    /// <summary>"en" also takes "en-US" and "en-GB".</summary>
-    private static string SubtitleList(IReadOnlyList<string> languages)
+    /// <summary>"en" also takes "en-US" and "en-GB". With those of a computer not "en-de": every one of them is there in a hundred languages.</summary>
+    private static string SubtitleList(IReadOnlyList<string> languages, bool automatic)
     {
         var parts = new List<string>();
         foreach (var language in languages)
@@ -225,7 +278,7 @@ public static class YtDlpArgs
             if (code.Length is 0 or > 12 || !char.IsAsciiLetter(code[0])) continue;
             if (!code.All(c => char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_')) continue;
             parts.Add(code);
-            parts.Add(code + "-.*");
+            parts.Add(code + (automatic ? "-(orig|[A-Z][A-Z])" : "-.*"));
         }
         return string.Join(',', parts.Distinct());
     }

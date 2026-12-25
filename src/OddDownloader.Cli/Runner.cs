@@ -15,7 +15,15 @@ namespace OddDownloader.Cli;
 internal static class Runner
 {
     private static readonly Option
-        Audio = new("--audio mp3|m4a|original", "only the sound"),
+        Audio = new("--audio mp3|m4a|opus|flac|wav|original", "only the sound"),
+        AudioQuality = new("--audio-quality NUMBER", "kilobits per second, such as 192. Without it, the best"),
+        Format = new("--format mp4|mkv|webm", "what kind of video file. MP4 plays everywhere"),
+        Sponsors = new("--sponsors keep|mark|remove|more", "the parts that SponsorBlock knows. more also takes out intros and endings"),
+        AudioLanguage = new("--audio-language CODE", "the sound in this language when there is one, such as es"),
+        OnlySubtitles = new("--only-subtitles", "the words as .srt files, and no video"),
+        Names = new("--names PATTERN", "how to name the files, such as \"{author} - {title}\""),
+        At = new("--at TIME", "start at this time of the day, such as 23:30"),
+        UsePreset = new("--preset NAME", "the choices that you have saved under this name"),
         Quality = new("--quality HEIGHT", "at most this size, such as 720. best is the largest there is"),
         Name = new("--name TEXT", "name the file yourself, when it is a single video"),
         Items = new("--items NUMBERS", "which videos of a playlist, such as 1-5,8"),
@@ -31,7 +39,7 @@ internal static class Runner
         Again = new("--again", "also what you have already"),
         Links = Option.FilesFrom with { About = "take the links from this file. - reads a pipe" };
 
-    private static readonly Option[] What = [Audio, Quality, Items, Playlist, From, To, Chapter, Again, SignIn, Links];
+    private static readonly Option[] What = [Audio, AudioQuality, Quality, Format, UsePreset, Items, Playlist, From, To, Chapter, OnlySubtitles, AudioLanguage, Sponsors, At, Again, SignIn, Links];
 
     public static CommandLine Commands(IReadOnlyList<string>? passedOn = null)
     {
@@ -41,7 +49,7 @@ internal static class Runner
                 await getting.GetAsync();
             })
         {
-            Options = [Audio, Quality, Option.Output, Name, Items, Playlist, From, To, Chapter, Subtitles, Speed, AtOnce, SignIn, Plain, Again, Links, Option.DryRun, Option.Yes, Option.Json, Option.Quiet],
+            Options = [Audio, AudioQuality, Quality, Format, UsePreset, Option.Output, Name, Names, Items, Playlist, From, To, Chapter, Subtitles, OnlySubtitles, AudioLanguage, Sponsors, At, Speed, AtOnce, SignIn, Plain, Again, Links, Option.DryRun, Option.Yes, Option.Json, Option.Quiet],
             Examples =
             [
                 "https://media.w3.org/2010/05/sintel/trailer.mp4",
@@ -59,6 +67,16 @@ internal static class Runner
                 Options = [Playlist, SignIn, Links, Option.Json, Option.Quiet],
                 Examples = ["info https://media.w3.org/2010/05/sintel/trailer.mp4", "info https://media.w3.org/2010/05/sintel/trailer.mp4 --json"],
             },
+            new Command("search WORDS...", "Looks for videos by words, and shows their links.", run => new Getting(run, []).SearchAsync())
+            {
+                Options = [new("--on youtube|soundcloud", "where to look"), new("--most NUMBER", "how many to show, 1 to 100. Without it, 10"), Option.Json, Option.Quiet],
+                Examples = ["search elephants dream", "search open film --most 3 --json"], TakesDashes = true,
+            },
+            new Command("convert FILE...", "Makes another kind of file from videos and sounds you have.", Getting.ConvertAsync)
+            {
+                Options = [new("--to mp4|mkv|webm|mp3|m4a|opus|flac|wav", "what it becomes"), AudioQuality, Option.Output with { About = "the folder for the new files. Without it, beside the old ones" }, Option.Json, Option.Quiet],
+                Examples = ["convert holiday.mkv --to mp4", "convert *.mp4 --to mp3 -o Music"],
+            },
             new Command("queue", "Shows the list of the window.", run => TheList.RunAsync(run, QueueControl.Show)) { Options = [Option.Json, Option.Quiet], Examples = ["queue", "queue --json"], Also = ["list"] },
             new Command("add LINK...", "Puts videos into the list of the window, which gets them when it is open.", run => new Getting(run, []).AddAsync())
             {
@@ -69,9 +87,20 @@ internal static class Runner
             new Command("resume [NUMBER...]", "Goes on with them. With a number it also tries again what did not work.", run => TheList.RunAsync(run, QueueControl.Resume)) { Options = [Option.Json, Option.Quiet], Examples = ["resume", "resume 2"], Also = ["retry"] },
             new Command("first NUMBER...", "Puts a download at the front of the list.", run => TheList.RunAsync(run, QueueControl.First)) { Options = [Option.Json, Option.Quiet], Examples = ["first 4"] },
             new Command("remove NUMBER...", "Takes downloads off the list. Finished files stay.", run => TheList.RunAsync(run, QueueControl.Remove)) { Options = [Option.Yes, Option.DryRun, Option.Json, Option.Quiet], Examples = ["remove 3", "remove 3 4 --yes"] },
-            new Command("clear", "Takes everything that is over off the list. The files stay.", run => TheList.RunAsync(run, QueueControl.Clear)) { Options = [Option.Json, Option.Quiet], Examples = ["clear"] },
+            new Command("clear", "Takes what is finished off the list. The files stay.", run => TheList.RunAsync(run, run.Has("--failed") ? QueueControl.ClearFailed : QueueControl.Clear)) { Options = [new("--failed", "what did not work instead"), Option.Json, Option.Quiet], Examples = ["clear", "clear --failed"] },
+            new Command("follow [LINK...]", "Gets what is new in a playlist or a channel from now on, and shows what you follow.", run => new Getting(run, []).FollowAsync())
+            {
+                Options = [new("--now", "look for new videos now"), Audio, AudioQuality, Quality, Format, UsePreset, Option.Output, SignIn, Option.Json, Option.Quiet],
+                Examples = ["follow", "follow https://example.com/channel --audio mp3", "follow --now"],
+            },
+            new Command("unfollow NUMBER...", "Stops to follow. The files stay.", Getting.UnfollowAsync) { Options = [Option.Quiet], Examples = ["unfollow 2"] },
             new Command("forget", "Forgets what was downloaded before. The files stay.", TheList.ForgetAsync) { Options = [Option.Quiet], Examples = ["forget"] },
-            new Command("settings [NAME] [VALUE]", "Shows all settings, shows one, or changes one.", TheApp.SettingsAsync) { Options = [Option.Yes, Option.Json, Option.Quiet], Examples = ["settings", "settings at-once 3", "settings folder default"] },
+            new Command("presets [NAME]", "Shows your presets, or takes the choices of one for the window.", TheApp.PresetsAsync)
+            {
+                Options = [new("--save", "keep the choices of the window under this name"), new("--remove", "take this one away"), Option.Json, Option.Quiet],
+                Examples = ["presets", "presets Podcast --save", "https://media.w3.org/2010/05/sintel/trailer.mp4 --preset Podcast"],
+            },
+            new Command("settings [NAME] [VALUE]", "Shows all settings, shows one, or changes one.", TheApp.SettingsAsync) { TakesDashes = true, Options = [Option.Yes, Option.Json, Option.Quiet], Examples = ["settings", "settings at-once 3", "settings folder default"] },
             new Command("open [LINK...]", "Opens the window, with these links in it.", TheApp.OpenAsync) { Examples = ["open", "open https://media.w3.org/2010/05/sintel/trailer.mp4"] },
             new Command("update", "Gets the newest OddDownloader and the newest helpers.", TheApp.UpdateAsync) { Options = [new("--check", "only say whether there is something newer"), Option.Json, Option.Quiet], Examples = ["update", "update --check"] },
             new Command("helpers", "Shows the helpers and their versions.", TheApp.HelpersAsync) { Options = [Option.Json, Option.Quiet], Examples = ["helpers"] },

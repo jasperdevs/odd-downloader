@@ -52,6 +52,9 @@ internal sealed record InfoRow
 internal sealed record VideoRow(int Number, string Title, string Link, double? Seconds);
 internal sealed record QualityRow(int? Height, int? FramesPerSecond, string Codec, long? Bytes, bool PlaysEverywhere);
 internal sealed record ChapterRow(string Title, double Start, double End);
+internal sealed record FoundRow(int Number, string Title, string Link, string? By, double? Seconds, string? Picture);
+internal sealed record FollowRow(int Number, string Title, string Link, string Folder, DateTimeOffset? LookedAt, string? Error, string? Message);
+internal sealed record PresetRow(string Name, string Kind, string Quality, string Format, string Folder);
 internal sealed record SettingRow(string Name, string Value, string Title, string Values);
 internal sealed record PartRow(string Name, string? Version, string? Before, string? Newest, bool? IsNew);
 
@@ -60,6 +63,9 @@ internal sealed record PartRow(string Name, string? Version, string? Before, str
 [JsonSerializable(typeof(PlanRow))]
 [JsonSerializable(typeof(InfoRow))]
 [JsonSerializable(typeof(QueueRow))]
+[JsonSerializable(typeof(FoundRow))]
+[JsonSerializable(typeof(FollowRow))]
+[JsonSerializable(typeof(PresetRow))]
 [JsonSerializable(typeof(SettingRow))]
 [JsonSerializable(typeof(PartRow))]
 internal sealed partial class Rows : JsonSerializerContext;

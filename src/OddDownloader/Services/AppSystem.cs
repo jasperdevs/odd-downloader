@@ -21,6 +21,22 @@ internal static partial class AppSystem
             ShowInFolder(path);
     }
 
+    /// <summary>What was copied here. It does not come back in as a new link.</summary>
+    public static string? LastCopied { get; private set; }
+
+    /// <summary>Where the person can take it out again. False when one of them stays.</summary>
+    public static bool ToTrash(IEnumerable<string> files)
+    {
+        var all = true;
+        foreach (var file in files)
+        {
+            try { SendToTrash(file); }
+            catch (Exception e) { Log.Write("WARN", "trash", "The file stays where it is.", e); }
+            all &= !File.Exists(file);
+        }
+        return all;
+    }
+
     /// <summary>The text of what was dropped: links, text files and the link files of browsers.</summary>
     public static string TextOf(IEnumerable<string> files)
     {

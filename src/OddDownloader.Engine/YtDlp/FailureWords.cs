@@ -36,6 +36,9 @@ public static class FailureWords
         FailureKind.BrowserLocked => ("Your browser keeps its sign-in locked", "Close the browser completely and try again. On Windows, only Firefox works for sure."),
         FailureKind.BadLink => ("This is not a link to a page", "A link starts with https://"),
         FailureKind.Stopped => ("Stopped", ""),
+        FailureKind.FileGone => ("The file is gone", "It was moved or deleted before it could be converted."),
+        FailureKind.CannotConvert => ("The file could not be converted", "Choose another format. The file itself stays as it is."),
+        FailureKind.NoSubtitles => ("No subtitles in your languages", "Which languages to look for is in the settings for files."),
         _ => ("This did not work", "Try again. The details say what the downloader reported."),
     };
 }

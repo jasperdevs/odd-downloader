@@ -47,7 +47,7 @@ public class WindowLookTests
         var all = new TheoryData<string, bool>();
         foreach (var name in Scenes.Names)
             foreach (var dark in (bool[])[true, false])
-                all.Add(name, dark);
+                if (Scenes.IsWanted($"windows-{(dark ? "dark" : "light")}-{name}")) all.Add(name, dark);
         return all;
     }
 
@@ -64,6 +64,24 @@ public class WindowLookTests
         Wait();
         Save(window, $"windows-{(dark ? "dark" : "light")}-{name}");
         Assert.InRange(window.ActualWidth, 40, 1920);
+        window.Close();
+        Wait();
+    });
+
+    [Fact]
+    public void AMenuBelowAnIconHasLetters() => Run(() =>
+    {
+        UseLook(true);
+        using var scenes = new Scenes(Data, Path.Combine(AppContext.BaseDirectory, "Pictures"));
+        var window = scenes.Open("Downloads", Wait);
+        var icon = OddDownloader.UI.Parts.Icon("\uE712", "More", () => { });
+        ((System.Windows.Controls.Panel)window.FindName("PageHost")).Children.Add(icon);
+        var line = OddDownloader.UI.Parts.MenuLine("Open the page", () => { });
+        var menu = OddDownloader.UI.Parts.ShowMenu(icon, [line]);
+        Wait();
+        Assert.DoesNotContain("Icons", line.FontFamily.Source);
+        Assert.InRange(line.FontSize, 12, 15);
+        menu.IsOpen = false;
         window.Close();
         Wait();
     });
@@ -108,7 +126,7 @@ public class WindowLookTests
     [InlineData("List")]
     [InlineData("Failed")]
     [InlineData("General")]
-    [InlineData("Setup")]
+    [InlineData("Start")]
     public void OpensForPeopleWhoSeeLess(string name) => Run(() =>
     {
         OddSnap.UI.Motion.Disabled = true;

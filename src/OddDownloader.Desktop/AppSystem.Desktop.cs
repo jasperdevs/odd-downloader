@@ -12,7 +12,11 @@ internal static partial class AppSystem
         catch (Exception e) when (e is PlatformNotSupportedException or TimeoutException or InvalidOperationException) { return ""; }
     }
 
-    public static void Copy(string text) => _ = Clipboards.SetText(text);
+    public static void Copy(string text)
+    {
+        LastCopied = text;
+        _ = Clipboards.SetText(text);
+    }
 
     public static void Open(string pathOrLink)
     {
@@ -32,6 +36,8 @@ internal static partial class AppSystem
         else if (Path.GetDirectoryName(path) is { } folder && Directory.Exists(folder))
             Open(folder);
     }
+
+    private static void SendToTrash(string file) => OddSnap.Toolkit.Desktop.Current.MoveToTrash(file);
 
     public static IDisposable KeepAwake() => OddSnap.Toolkit.Desktop.Current.KeepAwake("OddDownloader is downloading");
 

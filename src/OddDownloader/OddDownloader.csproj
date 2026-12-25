@@ -41,7 +41,7 @@
     <FromOddSnap Include="$(Shared)Presentation\Theme.Windows.cs;$(Shared)Presentation\Look.Windows.cs;$(Shared)Presentation\ContrastPalette.Windows.cs;$(Shared)Presentation\FlatPopup.cs" />
     <FromOddSnap Include="$(Shared)UI\OddSnapWindowChrome.cs;$(Shared)UI\WindowReveal.cs;$(Shared)UI\SnapLayouts.cs" />
     <FromOddSnap Include="$(Shared)Helpers\UiChrome.Windows.cs" />
-    <FromOddSnap Include="$(Shared)Native\Dwm.cs;$(Shared)Native\User32.cs;$(Shared)Native\PerMonitorDpiScope.cs;$(Shared)Native\Shcore.cs;$(Shared)UI\PopupWindowHelper.Windows.cs" />
+    <FromOddSnap Include="$(Shared)Native\Dwm.cs;$(Shared)Native\User32.cs;$(Shared)Native\RecycleBin.cs;$(Shared)Native\PerMonitorDpiScope.cs;$(Shared)Native\Shcore.cs;$(Shared)UI\PopupWindowHelper.Windows.cs" />
     <FromOddSnap Include="$(Shared)Services\LocalizationService.Windows.cs" />
     <FromOddSnap Include="$(Shared)Helpers\TrayMenu.cs;$(Shared)UI\UnseenWindow.cs" />
     <FromOddSnap Include="$(Shared)App\App.Look.Windows.cs" />

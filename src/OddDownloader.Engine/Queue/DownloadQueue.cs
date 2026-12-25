@@ -23,6 +23,7 @@ public sealed class DownloadQueue : IDisposable
     private readonly Dictionary<string, JobProgress> _progress = [];
     private readonly HashSet<string> _pausing = [];
     private readonly HashSet<Task> _tasks = [];
+    private ITimer? _alarm;
     private EngineOptions _options;
     private bool _closing;
 
@@ -53,6 +54,9 @@ public sealed class DownloadQueue : IDisposable
     public IReadOnlyList<Job> Jobs { get { lock (_lock) return [.. _jobs]; } }
 
     public JobProgress? Progress(string id) { lock (_lock) return _progress.GetValueOrDefault(id); }
+
+    /// <summary>Waiting for its hour, and not for room.</summary>
+    public bool IsLater(Job job) => job is { State: JobState.Waiting, StartAt: { } at } && at > _clock.GetUtcNow();
 
     public bool IsBusy { get { lock (_lock) return _running.Count > 0 || _jobs.Exists(j => j.State == JobState.Waiting); } }
 
@@ -97,25 +101,54 @@ public sealed class DownloadQueue : IDisposable
     /// <summary>True when the same thing is waiting or running.</summary>
     public bool IsQueued(string key) { lock (_lock) return _jobs.Exists(j => j.Key == key && j.State is JobState.Waiting or JobState.Running or JobState.Paused); }
 
-    /// <summary>Makes the job for a single video.</summary>
-    public Job MakeJob(MediaInfo info, DownloadChoice choice, long? expectedBytes) => new()
+    /// <summary>A choice with what the settings add to it. Later changes of the settings are for later downloads.</summary>
+    public DownloadChoice Whole(DownloadChoice choice)
+    {
+        var options = Options;
+        return choice with { Sponsors = choice.Sponsors == SponsorParts.Keep ? options.Sponsors : choice.Sponsors, More = choice.More.Count == 0 ? options.More : choice.More, SoundLanguage = choice.SoundLanguage.Length == 0 ? options.SoundLanguage : choice.SoundLanguage };
+    }
+
+    /// <summary>Makes the job that gives a finished file another form, beside the first one.</summary>
+    public Job MakeConversion(string file, DownloadChoice choice, Job? from = null) => new()
     {
         Id = NewId(),
-        Link = info.Link,
-        MediaId = info.Id,
-        Site = info.Site,
-        Title = info.Title,
-        Picture = info.Picture,
-        Seconds = info.Seconds,
+        Source = file,
+        Link = from?.Link ?? "",
+        MediaId = from?.MediaId ?? "",
+        Site = from?.Site ?? "",
+        Title = Path.GetFileNameWithoutExtension(file),
+        Picture = from?.Picture,
+        Seconds = from?.Seconds,
         Choice = choice,
-        ExpectedBytes = expectedBytes,
-        Folder = Options.Folder,
+        Folder = Path.GetDirectoryName(file)!,
     };
+
+    /// <summary>Makes the job for a single video.</summary>
+    public Job MakeJob(MediaInfo info, DownloadChoice choice, long? expectedBytes)
+    {
+        var offer = choice.AudioOnly || choice.OnlySubtitles ? null : ChoiceMaker.Expected(ChoiceMaker.VideoOffers(info), choice);
+        return new()
+        {
+            Id = NewId(),
+            Link = info.Link,
+            MediaId = info.Id,
+            Site = info.Site,
+            Title = info.Title,
+            Picture = info.Picture,
+            Seconds = info.Seconds,
+            Choice = Whole(choice),
+            Height = offer?.Name,
+            Pick = choice.MaxHeight is not null && offer?.Height is { } height && height != offer.Name ? height : null,
+            ExpectedBytes = expectedBytes,
+            Folder = Options.Folder,
+        };
+    }
 
     /// <summary>Makes the jobs for the chosen videos of a list.</summary>
     public IReadOnlyList<Job> MakeJobs(MediaInfo list, IReadOnlyList<MediaEntry> chosen, DownloadChoice choice)
     {
         var options = Options;
+        choice = Whole(choice);
         // Three pictures of a post do not need a folder with numbers.
         var ownFolder = options.ListFolders && list.Entries.Count > 1 && list.ListTitle.Length > 0;
         var folder = ownFolder ? Path.Combine(options.Folder, FileNames.From(list.ListTitle, "List", 100)) : options.Folder;
@@ -167,7 +200,7 @@ public sealed class DownloadQueue : IDisposable
             while (_running.Count < Math.Clamp(_options.AtOnce, 1, 10))
             {
                 // One that was paused and set going again may not have stopped yet. It starts when it has.
-                var at = _jobs.FindIndex(j => j.State == JobState.Waiting && !_running.ContainsKey(j.Id));
+                var at = _jobs.FindIndex(j => j.State == JobState.Waiting && !_running.ContainsKey(j.Id) && !IsLater(j));
                 if (at < 0) break;
                 var job = _jobs[at] = _jobs[at] with { State = JobState.Running, Failure = null, FailureDetail = "", Remedy = Remedy.None };
                 var stop = new CancellationTokenSource();
@@ -179,8 +212,22 @@ public sealed class DownloadQueue : IDisposable
                 started = true;
             }
             if (started) Save();
+            // One look a minute, because a computer that slept has lost count of longer waits.
+            if (_alarm is null && _jobs.Exists(IsLater)) _alarm = _clock.CreateTimer(_ => Look(), null, NextLook(), Timeout.InfiniteTimeSpan);
         }
         if (started) Changed?.Invoke();
+    }
+
+    private TimeSpan NextLook()
+    {
+        var left = _jobs.Where(IsLater).Min(j => j.StartAt!.Value) - _clock.GetUtcNow();
+        return left < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : left > TimeSpan.FromMinutes(1) ? TimeSpan.FromMinutes(1) : left;
+    }
+
+    private void Look()
+    {
+        lock (_lock) { _alarm?.Dispose(); _alarm = null; }
+        Pump();
     }
 
     public void Pause(string id) => Stop(id, pause: true);
@@ -220,20 +267,22 @@ public sealed class DownloadQueue : IDisposable
         Changed?.Invoke();
     }
 
-    public void ClearEnded()
+    /// <param name="failed">Those that did not work. Otherwise those that are finished.</param>
+    public void ClearEnded(bool failed = false)
     {
+        var state = failed ? JobState.Failed : JobState.Done;
         List<Job> gone;
         lock (_lock)
         {
-            gone = _jobs.FindAll(j => j.State is JobState.Done or JobState.Failed);
+            gone = _jobs.FindAll(j => j.State == state);
             _jobs.RemoveAll(gone.Contains);
             Save();
         }
-        foreach (var job in gone) if (job.State == JobState.Failed) _fetcher.Forget(job);
+        if (failed) foreach (var job in gone) _fetcher.Forget(job);
         Changed?.Invoke();
     }
 
-    /// <summary>Puts a waiting job at the front.</summary>
+    /// <summary>Puts a waiting job at the front. One that was for later starts now.</summary>
     public void MoveToFront(string id)
     {
         lock (_lock)
@@ -242,10 +291,11 @@ public sealed class DownloadQueue : IDisposable
             if (job is null) return;
             _jobs.Remove(job);
             var first = _jobs.FindIndex(j => j.State == JobState.Waiting);
-            _jobs.Insert(first < 0 ? _jobs.Count : first, job);
+            _jobs.Insert(first < 0 ? _jobs.Count : first, job with { StartAt = null });
             Save();
         }
         Changed?.Invoke();
+        Pump();
     }
 
     /// <summary>Stops everything and waits until it has stopped. What was running goes on after the next start.</summary>
@@ -268,6 +318,7 @@ public sealed class DownloadQueue : IDisposable
         lock (_lock)
         {
             _closing = true;
+            _alarm?.Dispose();
             foreach (var stop in _running.Values) stop.Cancel();
         }
     }
@@ -296,10 +347,9 @@ public sealed class DownloadQueue : IDisposable
                 try
                 {
                     before = furthest;
-                    var files = await _fetcher.DownloadAsync(job, options, p => { furthest = Math.Max(furthest, p.Bytes); Report(job.Id, p); }, stop).ConfigureAwait(false);
-                    ended = job with { State = JobState.Done, Files = files, EndedAt = _clock.GetUtcNow() };
-                    // With options of its own it is not the same thing as without them.
-                    lock (_lock) if (files.Count > 0 && options.More.Count == 0) _done[job.Key] = files[0];
+                    var (files, height, note) = await _fetcher.DownloadAsync(job, options, p => { furthest = Math.Max(furthest, p.Bytes); Report(job.Id, p); }, stop).ConfigureAwait(false);
+                    ended = job with { State = JobState.Done, Files = files, Height = height ?? job.Height, Note = note, EndedAt = _clock.GetUtcNow() };
+                    lock (_lock) if (files.Count > 0 && job.Link.Length > 0) _done[job.Key] = files[0];
                     break;
                 }
                 catch (FetchException e) when (e.Failure.WorthRetrying && (turn < Pauses.Length || furthest > before + EnoughToGoOn))

@@ -2,6 +2,9 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using OddDownloader.Engine.Files;
+using OddDownloader.Engine.Media;
+using OddDownloader.Engine.Queue;
 using OddDownloader.Engine.Tools;
 using OddDownloader.Engine.YtDlp;
 using OddDownloader.Services;
@@ -35,14 +38,9 @@ public partial class MainWindow
 
         var where = Note(Settings.RealFolder);
         OddSnap.Services.LocalizationService.SetIsLeftToRight(where, true);
-        page.Children.Add(Setting("\uE8B7", "Folder", "", Do("Change", () =>
-        {
-            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = T("Where to save downloads"), InitialDirectory = Settings.RealFolder };
-            if (dialog.ShowDialog(this) != true)
-                return;
-            Settings.Change(s => s.Folder = dialog.FolderName);
-            where.Text = Settings.RealFolder;
-        }), below: where));
+        page.Children.Add(Setting("\uE8B7", "Folder", "", Do("Change", () => { ChooseFolder(); where.Text = Settings.RealFolder; }), below: where));
+        page.Children.Add(Setting("\uE8A7", "Notice copied links", "Copy the address of a video in your browser, and it is in here already. Links without a video are left alone.",
+            Switch(Settings.NoticeLinks, on => { Settings.Change(s => s.NoticeLinks = on); ListenToClipboard(); })));
         page.Children.Add(Setting("\uE896", "Downloads at the same time", "More at once is not always faster, and some sites do not like it.",
             Choice(Settings.AtOnce, n => Settings.Change(s => s.AtOnce = n), [.. new[] { 1, 2, 3, 4, 5, 6, 8, 10 }.Union([Settings.AtOnce]).Order().Select(n => (n.ToString(), n))])));
         page.Children.Add(Setting("\uE945", "Speed limit", "For each download, so that the rest of your home can use the internet too.",
@@ -76,7 +74,8 @@ public partial class MainWindow
         Announce(state);
         bool changing = false;
         Wpf.Ui.Controls.ToggleSwitch? box = null;
-        box = Switch(TerminalCommand.IsOn, on =>
+        // A Mac only finds it after a line in a file of the person, which is written when this is turned on.
+        box = Switch(TerminalCommand.IsOn && !TerminalCommand.NeedsProfile, on =>
         {
             if (changing) return;
             try
@@ -106,26 +105,139 @@ public partial class MainWindow
     private StackPanel BuildFiles()
     {
         var page = new StackPanel();
-        page.Children.Add(Heading("In the file", first: true));
+        page.Children.Add(Heading("Names", first: true));
+        page.Children.Add(MakeNames());
+
+        page.Children.Add(Heading("In the file"));
         page.Children.Add(Setting("\uE946", "Details", "Title, author, date, and the link it came from.", Switch(Settings.Details, on => Settings.Change(s => s.Details = on))));
         page.Children.Add(Setting("\uE91B", "Cover", "The picture of the video, for your music player and file manager.", Switch(Settings.Cover, on => Settings.Change(s => s.Cover = on))));
         page.Children.Add(Setting("\uE8FD", "Chapters", "Jump to them in players that show chapters.", Switch(Settings.Chapters, on => Settings.Change(s => s.Chapters = on))));
+
+        page.Children.Add(Setting("\uE8C6", "Sponsor parts", "The parts that viewers have marked in SponsorBlock, for videos from YouTube.",
+            Choice(Settings.Sponsors, parts => Settings.Change(s => s.Sponsors = parts), (T("Keep"), SponsorParts.Keep), (T("Mark as chapters"), SponsorParts.Mark), (T("Cut out"), SponsorParts.Remove), (T("Cut out, with intros and endings"), SponsorParts.More))));
+        page.Children.Add(Setting("\uE767", "Language of the sound", "Some videos come in several. Where yours is missing, you get the original.",
+            Choice(Settings.SoundLanguage, code => Settings.Change(s => s.SoundLanguage = code), [(T("Original"), ""), .. SoundLanguages().Select(l => (l.Name, l.Code))])));
 
         page.Children.Add(Heading("Subtitles"));
         var languages = new Wpf.Ui.Controls.TextBox { Text = Settings.SubtitleLanguages, Width = 160, Height = Sizes.ControlHeight, ClearButtonEnabled = false, MaxLength = 60 };
         languages.TextChanged += (_, _) => Settings.Change(s => s.SubtitleLanguages = languages.Text);
         var languageCard = Setting("\uE8C1", "Languages", "Short codes with commas between them, such as en, de, pt-BR.", languages);
-        languageCard.Visibility = Settings.Subtitles ? Visibility.Visible : Visibility.Collapsed;
-        page.Children.Add(Setting("\uE7F0", "Subtitles", "Put them into the video when the site has them. You can turn them on in your player.", Switch(Settings.Subtitles, on =>
-        {
-            Settings.Change(s => s.Subtitles = on);
-            languageCard.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        })));
+        var automatic = Setting("\uE945", "Also automatic ones", "What a computer has heard or translated. Used where nobody has written any.", Switch(Settings.AutoSubtitles, on => Settings.Change(s => s.AutoSubtitles = on)));
+        void ShowMore() => automatic.Visibility = Settings.Subtitles || Settings.SubtitleFiles ? Visibility.Visible : Visibility.Collapsed;
+        page.Children.Add(Setting("\uE7F0", "Subtitles", "Put them into the video when the site has them. You can turn them on in your player.", Switch(Settings.Subtitles, on => { Settings.Change(s => s.Subtitles = on); ShowMore(); })));
+        page.Children.Add(Setting("\uE8A5", "Save them beside the video", "As files that end in .srt, for players and editors that want them apart.", Switch(Settings.SubtitleFiles, on => { Settings.Change(s => s.SubtitleFiles = on); ShowMore(); })));
         page.Children.Add(languageCard);
+        page.Children.Add(automatic);
+        ShowMore();
 
         page.Children.Add(Heading("Playlists"));
         page.Children.Add(Setting("\uE8F4", "A folder for each playlist", "With the videos numbered in their order.", Switch(Settings.ListFolders, on => Settings.Change(s => s.ListFolders = on))));
+        _followed = new StackPanel();
+        page.Children.Add(_followed);
+        ShowFollowed();
+
+        page.Children.Add(Heading("For people who know yt-dlp"));
+        page.Children.Add(MakeOptions());
         return page;
+    }
+
+    /// <summary>A few ways to name a file, and one's own.</summary>
+    private Border MakeNames()
+    {
+        var example = Note("");
+        var own = new Wpf.Ui.Controls.TextBox { Text = Settings.FileNames, Height = Sizes.ControlHeight, ClearButtonEnabled = false, MaxLength = NamePattern.Longest, Margin = new Thickness(0, 8, 0, 4) };
+        AutomationProperties.SetName(own, T("Your own pattern"));
+        Announce(example);
+        (string Text, string Pattern)[] usual = [(T("Title"), NamePattern.Usual), (T("Author and title"), "{author} - {title}"), (T("Date and title"), "{date} {title}"), (T("Title and quality"), "{title} ({quality})"), (T("A folder for each author"), "{author}/{title}")];
+        void Say()
+        {
+            var problem = NamePattern.Check(own.Text);
+            var (folders, name) = problem is null ? NamePattern.Make(own.Text, new NameParts { Title = "Elephants Dream", Author = "Blender Studio", Date = "20060324", Site = "YouTube", Id = "TLkA0RELQ1g", Quality = "1080p", Playlist = "Open films", Number = "03" }) : ([], "");
+            example.Text = problem is null ? T("Example: {0}", string.Join(System.IO.Path.DirectorySeparatorChar, [.. folders, name]) + ".mp4") : T(problem);
+        }
+        System.Windows.Controls.ComboBox? box = null;
+        own.TextChanged += (_, _) =>
+        {
+            if (NamePattern.Check(own.Text) is null) Settings.Change(s => s.FileNames = own.Text);
+            Say();
+        };
+        box = Choice(usual.Any(u => u.Pattern == Settings.FileNames) ? Settings.FileNames : "", pattern =>
+        {
+            own.Visibility = pattern.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (pattern.Length > 0) own.Text = pattern;
+        }, [.. usual, (T("Your own"), "")]);
+        own.Visibility = usual.Any(u => u.Pattern == Settings.FileNames) ? Visibility.Collapsed : Visibility.Visible;
+        Say();
+        return Setting("\uE8AC", "File names", "Your own can have {title}, {author}, {date}, {site}, {quality}, {id}, {number}, and {playlist} in it. A / makes a folder.", box, below: new StackPanel { Children = { own, example } });
+    }
+
+    /// <summary>Those that videos are dubbed in most, and the one that is set.</summary>
+    private IEnumerable<(string Name, string Code)> SoundLanguages()
+    {
+        IEnumerable<string> codes = ["ar", "de", "en", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "uk", "zh"];
+        if (Settings.SoundLanguage.Length > 0) codes = codes.Append(Settings.SoundLanguage).Distinct();
+        return codes.Select(code =>
+        {
+            try { var name = System.Globalization.CultureInfo.GetCultureInfo(code).NativeName; return (char.ToUpper(name[0], System.Globalization.CultureInfo.CurrentCulture) + name[1..], code); }
+            catch (System.Globalization.CultureNotFoundException) { return (code, code); }
+        }).OrderBy(l => l.Item1, StringComparer.CurrentCulture);
+    }
+
+    private StackPanel? _followed;
+
+    /// <summary>The lists whose new videos come by themselves.</summary>
+    private void ShowFollowed()
+    {
+        if (_followed is null) return;
+        _followed.Children.Clear();
+        var all = _host.Following.All;
+        var state = Note("");
+        Announce(state);
+        Button? now = null;
+        now = Do("Look now", async () =>
+        {
+            now!.IsEnabled = false;
+            state.Text = T("Looking for new videos");
+            var found = await Task.Run(() => _host.LookAtFollowedAsync(all: true));
+            if (_isClosed) return;
+            ShowFollowed();
+            if (_followed.Children[0] is Border { Child: Grid row } && row.Children.OfType<StackPanel>().First().Children[^1] is TextBlock said)
+                said.Text = found switch { < 0 => T("This did not work. Check your connection, then try again."), 0 => T("Nothing new."), 1 => T("1 new video. It is under Downloads."), _ => T("{0} new videos. They are under Downloads.", found) };
+        });
+        now.IsEnabled = all.Count > 0;
+        _followed.Children.Add(Setting("\uE895", "Playlists and channels you follow", all.Count > 0 ? "New videos come by themselves while OddDownloader is open. It looks every few hours."
+            : "New videos can come by themselves. Paste the link of a playlist or a channel, and tick the box below its videos.", now, below: state));
+        foreach (var one in all)
+        {
+            var about = Note((one.Choice.AudioOnly ? Words.Say(one.Choice.Audio) : Words.Say(one.Choice.Video)) + " · " + one.Folder
+                + (one.Problem is { } why ? "\n" + T(FailureWords.Say(why).Title) : one.LookedAt is { } at ? " · " + T("looked at {0}", at.LocalDateTime.ToString("g", OddSnap.Services.LocalizationService.CurrentCulture)) : ""));
+            var name = LinkCard.OneLine(one.Title);
+            var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(44, 0, 16, 0), Children = { name, about } };
+            var stop = Icon("\uE711", T("Stop following. The files stay."), () => { _host.Following.Remove(one.Id); ShowFollowed(); });
+            var line = new DockPanel { MinHeight = 52 };
+            DockPanel.SetDock(stop, Dock.Right);
+            line.Children.Add(stop);
+            line.Children.Add(words);
+            _followed.Children.Add(Card(line));
+        }
+    }
+
+    private Border MakeOptions()
+    {
+        var note = Note("");
+        note.Visibility = Visibility.Collapsed;
+        Announce(note);
+        var box = new Wpf.Ui.Controls.TextBox { Text = Settings.YtDlpOptions, Height = Sizes.ControlHeight, ClearButtonEnabled = false, MaxLength = 500, PlaceholderText = "-N 8 --retries 20", Margin = new Thickness(0, 8, 0, 0) };
+        AutomationProperties.SetName(box, T("Options for yt-dlp"));
+        OddSnap.Services.LocalizationService.SetIsLeftToRight(box, true);
+        box.TextChanged += (_, _) =>
+        {
+            var good = PassedOn.TryRead(box.Text, out _, out var problem);
+            if (good) Settings.Change(s => s.YtDlpOptions = box.Text.Trim());
+            note.Text = good ? "" : problem;
+            note.Visibility = good ? Visibility.Collapsed : Visibility.Visible;
+        };
+        return Setting("\uE943", "Options for yt-dlp", "They are added to every download, as in a terminal. Those that run programs, read other files, or hide who you are don't work here.", null, below: new StackPanel { Children = { box, note } });
     }
 
     // ── Sites ────────────────────────────────────────────────────

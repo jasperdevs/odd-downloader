@@ -16,7 +16,24 @@ public sealed class Preferences
     public bool AudioOnly { get; set; }
     public int? MaxHeight { get; set; }
     public bool AnyCodec { get; set; }
+    public VideoKind Video { get; set; }
     public AudioKind Audio { get; set; } = AudioKind.Mp3;
+
+    /// <summary>Kilobits per second, or null for the best.</summary>
+    public int? AudioRate { get; set; }
+
+    /// <summary>A link that comes in is downloaded at once, with the choices above.</summary>
+    public bool Auto { get; set; } = true;
+
+    /// <summary>The page has a box for many links instead of one.</summary>
+    public bool ManyLinks { get; set; }
+
+    /// <summary>A link that is copied anywhere comes in by itself.</summary>
+    public bool NoticeLinks { get; set; }
+
+    /// <summary>One of those that <see cref="YtDlpArgs.Searches"/> has.</summary>
+    public string SearchSite { get; set; } = "youtube";
+    public IReadOnlyList<Preset> Presets { get; set; } = [];
 
     /// <summary>Empty for the Downloads folder of the system.</summary>
     public string Folder { get; set; } = "";
@@ -26,6 +43,18 @@ public sealed class Preferences
     public bool Cover { get; set; } = true;
     public bool Subtitles { get; set; }
     public string SubtitleLanguages { get; set; } = "en";
+    public bool SubtitleFiles { get; set; }
+    public bool AutoSubtitles { get; set; }
+    public SponsorParts Sponsors { get; set; }
+
+    /// <summary>A short code such as "es", or empty for the original.</summary>
+    public string SoundLanguage { get; set; } = "";
+
+    /// <summary>See <see cref="NamePattern"/>.</summary>
+    public string FileNames { get; set; } = NamePattern.Usual;
+
+    /// <summary>As they were typed. See <see cref="PassedOn"/>.</summary>
+    public string YtDlpOptions { get; set; } = "";
 
     public int AtOnce { get; set; } = 2;
     public long? SpeedLimit { get; set; }
@@ -41,7 +70,6 @@ public sealed class Preferences
     public bool CheckForUpdates { get; set; } = true;
     public bool ShowNews { get; set; } = true;
     public string LastNewsSeen { get; set; } = "";
-    public bool IsSetUp { get; set; }
 
     /// <summary>Whether "odddownloader" works in every terminal. Null as long as nobody has decided: then setup turns it on.</summary>
     public bool? Terminal { get; set; }
@@ -94,6 +122,14 @@ public sealed class Preferences
         if (SpeedLimit is <= 0) SpeedLimit = null;
         if (MaxHeight is <= 0) MaxHeight = null;
         if (!Enum.IsDefined(Audio)) Audio = AudioKind.Mp3;
+        if (!Enum.IsDefined(Video)) Video = VideoKind.Mp4;
+        if (!Enum.IsDefined(Sponsors)) Sponsors = SponsorParts.Keep;
+        if (AudioRate is < 32 or > 512) AudioRate = null;
+        if (SearchSite is null || !YtDlpArgs.Searches.ContainsKey(SearchSite)) SearchSite = "youtube";
+        Presets = [.. (Presets ?? []).Where(p => p is { Name.Length: > 0 }).DistinctBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).Take(Preset.Most)];
+        YtDlpOptions ??= "";
+        SoundLanguage = SoundLanguage is { Length: > 0 } code && Languages(code) is [{ } only] && only == code ? code : "";
+        if (FileNames is null || NamePattern.Check(FileNames) is not null) FileNames = NamePattern.Usual;
         if (SignInBrowser is not null && !YtDlpSetup.Browsers.Contains(SignInBrowser)) SignInBrowser = null;
         Folder ??= "";
         SubtitleLanguages ??= "en";
@@ -111,10 +147,24 @@ public sealed class Preferences
         Cover = Cover,
         Subtitles = Subtitles,
         SubtitleLanguages = Languages(SubtitleLanguages),
+        SubtitleFiles = SubtitleFiles,
+        AutoSubtitles = AutoSubtitles,
+        Sponsors = Sponsors,
+        SoundLanguage = SoundLanguage,
+        More = PassedOn.TryRead(YtDlpOptions, out var more, out _) ? more : [],
+        Names = FileNames,
         ListFolders = ListFolders,
         SignInBrowser = SignInBrowser,
         DailyWhenNeeded = DailyWhenNeeded,
     };
+
+    /// <summary>What a new download starts with.</summary>
+    public DownloadChoice ToChoice() => new() { AudioOnly = AudioOnly, MaxHeight = MaxHeight, AnyCodec = MaxHeight is null && (AnyCodec || Video != VideoKind.Mp4), Video = Video, Audio = Audio, AudioRate = AudioRate };
+
+    /// <summary>Keeps the choices of now under this name. One that has it already is replaced.</summary>
+    public void SavePreset(string name) => Change(s => s.Presets = [.. s.Presets.Where(p => !p.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase)), Preset.Of(s, name)]);
+
+    public Preset? FindPreset(string name) => Presets.FirstOrDefault(p => p.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase));
 
     /// <summary>"en, de" as a list. Only what can be the code of a language.</summary>
     internal static IReadOnlyList<string> Languages(string text)

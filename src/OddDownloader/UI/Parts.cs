@@ -5,6 +5,7 @@ using System.Windows.Media.Imaging;
 using OddSnap.Services;
 using Wpf.Ui.Controls;
 using Button = Wpf.Ui.Controls.Button;
+using MenuItem = System.Windows.Controls.MenuItem;
 using Image = System.Windows.Controls.Image;
 using Orientation = System.Windows.Controls.Orientation;
 using RadioButton = System.Windows.Controls.RadioButton;
@@ -173,6 +174,7 @@ internal static partial class Parts
         if (System.Windows.Application.Current?.TryFindResource("#HistoryTabIndicator") is not null)
         {
             tabs.Margin = default;
+            foreach (RadioButton tab in tabs.Children) tab.VerticalAlignment = VerticalAlignment.Center;
             return new Grid { HorizontalAlignment = System.Windows.HorizontalAlignment.Left, Children = { tabs } };
         }
 
@@ -185,6 +187,70 @@ internal static partial class Parts
         both.Children.Add(pill);
         _ = new OddSnap.UI.Controls.SlidingIndicator(pill, tabs, Orientation.Horizontal);
         return both;
+    }
+
+    /// <summary>Opens a menu below the button. Null is a line between two groups.</summary>
+    public static System.Windows.Controls.ContextMenu ShowMenu(FrameworkElement below, IEnumerable<MenuItem?> items)
+    {
+        // Not the font of the button below it: that one only has icons.
+        var menu = new System.Windows.Controls.ContextMenu { FontSize = Sizes.Text };
+        menu.SetResourceReference(System.Windows.Controls.Control.FontFamilyProperty, "UiFontFamily");
+        menu.SetResourceReference(FrameworkElement.StyleProperty, "HistoryActionsMenuStyle");
+        foreach (var item in items)
+            menu.Items.Add(item is null ? new System.Windows.Controls.Separator() : item);
+        (menu.PlacementTarget, menu.Placement) = (below, System.Windows.Controls.Primitives.PlacementMode.Bottom);
+        menu.IsOpen = true;
+        return menu;
+    }
+
+    /// <summary>A line of <see cref="ShowMenu"/>, with others behind it when there are some.</summary>
+    public static MenuItem MenuLine(string text, Action? clicked, params MenuItem[] more)
+    {
+        var item = new MenuItem { Header = T(text) };
+        item.SetResourceReference(FrameworkElement.StyleProperty, "HistoryActionsMenuItem");
+        AutomationProperties.SetName(item, T(text));
+        foreach (var one in more) item.Items.Add(one);
+        if (clicked is not null) item.Click += (_, e) => { e.Handled = true; clicked(); };
+        return item;
+    }
+
+    /// <summary>A clipboard. The icons of Linux and the Mac do not have one.</summary>
+    public static Grid ClipboardIcon()
+    {
+        var board = new System.Windows.Shapes.Rectangle { Width = 14, Height = 16, RadiusX = 2.5, RadiusY = 2.5, StrokeThickness = 1.5, Margin = new Thickness(0, 2, 0, 0) };
+        board.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "ThemeTextPrimaryBrush");
+        var clip = new System.Windows.Shapes.Rectangle { Width = 8, Height = 4, RadiusX = 1.5, RadiusY = 1.5, VerticalAlignment = VerticalAlignment.Top };
+        clip.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "ThemeTextPrimaryBrush");
+        return new Grid { Width = 20, Height = 18, VerticalAlignment = VerticalAlignment.Center, Children = { board, clip } };
+    }
+
+    /// <summary>The keys of a shortcut, each as a small key.</summary>
+    public static StackPanel Keys(string shortcut)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var key in OddSnap.Helpers.HotkeyFormatter.Split(OddSnap.Helpers.HotkeyFormatter.Shown(shortcut)))
+        {
+            var letter = Note(key);
+            letter.Margin = default;
+            LocalizationService.SetSkipContentLocalization(letter, true);
+            (letter.HorizontalAlignment, letter.VerticalAlignment) = (System.Windows.HorizontalAlignment.Center, VerticalAlignment.Center);
+            var cap = new Border { Child = letter, MinWidth = 24, Height = 24, Padding = new Thickness(6, 0, 6, 0), Margin = new Thickness(row.Children.Count > 0 ? 4 : 0, 0, 0, 0), CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1) };
+            cap.SetResourceReference(Border.BackgroundProperty, "ControlFillColorSecondaryBrush");
+            cap.SetResourceReference(Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
+            row.Children.Add(cap);
+        }
+        return row;
+    }
+
+    /// <summary>A name with its control behind it, for a line that wraps.</summary>
+    public static StackPanel Named(string name, FrameworkElement control)
+    {
+        var label = Note(T(name));
+        label.Margin = new Thickness(0, 0, 8, 0);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetName(control, T(name));
+        control.VerticalAlignment = VerticalAlignment.Center;
+        return new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 16, 4), Children = { label, control } };
     }
 
     /// <summary>The place of a picture: grey with an icon until it is there.</summary>

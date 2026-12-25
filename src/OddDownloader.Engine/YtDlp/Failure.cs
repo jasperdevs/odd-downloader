@@ -25,6 +25,11 @@ public enum FailureKind
     BrowserLocked,
     BadLink,
     Stopped,
+
+    /// <summary>The file that was to be converted.</summary>
+    FileGone,
+    CannotConvert,
+    NoSubtitles,
 }
 
 /// <summary>What might help, so that the window can offer it as a button.</summary>

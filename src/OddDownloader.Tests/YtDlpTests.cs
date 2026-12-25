@@ -94,7 +94,7 @@ public class YtDlpTests
         Assert.All(offers, o => Assert.True(o.Bytes > 0));
         Assert.Equal(720, ChoiceMaker.Suggested(offers, null)!.Height);
         Assert.Equal(480, ChoiceMaker.Suggested(offers, 500)!.Height);
-        Assert.Equal(3, ChoiceMaker.AudioOffers(info).Count);
+        Assert.Equal(6, ChoiceMaker.AudioOffers(info).Count);
     }
 
     [Fact]

@@ -112,7 +112,7 @@ public sealed partial class DocsTests
             Assert.Throws<FormatException>(() => PassedOn.Read([name, "x"]));
     }
 
-    [GeneratedRegex(@"(?:Setting\(""[^""]*"", |Icon\([^,()]+, T\(|(?:Do|Answer|Head|Row)\((?:T\()?)""([^""]+)""")]
+    [GeneratedRegex(@"(?:Setting\(""[^""]*"", |Icon\([^,()]+, T\(|(?:Do|Answer|Head|Row|Named|MenuLine)\((?:T\()?)""([^""]+)""")]
     private static partial Regex Labels();
 
     [GeneratedRegex(@"(?m)(?:^|`|"")odddownloader ([^`""\n|]+)")]

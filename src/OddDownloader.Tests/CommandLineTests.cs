@@ -95,9 +95,20 @@ public sealed class CommandLineTests : IDisposable
     [InlineData("There is no option --exec.", Film, "--exec", "x")]
     [InlineData("--quality can be a height such as 720, or best, not \"big\".", Film, "--quality", "big")]
     [InlineData("--quality is for a video, and this is only the sound.", Film, "--quality", "720", "--audio", "mp3")]
-    [InlineData("--audio can be mp3, m4a or original, not \"wav\".", Film, "--audio", "wav")]
+    [InlineData("--audio can be mp3, m4a, opus, flac, wav or original, not \"ogg\".", Film, "--audio", "ogg")]
+    [InlineData("--format is for a video, and this is only the sound. Use --audio.", Film, "--format", "mkv", "--audio", "mp3")]
+    [InlineData("--format mkv does not make a .webm file.", Film, "--format", "mkv", "-o", "a.webm")]
+    [InlineData("--audio-quality is for --audio mp3, m4a, or opus.", Film, "--audio", "flac", "--audio-quality", "192")]
+    [InlineData("--at needs a time of the day such as 23:30, not \"25:00\".", Film, "--at", "25:00")]
+    [InlineData("--audio-language needs a short code such as es, not \"!!\".", Film, "--audio-language", "!!")]
+    [InlineData("--only-subtitles is for the whole video", Film, "--only-subtitles", "--audio", "mp3")]
+    [InlineData("--names: There is no {artist}.", Film, "--names", "{artist}")]
+    [InlineData("There are no presets yet.", Film, "--preset", "Podcast")]
+    [InlineData("There is no preset \"x\".", "presets", "x")]
+    [InlineData("--to is missing: mp4,", "convert", "a.mkv")]
+    [InlineData("--audio-quality is for mp3, m4a, and opus.", "convert", "a.mkv", "--to", "wav", "--audio-quality", "128")]
     [InlineData("--audio m4a does not make a .mp3 file.", Film, "--audio", "m4a", "-o", "a.mp3")]
-    [InlineData("A file can end in .mp4, .mkv, .mp3, or .m4a, not in .webm.", Film, "-o", "a.webm")]
+    [InlineData("A file can end in .mp4, .mkv, .webm, .mp3, .m4a, .opus, .flac, or .wav, not in .avi.", Film, "-o", "a.avi")]
     [InlineData("--to has to be later than --from.", Film, "--from", "2:00", "--to", "1:00")]
     [InlineData("--from needs a time such as 1:20, not \"early\".", Film, "--from", "early")]
     [InlineData("Use either times or chapters, not both.", Film, "--from", "0:01", "--chapter", "End")]
@@ -125,13 +136,18 @@ public sealed class CommandLineTests : IDisposable
     [Fact]
     public async Task OptionsReachYtDlp()
     {
-        await Do([Film, "--quality", "720p", "--from", "0:10", "--to", "20", "--speed", "2MB", "--subtitles", "en,de", "--", "-N", "8", "--sponsorblock-remove=sponsor"]);
+        await Do([Film, "--quality", "720p", "--from", "0:10", "--to", "20", "--speed", "2MB", "--", "-N", "8", "--sponsorblock-remove=sponsor"]);
         var args = string.Join(' ', _args);
         Assert.Contains("res:720", args);
         Assert.Contains("*0:00:10-0:00:20", args);
         Assert.Contains("--limit-rate 2000000", args);
-        Assert.Contains("--sub-langs en,en-.*,de,de-.*", args);
         Assert.Contains("--concurrent-fragments 8 --sponsorblock-remove sponsor --load-info-json ", args);
+        await Do([Film, "--again", "--subtitles", "en,de", "--sponsors", "remove", "--format", "mkv"]);
+        args = string.Join(' ', _args);
+        Assert.Contains("--embed-subs --sub-langs en,en-.*,de,de-.*", args);
+        Assert.Contains("--sponsorblock-remove sponsor", args);
+        await Do([Film, "--audio", "opus", "--audio-quality", "128"]);
+        Assert.Contains("--audio-format opus", string.Join(' ', _args));
         await Do([Film, "--plain", "--chapter", "End"]);
         args = string.Join(' ', _args);
         Assert.DoesNotContain("--embed", args);
@@ -303,6 +319,8 @@ public sealed class CommandLineTests : IDisposable
         var others = new Dictionary<string, string>
         {
             ["folder"] = folder, ["at-once"] = "4", ["speed-limit"] = "2000000", ["subtitle-languages"] = "de,pt-BR", ["sign-in"] = "firefox", ["scale"] = "110",
+            ["kind"] = "audio", ["quality"] = "720", ["format"] = "webm", ["audio-quality"] = "192", ["audio-format"] = "flac", ["search-site"] = "soundcloud", ["file-names"] = "{author} - {title}",
+            ["sponsor-parts"] = "more", ["sound-language"] = "es", ["yt-dlp-options"] = "-N 8",
         };
         foreach (var setting in SettingNames.All.Where(s => s.Name != SettingNames.Terminal))
         {

@@ -21,6 +21,9 @@ public sealed partial record MediaInfo
     public IReadOnlyList<Chapter> Chapters { get; init; } = [];
     public IReadOnlyList<string> SubtitleLanguages { get; init; } = [];
 
+    /// <summary>Whether the site has some that a computer has heard.</summary>
+    public bool HasAutomaticSubtitles { get; init; }
+
     /// <summary>True when every format is protected. OddDownloader does not get around that.</summary>
     public bool OnlyProtected { get; init; }
 
@@ -102,6 +105,7 @@ public sealed partial record MediaInfo
             Formats = formats,
             Chapters = chapters,
             SubtitleLanguages = languages,
+            HasAutomaticSubtitles = root.TryGetProperty("automatic_captions", out var heard) && heard.ValueKind == JsonValueKind.Object && heard.EnumerateObject().Any(),
             OnlyProtected = sawProtected && formats.Count == 0,
         };
     }

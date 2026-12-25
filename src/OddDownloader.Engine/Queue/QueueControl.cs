@@ -41,7 +41,7 @@ public sealed partial class QueueControlJson : JsonSerializerContext;
 /// </summary>
 public static class QueueControl
 {
-    public const string Show = "show", Add = "add", Pause = "pause", Resume = "resume", Remove = "remove", First = "first", Clear = "clear", Forget = "forget";
+    public const string Show = "show", Add = "add", Pause = "pause", Resume = "resume", Remove = "remove", First = "first", Clear = "clear", ClearFailed = "clear-failed", Forget = "forget";
 
     public static QueueAnswer Do(DownloadQueue queue, QueueRequest request)
     {
@@ -83,9 +83,10 @@ public static class QueueControl
                 var gone = Rows(queue, jobs, chosen);
                 foreach (var job in chosen) queue.Remove(job.Id);
                 return new QueueAnswer(gone, unknown);
-            case Clear:
-                var over = Rows(queue, jobs, [.. jobs.Where(j => j.State is JobState.Done or JobState.Failed)]);
-                queue.ClearEnded();
+            case Clear or ClearFailed:
+                var failed = request.What == ClearFailed;
+                var over = Rows(queue, jobs, [.. jobs.Where(j => j.State == (failed ? JobState.Failed : JobState.Done))]);
+                queue.ClearEnded(failed);
                 return new QueueAnswer(over, unknown);
             case Forget:
                 queue.ForgetDone();

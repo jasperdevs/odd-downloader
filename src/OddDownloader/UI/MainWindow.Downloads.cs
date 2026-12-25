@@ -20,62 +20,72 @@ public partial class MainWindow
     private const int MostCards = 4;
     private const int RowsAtOnce = 60;
 
-    private readonly StackPanel _cards = new(), _active = new(), _ended = new();
+    private readonly StackPanel _cards = new(), _active = new(), _failed = new(), _ended = new();
     private readonly Dictionary<string, JobRow> _rows = [];
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(400) };
-    private Wpf.Ui.Controls.TextBox? _linkBox;
-    private TextBlock? _notice, _helperText;
+    private ChoicesCard? _choices;
+    private Button? _paste, _folder, _getMany;
+    private Wpf.Ui.Controls.TextBox? _linkBox, _manyBox, _filter;
+    private FrameworkElement? _modes;
+    private Wpf.Ui.Controls.ToggleSwitch? _auto;
+    private StackPanel? _oneLink, _manyLinks;
+    private TextBlock? _notice, _helperText, _folderText, _pasteText;
     private StackPanel? _helper, _empty;
+    private Border? _start;
     private ProgressBar? _helperBar;
-    private DockPanel? _activeHead, _endedHead;
+    private DockPanel? _activeHead, _failedHead, _endedHead;
     private Button? _pauseAll, _downloadAll;
     private int _syncAsked;
     private int _rowsShown = RowsAtOnce;
+    private int _typedBefore;
     private ToolProgress? _loading;
+
+    /// <summary>For tests, which leave the clipboard of the person alone.</summary>
+    internal Func<string> Clipboard { get; set; } = AppSystem.ClipboardText;
 
     private StackPanel BuildDownloads()
     {
         var page = new StackPanel();
+        page.Children.Add(MakeTopRow());
 
-        // The box for links
-        var line = new DockPanel();
-        var paste = Do("Paste", Paste, main: true);
-        paste.Margin = new Thickness(8, 0, 0, 0);
-        paste.ToolTip = T("Take the links from the clipboard");
-        DockPanel.SetDock(paste, Dock.Right);
-        line.Children.Add(paste);
-        _linkBox = new Wpf.Ui.Controls.TextBox { PlaceholderText = T("Paste a link, or drop one here"), Height = Sizes.ControlHeight, FontSize = Sizes.Text, ClearButtonEnabled = false };
-        AutomationProperties.SetName(_linkBox, T("Link"));
-        _linkBox.PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key != Key.Enter)
-                return;
-            e.Handled = true;
-            AddText(_linkBox.Text, typed: true);
-        };
-        // Several links in one paste would end up as one line in the box.
-        _linkBox.TextChanged += (_, _) =>
-        {
-            Say("");
-            if (LinkReader.Find(_linkBox.Text).Count > 1)
-                AddText(_linkBox.Text, typed: true);
-        };
-        line.Children.Add(_linkBox);
-        page.Children.Add(line);
+        // The main thing: one click
+        var words = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Center };
+        var clip = ClipboardIcon();
+        clip.Margin = new Thickness(0, 0, 12, 0);
+        words.Children.Add(clip);
+        _pasteText = Text("");
+        (_pasteText.FontSize, _pasteText.FontWeight, _pasteText.TextWrapping) = (16, FontWeights.SemiBold, TextWrapping.NoWrap);
+        words.Children.Add(_pasteText);
+        var keys = Keys("Ctrl+V");
+        keys.Margin = new Thickness(16, 0, 0, 0);
+        words.Children.Add(keys);
+        _paste = new Button { Content = words, Height = 72, HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch, HorizontalContentAlignment = System.Windows.HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 12), ToolTip = T("Takes the link that you have copied") };
+        _paste.Click += (_, _) => Paste();
+        page.Children.Add(_paste);
+
+        page.Children.Add(MakeOneLink());
+        page.Children.Add(MakeManyLinks());
+        ShowMode();
 
         _notice = Note("");
-        _notice.Margin = new Thickness(0, 8, 0, 0);
+        _notice.Margin = new Thickness(0, 0, 0, 12);
+        _notice.TextAlignment = TextAlignment.Center;
         _notice.Visibility = Visibility.Collapsed;
         Announce(_notice, AutomationLiveSetting.Assertive);
         page.Children.Add(_notice);
+
+        page.Children.Add(_choices = new ChoicesCard(_host));
 
         // The first time, and when there is a newer one
         _helperText = Note("");
         _helperBar = new ProgressBar { Margin = new Thickness(0, 8, 0, 0) };
         _helper = new StackPanel { Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed, Children = { _helperText, _helperBar } };
         page.Children.Add(_helper);
+        _start = MakeStart();
+        // Apart from the choices: Linux and the Mac join cards that touch.
+        page.Children.Add(new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { _start } });
 
-        _cards.Margin = new Thickness(0, 12, 0, 0);
+        _cards.Margin = new Thickness(0, 4, 0, 0);
         page.Children.Add(_cards);
         _downloadAll = Do("Download all", () =>
         {
@@ -92,38 +102,235 @@ public partial class MainWindow
             if (_host.Queue.Jobs.Any(j => j.State is JobState.Running or JobState.Waiting)) _host.Queue.PauseAll();
             else _host.Queue.ResumeAll();
         });
-        _activeHead = Head("Downloading", _pauseAll);
-        page.Children.Add(_activeHead);
+        page.Children.Add(_activeHead = Head("Downloading", _pauseAll));
         page.Children.Add(_active);
-        _endedHead = Head("Finished", Do("Clear the list", _host.Queue.ClearEnded));
-        page.Children.Add(_endedHead);
-        page.Children.Add(_ended);
 
-        var none = Text(T("No downloads yet"));
-        none.FontWeight = FontWeights.SemiBold;
-        none.TextAlignment = TextAlignment.Center;
-        var how = Note(T("Copy the address of a video, a song, or a playlist, and paste it here."));
-        how.TextAlignment = TextAlignment.Center;
-        how.Margin = new Thickness(0, 4, 0, 0);
-        _empty = new StackPanel
-        {
-            Margin = new Thickness(0, 144, 0, 0),
-            MaxWidth = 300,
-            Children = { none, how },
-        };
-        page.Children.Add(_empty);
+        var again = Do("Try all again", () => { foreach (var job in _host.Queue.Jobs.Where(j => j.State == JobState.Failed)) _host.Queue.Resume(job.Id); });
+        again.Margin = new Thickness(0, 0, 8, 0);
+        page.Children.Add(_failedHead = Head("Did not work", again, Do("Clear", () => _host.Queue.ClearEnded(failed: true))));
+        page.Children.Add(_failed);
+
+        _filter = new Wpf.Ui.Controls.TextBox { Width = 160, Height = Sizes.ControlHeight, PlaceholderText = T("Find in the list"), ClearButtonEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
+        AutomationProperties.SetName(_filter, T("Find in the list"));
+        _filter.TextChanged += (_, _) => Sync();
+        page.Children.Add(_endedHead = Head("Finished", _filter, Do("Clear the list", () => _host.Queue.ClearEnded())));
+        page.Children.Add(_ended);
+        page.Children.Add(_empty = MakeEmpty());
 
         page.AllowDrop = true;
         Drop += OnDrop;
+        _host.Settings.Changed += ChoicesChanged;
+        ShowStart();
         Sync();
         return page;
     }
 
-    private static DockPanel Head(string text, Button action)
+    /// <summary>One link or many, Auto, and where files go.</summary>
+    private Grid MakeTopRow()
+    {
+        var row = new Grid { HorizontalAlignment = System.Windows.HorizontalAlignment.Center };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _modes = WithIndicator(Tabs("One link or many", _host.Settings.ManyLinks ? 1 : 0, index =>
+        {
+            if (_host.Settings.ManyLinks != (index == 1)) _host.Settings.Change(s => s.ManyLinks = index == 1);
+        }, "One link", "Many links"));
+        _modes.Margin = new Thickness(0, 0, 16, 0);
+        row.Children.Add(_modes);
+
+        _auto = Switch(_host.Settings.Auto, on => { if (_host.Settings.Auto != on) _host.Settings.Change(s => s.Auto = on); });
+        _auto.VerticalAlignment = VerticalAlignment.Center;
+        _auto.ToolTip = T("A link that you paste is downloaded at once, with the choices below. Without it, you see the video first.");
+        AutomationProperties.SetName(_auto, T("Auto"));
+        AutomationProperties.SetHelpText(_auto, _auto.ToolTip as string);
+        var name = Text(T("Auto"));
+        name.Margin = new Thickness(0, 0, 8, 0);
+        name.ToolTip = _auto.ToolTip;
+        var auto = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { name, _auto } };
+        Grid.SetColumn(auto, 1);
+        row.Children.Add(auto);
+
+        var icon = Text("\uE8B7", "SettingIconGlyph");
+        (icon.FontSize, icon.Margin) = (16, new Thickness(0, 0, 8, 0));
+        _folderText = Text("");
+        (_folderText.TextWrapping, _folderText.TextTrimming) = (TextWrapping.NoWrap, TextTrimming.CharacterEllipsis);
+        OddSnap.Services.LocalizationService.SetIsLeftToRight(_folderText, true);
+        OddSnap.Services.LocalizationService.SetSkipContentLocalization(_folderText, true);
+        var inside = new DockPanel();
+        DockPanel.SetDock(icon, Dock.Left);
+        inside.Children.Add(icon);
+        inside.Children.Add(_folderText);
+        _folder = new Button { Content = inside, Height = Sizes.ControlHeight, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        _folder.Click += (_, _) => ChooseFolder();
+        Grid.SetColumn(_folder, 2);
+        row.Children.Add(_folder);
+        ShowFolder();
+        return row;
+    }
+
+    private void ShowFolder()
+    {
+        var folder = _host.Settings.RealFolder;
+        _folderText!.Text = Words.Short(folder);
+        _folder!.ToolTip = T("Files go to {0}. Click to change it.", folder);
+        AutomationProperties.SetName(_folder, T("Save to {0}", folder));
+    }
+
+    internal void ChooseFolder()
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = T("Where to save downloads"), InitialDirectory = _host.Settings.RealFolder };
+        if (dialog.ShowDialog(this) == true)
+            _host.Settings.Change(s => s.Folder = dialog.FolderName);
+    }
+
+    /// <summary>For those who type a link, or do not have one yet.</summary>
+    private StackPanel MakeOneLink()
+    {
+        _linkBox = new Wpf.Ui.Controls.TextBox { PlaceholderText = T("Or type a link, or words to search for"), Height = Sizes.ControlHeight, FontSize = Sizes.Text, ClearButtonEnabled = false };
+        AutomationProperties.SetName(_linkBox, T("Link, or words to search for"));
+        _linkBox.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter)
+                return;
+            e.Handled = true;
+            if (LinkReader.Find(_linkBox.Text).Count == 0 && !LooksLikeLink(_linkBox.Text)) Search(_linkBox.Text);
+            else AddText(_linkBox.Text, typed: true);
+        };
+        _linkBox.TextChanged += (_, _) =>
+        {
+            Say("");
+            var (length, before) = (_linkBox.Text.Length, _typedBefore);
+            _typedBefore = length;
+            // Nobody types this fast, so it was pasted. And several links would end up as one line in the box.
+            if (length > before + 10 && LinkReader.Find(_linkBox.Text).Count == 1 || LinkReader.Find(_linkBox.Text).Count > 1)
+                AddText(_linkBox.Text, typed: true);
+        };
+        return _oneLink = new StackPanel { Margin = new Thickness(0, 0, 0, 12), Children = { _linkBox } };
+    }
+
+    /// <summary>One word with a dot in it is a link that is not whole, and not a search.</summary>
+    private static bool LooksLikeLink(string text) => text.Contains("://") || !text.Trim().Contains(' ') && text.Trim().TrimEnd('.').Contains('.');
+
+    private StackPanel MakeManyLinks()
+    {
+        _manyBox = new Wpf.Ui.Controls.TextBox { PlaceholderText = T("One link on each line"), Height = 112, FontSize = Sizes.Text, ClearButtonEnabled = false, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, VerticalContentAlignment = VerticalAlignment.Top, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(12, 8, 12, 8) };
+        AutomationProperties.SetName(_manyBox, T("Links"));
+        _getMany = Do("Download", TakeMany, main: true);
+        _getMany.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
+        _getMany.Margin = new Thickness(0, 8, 0, 0);
+        _manyBox.TextChanged += (_, _) => { Say(""); CountMany(); };
+        CountMany();
+        return _manyLinks = new StackPanel { Margin = new Thickness(0, 0, 0, 12), Children = { _manyBox, _getMany } };
+    }
+
+    private void CountMany()
+    {
+        var count = LinkReader.Find(_manyBox!.Text).Count;
+        _getMany!.IsEnabled = count > 0;
+        _getMany.Content = count == 0 ? T("Download") : count == 1 ? T("Download 1 link") : T("Download {0} links", count);
+    }
+
+    private void TakeMany()
+    {
+        var links = LinkReader.Find(_manyBox!.Text);
+        _manyBox.Text = "";
+        AddMany(links);
+    }
+
+    private void ShowMode()
+    {
+        var many = _host.Settings.ManyLinks;
+        _pasteText!.Text = T(many ? "Paste links" : "Paste a link");
+        AutomationProperties.SetName(_paste!, _pasteText.Text);
+        _oneLink!.Visibility = many ? Visibility.Collapsed : Visibility.Visible;
+        _manyLinks!.Visibility = many ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>The settings were changed, here or on the command line.</summary>
+    private void ChoicesChanged()
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(ChoicesChanged);
+            return;
+        }
+        if (_isClosed || _choices is null) return;
+        _choices.Refresh();
+        ShowFolder();
+        _auto!.IsChecked = _host.Settings.Auto;
+        var tabs = ((System.Windows.Controls.Panel)((Grid)_modes!).Children[0]).Children.OfType<System.Windows.Controls.RadioButton>().ToList();
+        tabs[_host.Settings.ManyLinks ? 1 : 0].IsChecked = true;
+        ShowMode();
+        foreach (var card in _cards.Children.OfType<LinkCard>()) card.Refresh();
+    }
+
+    private static StackPanel MakeEmpty()
+    {
+        var icon = Text("\uE896", "SettingIconGlyph");
+        icon.FontSize = 24;
+        icon.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        var circle = new Border { Child = icon, Width = 64, Height = 64, CornerRadius = new CornerRadius(32), HorizontalAlignment = System.Windows.HorizontalAlignment.Center };
+        circle.SetResourceReference(Border.BackgroundProperty, "ControlFillColorSecondaryBrush");
+        var none = Text(T("No downloads yet"));
+        (none.FontWeight, none.TextAlignment, none.Margin) = (FontWeights.SemiBold, TextAlignment.Center, new Thickness(0, 12, 0, 0));
+        var how = Note(T("Copy the address of a video, a song, or a playlist, and paste it here."));
+        (how.TextAlignment, how.Margin) = (TextAlignment.Center, new Thickness(0, 4, 0, 0));
+        return new StackPanel { Margin = new Thickness(0, 32, 0, 0), MaxWidth = 420, Children = { circle, none, how } };
+    }
+
+    // ── The first start ──────────────────────────────────────────
+
+    private TextBlock? _startText;
+    private Button? _getHelpers;
+
+    /// <summary>Nothing has to be done before the first link. It only says what is about to happen.</summary>
+    private Border MakeStart()
+    {
+        _startText = Note(T("OddDownloader needs three free helpers: yt-dlp, FFmpeg, and Deno. They come from their makers with the first download, up to 170 MB. Only download what you have the right to."));
+        _startText.Margin = new Thickness(0, 4, 16, 4);
+        _startText.VerticalAlignment = VerticalAlignment.Center;
+        Announce(_startText);
+        _getHelpers = Do("Get them now", () => _ = GetHelpersAsync());
+        var line = new DockPanel();
+        DockPanel.SetDock(_getHelpers, Dock.Right);
+        line.Children.Add(_getHelpers);
+        line.Children.Add(_startText);
+        return Card(line);
+    }
+
+    private void ShowStart()
+    {
+        if (_start is null) return;
+        _start.Visibility = _loading is null && !(_host.Tools.IsReady(Tool.YtDlp) && _host.Tools.IsReady(Tool.Ffmpeg)) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async Task GetHelpersAsync()
+    {
+        _getHelpers!.IsEnabled = false;
+        try
+        {
+            foreach (var tool in Enum.GetValues<Tool>())
+                await _host.Tools.NeedAsync(tool, HelperLoading, CancellationToken.None);
+        }
+        catch (Exception e) when (e is ToolException or System.Net.Http.HttpRequestException or System.IO.IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            Log.Write("WARN", "helpers", "One could not be had.", e);
+            _loading = null;
+            _startText!.Text = T("This did not work. Check your connection and that there is enough space, then try again.");
+            _getHelpers.Content = T("Try again");
+            _getHelpers.IsEnabled = true;
+            ShowHelperProgress();
+        }
+    }
+
+    private static DockPanel Head(string text, params FrameworkElement[] actions)
     {
         var head = new DockPanel { Margin = new Thickness(0, 20, 0, 8), Visibility = Visibility.Collapsed };
-        DockPanel.SetDock(action, Dock.Right);
-        head.Children.Add(action);
+        var side = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
+        foreach (var action in actions) side.Children.Add(action);
+        DockPanel.SetDock(side, Dock.Right);
+        head.Children.Add(side);
         var heading = Heading(text, first: true);
         heading.Margin = default;
         heading.VerticalAlignment = VerticalAlignment.Center;
@@ -133,7 +340,7 @@ public partial class MainWindow
 
     // ── Links that come in ───────────────────────────────────────
 
-    private void Paste() => AddText(AppSystem.ClipboardText(), typed: false);
+    internal void Paste() => AddText(Clipboard(), typed: false);
 
     private void OnDrop(object sender, System.Windows.DragEventArgs e)
     {
@@ -145,7 +352,7 @@ public partial class MainWindow
         AddText(text ?? "", typed: false);
     }
 
-    /// <summary>Looks for links in a text and adds a card for each. From the box, the clipboard, a drop or a second start.</summary>
+    /// <summary>Looks for links in a text and gets them, or shows what they are first. From the box, the clipboard, a drop or a second start.</summary>
     public void AddText(string text, bool typed)
     {
         var links = LinkReader.Find(text);
@@ -158,27 +365,58 @@ public partial class MainWindow
 
         if (_linkBox is not null)
             _linkBox.Text = "";
-        Say(links.Count == LinkReader.Most ? T("Only the first {0} links were taken.", LinkReader.Most) : "");
-        if (links.Count > MostCards)
+        var auto = _host.Settings.Auto;
+        // Without Auto, many are looked over in the box first.
+        if (!auto && (links.Count > MostCards || _host.Settings.ManyLinks))
         {
-            var many = new ManyCard(_host, links);
-            many.Closed += card => { _cards.Children.Remove(card); CardsChanged(); };
-            _cards.Children.Insert(0, many);
+            if (!_host.Settings.ManyLinks) _host.Settings.Change(s => s.ManyLinks = true);
+            var before = LinkReader.Find(_manyBox!.Text);
+            _manyBox.Text = string.Join('\n', before.Union(links)) + "\n";
+            _manyBox.CaretIndex = _manyBox.Text.Length;
         }
+        else if (links.Count > MostCards)
+            AddMany(links);
         else
-        {
             foreach (var link in links.Reverse())
-            {
-                if (_cards.Children.OfType<LinkCard>().Any(card => card.Link == link))
-                    continue;
-                var card = new LinkCard(_host, link);
-                card.Closed += closed => { _cards.Children.Remove(closed); CardsChanged(); };
-                card.SitesWanted += () => Open("Sites");
-                _cards.Children.Insert(0, card);
-            }
-        }
+                AddCard(link, auto);
+        Say(links.Count == LinkReader.Most ? T("Only the first {0} links were taken.", LinkReader.Most) : "");
+        ToTop();
+    }
 
+    private void AddMany(IReadOnlyList<string> links)
+    {
+        if (links.Count == 0) return;
+        var many = new ManyCard(_host, links);
+        many.Closed += card => { _cards.Children.Remove(card); CardsChanged(); };
+        _cards.Children.Insert(0, many);
         CardsChanged();
+    }
+
+    private void AddCard(string link, bool auto, bool wholeList = false, bool quiet = false)
+    {
+        if (_cards.Children.OfType<LinkCard>().Any(card => card.Link == link && !wholeList))
+            return;
+        var card = new LinkCard(_host, link, auto, wholeList, quiet);
+        card.Closed += closed => { _cards.Children.Remove(closed); CardsChanged(); };
+        card.SitesWanted += () => Open("Sites");
+        _cards.Children.Insert(0, card);
+        CardsChanged();
+    }
+
+    internal void Search(string words)
+    {
+        if (words.Trim() is not { Length: > 0 } wanted) return;
+        foreach (var old in _cards.Children.OfType<FoundCard>().ToList()) old.Close();
+        // Whoever has looked at the title and the picture has chosen, so it is downloaded with or without Auto.
+        var found = new FoundCard(_host, wanted, link => AddCard(link, auto: true));
+        found.Closed += card => { _cards.Children.Remove(card); CardsChanged(); };
+        _cards.Children.Insert(0, found);
+        CardsChanged();
+        ToTop();
+    }
+
+    private void ToTop()
+    {
         if (_pages.TryGetValue(DownloadsTab, out var page))
             page.ScrollToTop();
     }
@@ -201,14 +439,42 @@ public partial class MainWindow
 
     private void HookQueue()
     {
+        _noticing.Tick += (_, _) => Notice();
         _host.Queue.Changed += AskSync;
         _host.Fetcher.ToolLoading += HelperLoading;
         _host.Tools.Changed += HelperChanged;
         _tick.Tick += (_, _) => Tick();
     }
 
+    // ── Links that are copied elsewhere ──────────────────────────
+
+    private readonly DispatcherTimer _noticing = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly HashSet<string> _noticed = [];
+    private string? _lastCopied;
+
+    /// <summary>Starts or stops to look at the clipboard, as the settings say. What is on it now does not count.</summary>
+    internal void ListenToClipboard()
+    {
+        if (_noticing.IsEnabled == _host.Settings.NoticeLinks) return;
+        _lastCopied = _host.Settings.NoticeLinks ? Clipboard() : null;
+        _noticing.IsEnabled = _host.Settings.NoticeLinks;
+    }
+
+    internal void Notice()
+    {
+        var text = Clipboard();
+        if (text == _lastCopied) return;
+        _lastCopied = text;
+        // What was copied here is known here. And a whole text that has a link somewhere is not meant.
+        if (text == AppSystem.LastCopied || LinkReader.Find(text) is not { Count: > 0 and <= MostCards } links || text.Trim().Length > links.Sum(l => l.Length + 8)) return;
+        foreach (var link in links)
+            if (_noticed.Add(link)) AddCard(link, _host.Settings.Auto, quiet: true);
+    }
+
     private void UnhookQueue()
     {
+        _noticing.Stop();
+        _host.Settings.Changed -= ChoicesChanged;
         _tick.Stop();
         _host.Queue.Changed -= AskSync;
         _host.Fetcher.ToolLoading -= HelperLoading;
@@ -233,16 +499,23 @@ public partial class MainWindow
             return;
         var jobs = _host.Queue.Jobs;
         var going = jobs.Where(j => j.State is not (JobState.Done or JobState.Failed)).OrderByDescending(j => j.State == JobState.Running).ToList();
-        var over = jobs.Where(j => j.State is JobState.Done or JobState.Failed).OrderByDescending(j => j.EndedAt).ToList();
+        var failed = jobs.Where(j => j.State == JobState.Failed).OrderByDescending(j => j.EndedAt).ToList();
+        var over = jobs.Where(j => j.State == JobState.Done).OrderByDescending(j => j.EndedAt).ToList();
         var known = jobs.Select(j => j.Id).ToHashSet();
         foreach (var gone in _rows.Keys.Where(id => !known.Contains(id)).ToList())
             _rows.Remove(gone);
+        // Only when there is something to look for in.
+        _filter!.Visibility = over.Count > 8 || _filter.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var wanted = _filter.Text.Trim();
+        var shown = wanted.Length == 0 ? over : over.Where(j => j.Title.Contains(wanted, StringComparison.CurrentCultureIgnoreCase) || j.Site.Contains(wanted, StringComparison.CurrentCultureIgnoreCase)).ToList();
         Arrange(_active, going);
-        Arrange(_ended, over);
+        Arrange(_failed, failed);
+        Arrange(_ended, shown);
 
         bool busy = going.Any(j => j.State is JobState.Running or JobState.Waiting);
         _pauseAll!.Content = T(busy ? "Pause all" : "Resume all");
         _activeHead.Visibility = going.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _failedHead!.Visibility = failed.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _endedHead.Visibility = over.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _empty!.Visibility = jobs.Count == 0 && _cards.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (going.Any(j => j.State == JobState.Running)) _tick.Start();
@@ -256,7 +529,7 @@ public partial class MainWindow
         for (int i = 0; i < count; i++)
         {
             if (!_rows.TryGetValue(jobs[i].Id, out var row))
-                _rows[jobs[i].Id] = row = new JobRow(_host, jobs[i], () => Open("Sites"));
+                _rows[jobs[i].Id] = row = new JobRow(_host, jobs[i], () => Open("Sites"), link => { AddCard(link, auto: false, wholeList: true); ToTop(); });
             else
                 row.Show(jobs[i]);
             if (i < panel.Children.Count && ReferenceEquals(panel.Children[i], row))
@@ -278,6 +551,7 @@ public partial class MainWindow
         foreach (var row in _active.Children.OfType<JobRow>())
             row.Refresh();
         ShowHelperProgress();
+        _choices?.Tick();
     }
 
     // ── Helpers that are being fetched ───────────────────────────
@@ -308,6 +582,7 @@ public partial class MainWindow
     {
         if (_helper is null)
             return;
+        ShowStart();
         _helper.Visibility = _loading is null ? Visibility.Collapsed : Visibility.Visible;
         if (_loading is not { } now)
             return;

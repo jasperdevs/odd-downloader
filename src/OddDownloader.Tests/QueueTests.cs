@@ -340,4 +340,92 @@ public sealed class QueueTests : IDisposable
         Assert.Empty(Queue(new FakeRunner((_, _, _, _) => throw new InvalidOperationException())).Jobs);
         Assert.True(File.Exists(Path.Combine(Data, "queue.json.broken")));
     }
+
+    /// <summary>A list as yt-dlp prints it.</summary>
+    private static RunResult AList(params string[] ids) => FakeRunner.Good(JsonSerializer.Serialize(new
+    {
+        _type = "playlist", id = "L", title = "My list", webpage_url = "https://a.example/list", extractor_key = "Test",
+        entries = ids.Select(id => new { _type = "url", id, title = "Film " + id, url = "https://a.example/" + id, ie_key = "Test" }),
+    }));
+
+    [Fact]
+    public async Task AFollowedListBringsOnlyWhatIsNew()
+    {
+        string[] there = ["a", "b"];
+        var broken = false;
+        var runner = new FakeRunner((_, args, say, _) => Task.FromResult(broken ? FakeRunner.Bad("ERROR: Unable to download webpage: <urlopen error [Errno 11001] getaddrinfo failed>") : args.Contains("--paths") ? Deliver(args, say) : AList(there)));
+        var fetcher = new Fetcher(Tools(runner), runner, Data, new QuickClock());
+        var queue = Queue(runner);
+        var following = new Following(Data, new QuickClock());
+        var stop = TestContext.Current.CancellationToken;
+        following.Add(await fetcher.LookUpAsync("https://a.example/list", true, queue.Options, stop), new DownloadChoice { AudioOnly = true }, Out);
+        Assert.Empty(await following.LookAsync(fetcher, queue, all: true, stop));
+        there = ["c", "a", "b"];
+        // Its time has not come.
+        Assert.Empty(await following.LookAsync(fetcher, queue, all: false, stop));
+        broken = true;
+        Assert.Empty(await following.LookAsync(fetcher, queue, all: true, stop));
+        Assert.NotNull(following.All[0].Problem);
+        broken = false;
+        var job = Assert.Single(await following.LookAsync(fetcher, queue, all: true, stop));
+        Assert.Equal(("https://a.example/c", Out, true), (job.Link, job.Folder, job.Choice.AudioOnly));
+        // Another program that reads the same file knows it too.
+        var other = new Following(Data, new QuickClock());
+        Assert.Empty(await other.LookAsync(fetcher, queue, all: true, stop));
+        Assert.Null(other.All[0].Problem);
+        other.Remove(other.All[0].Id);
+        Assert.Empty(following.All);
+    }
+
+    [Fact]
+    public async Task WhatStartsLaterWaitsAndCanStartNow()
+    {
+        var queue = Queue(new FakeRunner((_, args, say, _) => Task.FromResult(Deliver(args, say))));
+        var later = queue.MakeJob(Video(1), new DownloadChoice(), null) with { StartAt = DateTimeOffset.UtcNow.AddHours(3) };
+        var soon = queue.MakeJob(Video(2), new DownloadChoice(), null) with { StartAt = DateTimeOffset.UtcNow.AddSeconds(1) };
+        var ended = await UntilEnded(queue, 2, () => queue.Add([later, soon, queue.MakeJob(Video(3), new DownloadChoice(), null)]));
+        Assert.DoesNotContain(ended, j => j.Link == later.Link);
+        var waiting = Assert.Single(queue.Jobs, j => j.State == JobState.Waiting);
+        await UntilEnded(queue, 1, () => queue.MoveToFront(waiting.Id));
+        Assert.All(queue.Jobs, j => Assert.Equal(JobState.Done, j.State));
+    }
+
+    [Fact]
+    public async Task ClearingLeavesWhatDidNotWork()
+    {
+        var queue = Queue(new FakeRunner((_, args, say, _) => Task.FromResult(args.Any(a => a.EndsWith("/1", StringComparison.Ordinal)) ? FakeRunner.Bad("ERROR: [Test] v1: Video unavailable") : Deliver(args, say))));
+        await UntilEnded(queue, 2, () => queue.Add([queue.MakeJob(Video(1), new DownloadChoice(), null), queue.MakeJob(Video(2), new DownloadChoice(), null)]));
+        Assert.Single(QueueControl.Do(queue, new QueueRequest(QueueControl.Clear, [])).Rows);
+        Assert.Equal(JobState.Failed, Assert.Single(queue.Jobs).State);
+        Assert.Single(QueueControl.Do(queue, new QueueRequest(QueueControl.ClearFailed, [])).Rows);
+        Assert.Empty(queue.Jobs);
+    }
+
+    [Fact]
+    public async Task OnlyTheSubtitles()
+    {
+        var there = true;
+        var queue = Queue(new FakeRunner((_, args, say, _) =>
+        {
+            Assert.Contains("--skip-download", args);
+            Assert.DoesNotContain("--format", args);
+            say?.Invoke("ODD-FILE\t\"subtitles\"\t\"Film 1\"\tNA\tNA\tNA\t\"x\"\tNA\tNA\tNA\tNA\tNA\tNA");
+            if (there) foreach (var code in (string[])["en", "de"]) File.WriteAllText(Path.Combine(Work(args), $"00001-0-x.{code}.srt"), "1");
+            return Task.FromResult(FakeRunner.Good());
+        }));
+        var job = queue.MakeJob(Video(), new DownloadChoice { OnlySubtitles = true }, null);
+        Assert.NotEqual(queue.MakeJob(Video(), new DownloadChoice(), null).Key, job.Key);
+        Assert.Equal([Path.Combine(Out, "Film 1.de.srt"), Path.Combine(Out, "Film 1.en.srt")], (await UntilEnded(queue, 1, () => queue.Add([job])))[0].Files);
+        there = false;
+        Assert.Equal(FailureKind.NoSubtitles, (await UntilEnded(queue, 1, () => queue.Add([queue.MakeJob(Video(2), new DownloadChoice { OnlySubtitles = true }, null)])))[0].Failure);
+    }
+
+    [Fact]
+    public async Task SubtitlesBesideTheVideoNeedNoOtherSwitch()
+    {
+        var runner = new FakeRunner((_, args, say, _) => { File.WriteAllText(Path.Combine(Work(args), "00001-0-x.en.srt"), "1"); return Task.FromResult(Deliver(args, say)); });
+        var queue = new DownloadQueue(new Fetcher(Tools(runner), runner, Data, new QuickClock()), Data, new EngineOptions { Folder = Out, SubtitleFiles = true }, new QuickClock());
+        await UntilEnded(queue, 1, () => queue.Add([queue.MakeJob(Video(), new DownloadChoice(), null)]));
+        Assert.True(File.Exists(Path.Combine(Out, "Film 1.en.srt")));
+    }
 }

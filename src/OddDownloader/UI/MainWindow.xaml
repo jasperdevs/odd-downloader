@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         Title="OddDownloader"
-        Height="640" Width="880"
+        Height="680" Width="920"
         MinHeight="440" MinWidth="500"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
