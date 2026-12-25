@@ -130,7 +130,11 @@ foreach ($app in $apps) {
     $app.Times = @()
     $app.Shown = @()
     # A message that Parabolic shows until somebody has ticked "Don't show this message again".
-    if ($app.Name -eq 'Parabolic') { '{"ShowDisclaimerOnStartup":false}' | Set-Content (Join-Path (Split-Path $app.File) 'config.json') }
+    if ($app.Name -eq 'Parabolic') {
+        $settings = Join-Path $env:APPDATA 'Nickvision Parabolic'
+        $null = New-Item -ItemType Directory -Force $settings
+        '{"ShowDisclaimerOnStartup":"False"}' | Set-Content (Join-Path $settings 'config.json')
+    }
     $first = [Windows]::Start($app.File, $app.Folder)
     $app.Shows = $null -ne $first
     '{0} {1}: {2}, shown and drawn the first time after {3} ms' -f $app.Name, $app.Version, $app.File.Substring($work.Length), (($first | ForEach-Object { [math]::Round($_) }) -join ' and ')
