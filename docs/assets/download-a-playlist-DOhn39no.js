@@ -1,5 +1,5 @@
 const e={html:`<p>A playlist with 80 videos is 80 times copy, paste, and wait. It also works with one link.</p>
-<p>As always, only download what you have the right to, such as your own channel or a course that comes with a free license.</p>
+<p>As always, only download what you have the right to. Your own channel, for example, or a course with a free license.</p>
 <h2 id="with-odddownloader">With OddDownloader</h2>
 <ol>
 <li>Copy the link of the playlist, not of one video in it.</li>
@@ -24,7 +24,7 @@ const e={html:`<p>A playlist with 80 videos is 80 times copy, paste, and wait. I
 <p>Hundreds of videos in a row look like a robot, and some sites answer by refusing everything for a while. Two at the same time is a good number. If a site says it got too many requests, wait an hour. More at once makes it worse.</p>
 <h2 id="questions">Questions</h2>
 <h3 id="how-much-space-do-i-need">How much space do I need?</h3>
-<p>As a rough guide, an hour in 1080p is often between 1 and 2 GB, and an hour of sound around 60 MB. OddDownloader shows the size of a single video before you download it.</p>
+<p>As a rough guide, an hour in 1080p is often between 1 and 2 GB. An hour of sound is around 60 MB. OddDownloader shows the size of a single video before you download it.</p>
 <h3 id="what-happens-when-one-video-in-the-list-is-private">What happens when one video in the list is private?</h3>
 <p>It is marked with the reason, and the others go on.</p>
 <footer class="sources"><h2 id="sources">Sources</h2>

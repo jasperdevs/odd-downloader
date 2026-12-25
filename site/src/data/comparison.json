@@ -1,7 +1,7 @@
 {
   "apps": ["OddDownloader", "Parabolic", "Open Video Downloader", "ytDownloader", "Media Downloader", "Downie"],
   "rows": [
-    ["c.price", [null, "fact.1.t"], [null, "fact.1.t"], [null, "fact.1.t"], [null, "fact.1.t"], [null, "fact.1.t"], [null, "$19.99"]],
+    ["c.price", [null, "fact.2.t"], [null, "fact.2.t"], [null, "fact.2.t"], [null, "fact.2.t"], [null, "fact.2.t"], [null, "$19.99"]],
     ["c.systems", [null, "Windows, Mac, Linux"], [null, "Windows, Mac, Linux"], [null, "Windows, Mac, Linux"], [null, "Windows, Mac, Linux"], [null, "Windows, Mac, Linux"], [null, "Mac"]],
     ["c.size", [null, "15 MB"], [null, "223 MB"], [null, "4 MB"], [null, "122 MB"], [null, "36 MB"], [null, "c.unknown"]],
     ["c.open", ["yes"], ["yes"], ["yes"], ["yes"], ["yes"], ["no"]],

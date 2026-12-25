@@ -1,6 +1,6 @@
 ---
 title: Why a video download fails, and what to do
-description: 403, 429, "sign in", or simply nothing: what the usual errors of video downloaders mean, and which of them you can fix.
+description: 403, 429, "sign in", or nothing at all: what the usual errors of video downloaders mean, and which of them you can fix.
 date: 2026-12-24
 order: 6
 group: Guides

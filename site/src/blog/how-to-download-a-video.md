@@ -6,7 +6,7 @@ order: 1
 group: Guides
 picture: quality
 ---
-A video you can only stream is gone when the site takes it down, or when the train goes into a tunnel. A file stays. Here is how to get one, starting with the way you should try first.
+A video you can only stream is gone when the site takes it down, or in a tunnel. A file stays. Here is how to get one, starting with the way you should try first.
 
 Before you begin: only download what you have the right to. Your own uploads, public domain films, and videos under a Creative Commons license are good candidates. For anything else, ask the person who made it, and read the rules of the site.
 

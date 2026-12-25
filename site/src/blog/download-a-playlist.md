@@ -1,6 +1,6 @@
 ---
 title: How to download a whole playlist
-description: Save every video of a playlist or channel, or only the ones you want, in order and without downloading anything twice.
+description: Save a whole playlist or channel, or only the videos you want, in order and nothing twice.
 date: 2026-12-24
 order: 2
 group: Guides
@@ -8,7 +8,7 @@ picture: list
 ---
 A playlist with 80 videos is 80 times copy, paste, and wait. It also works with one link.
 
-As always, only download what you have the right to, such as your own channel or a course that comes with a free license.
+As always, only download what you have the right to. Your own channel, for example, or a course with a free license.
 
 ## With OddDownloader
 
@@ -46,7 +46,7 @@ Hundreds of videos in a row look like a robot, and some sites answer by refusing
 
 ### How much space do I need?
 
-As a rough guide, an hour in 1080p is often between 1 and 2 GB, and an hour of sound around 60 MB. OddDownloader shows the size of a single video before you download it.
+As a rough guide, an hour in 1080p is often between 1 and 2 GB. An hour of sound is around 60 MB. OddDownloader shows the size of a single video before you download it.
 
 ### What happens when one video in the list is private?
 

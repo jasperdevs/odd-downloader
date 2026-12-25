@@ -9,6 +9,7 @@ import { DownloadIcon, GitHubIcon, systemIcons } from "../components/Icons";
 import { Name } from "../components/Logo";
 import { BigLogo, FactPicture, FillLine, OddOneOut, QuestionTiles, Rings } from "../components/Patterns";
 import Numbers from "../components/Numbers";
+import Race from "../components/Race";
 import StickerPile from "../components/StickerPile";
 import Yours from "../components/Yours";
 import { featureText, highlights } from "../data/features";
@@ -16,7 +17,7 @@ import { here, isForThisProcessor, isProgram, systemOf, systems } from "../data/
 import { blog, start, t } from "../i18n";
 
 const facts = [1, 2, 3, 4, 5, 6] as const;
-const questions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const;
+const questions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] as const;
 
 function GetButtons({ href }: { href: string }) {
   return (
@@ -67,7 +68,7 @@ export default function Home() {
       <HeroDemo>
         <div className="hero-name"><Name /></div>
         <h1>{t("home.tagline")}</h1>
-        <p>{t("home.desc")}</p>
+        <p>{t("home.desc")} {t("home.four")}</p>
         <GetButtons href={download} />
         <ul className="systems">
           {systems.map((system) => <li key={system}><Link to="/downloads/">{systemIcons[system]}{system}</Link></li>)}
@@ -109,6 +110,7 @@ export default function Home() {
             </div>
           ))}
         </dl>
+        <Race />
       </section>
 
       <FillLine />
@@ -147,7 +149,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="last on-blue filled">
+      <section className="last on-color filled">
         <Rings />
         <StickerPile />
         <div>

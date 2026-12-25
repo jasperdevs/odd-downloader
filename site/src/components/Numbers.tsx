@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { downloadsOf, type Release } from "../hooks/useReleases";
 import { useStarCount } from "../hooks/useStarCount";
 import { language, t } from "../i18n";
+import { ours } from "./Race";
 
 const whole = (count: number) => Math.round(count).toLocaleString(language);
 const megabytes = (count: number) => `${whole(count)} MB`;
@@ -58,9 +59,9 @@ function Name({ id, text, more }: { id: string; text: string; more: string }) {
 
 /**
  * Downloads and stars are live from GitHub. The size is that of the installer for most PCs. MEASURED is what
- * scripts/try/measure.ps1 wrote for the packaged app on a computer of GitHub Actions with Windows.
+ * scripts/try/measure.ps1 and speed.ps1 wrote for the packaged app on a computer of GitHub Actions with Windows.
  */
-const MEASURED = { start: 0.6, memory: 50 };
+const MEASURED = { start: ours, memory: 50 };
 
 export default function Numbers({ releases }: { releases: Release[] }) {
   const stars = useStarCount(), downloads = downloadsOf(releases);

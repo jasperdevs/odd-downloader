@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { LOGO } from "./Logo";
+import { LOGO } from "./shapes";
 import { t } from "../i18n";
 
 /** Pictures made from the logo. Each one shows what its place on the page is about, and moves while it can be seen. */
@@ -14,7 +14,7 @@ function Moving({ name, children }: { name: string; children: ReactNode }) {
   return <div ref={ref} className={`moving ${name} ${seen ? "" : "unseen"}`} aria-hidden="true">{children}</div>;
 }
 
-const BLUE = "#0b2fb8", DEEP = "#08228a", MID = "#1b44d2", PALE = "#c3d0ff", WHITE = "#fff", RED = "#ff5a4f", BLACK = "#14171a";
+const MAIN = "#c81e78", DEEP = "#980058", MID = "#d63084", PALE = "#fbc2d6", WHITE = "#fff", RED = "#ff5a4f", BLACK = "#14171a";
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 const wait = (seconds: number) => ({ animationDelay: `${seconds}s` }) as CSSProperties;
 
@@ -33,7 +33,7 @@ function Mark({ x, y, size, fill = WHITE, className, style, outline }: { x: numb
 }
 
 const Panel = ({ children }: { children: ReactNode }) => (
-  <svg viewBox="0 0 420 185" preserveAspectRatio="xMidYMid slice"><path fill={BLUE} d="M0 0h420v185H0z" />{children}</svg>
+  <svg viewBox="0 0 420 185" preserveAspectRatio="xMidYMid slice"><path fill={MAIN} d="M0 0h420v185H0z" />{children}</svg>
 );
 
 const Large = () => <i><svg viewBox="16 16 480 480"><path d={LOGO} fill="currentColor" fillRule="evenodd" /></svg></i>;
@@ -73,13 +73,13 @@ export function OddOneOut() {
   return (
     <Moving name="odd-one">
       <svg viewBox="0 0 616 352">
-        <path fill={BLUE} d="M0 0h616v352H0z" />
+        <path fill={MAIN} d="M0 0h616v352H0z" />
         {range(7).flatMap((i) => range(4).map((j) => {
           const dx = i - odd.x, dy = j - odd.y, far = Math.hypot(dx, dy), push = 21 / far ** 1.4;
           const style = { "--x": `${(dx / far) * push}px`, "--y": `${(dy / far) * push}px`, "--turn": `${(dx * 9) / far ** 1.4}deg` } as CSSProperties;
-          return far > 0 && <g key={`${i} ${j}`} transform={`translate(${i * 84 + 56} ${j * 84 + 50})`}><path className="pushed" style={style} d="M0-20V17M-16 2 0 18 16 2" fill="none" stroke="#5b7cf2" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" /></g>;
+          return far > 0 && <g key={`${i} ${j}`} transform={`translate(${i * 84 + 56} ${j * 84 + 50})`}><path className="pushed" style={style} d="M0-20V17M-16 2 0 18 16 2" fill="none" stroke="#ea4f97" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" /></g>;
         }))}
-        <g transform={`translate(${odd.x * 84 + 56} ${odd.y * 84 + 50})`}><path className="was-plain" d="M0-20V17M-16 2 0 18 16 2" fill="none" stroke="#5b7cf2" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" /></g>
+        <g transform={`translate(${odd.x * 84 + 56} ${odd.y * 84 + 50})`}><path className="was-plain" d="M0-20V17M-16 2 0 18 16 2" fill="none" stroke="#ea4f97" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" /></g>
         <Mark x={odd.x * 84 + 56} y={odd.y * 84 + 50} size={104} className="is-odd" />
       </svg>
     </Moving>
@@ -112,7 +112,7 @@ const Heart = () => (
 /** Privacy: lines of logos where some get blacked out. */
 const Covering = () => (
   <Panel>
-    {range(4).flatMap((j) => range(9).map((i) => i < [9, 7, 8, 5][j] && <Mark key={`${i} ${j}`} x={i * 44 + 34} y={j * 42 + 30} size={32} fill={i ? "#8ea6ff" : WHITE} />))}
+    {range(4).flatMap((j) => range(9).map((i) => i < [9, 7, 8, 5][j] && <Mark key={`${i} ${j}`} x={i * 44 + 34} y={j * 42 + 30} size={32} fill={i ? "#fd83b5" : WHITE} />))}
     {[[2, 0, 3], [1, 1, 5], [4, 2, 4], [1, 3, 3]].map(([i, j, long], n) => (
       <rect key={n} className="cover" style={wait(n * 0.55)} x={i * 44 + 14} y={j * 42 + 12} width={long * 44 - 2} height="36" rx="3" fill={BLACK} />
     ))}
@@ -122,7 +122,7 @@ const Covering = () => (
 /** A page that is not there: a magnifier looks everywhere for the one that is missing. */
 const Searching = () => (
   <Panel>
-    {range(7).flatMap((i) => range(3).map((j) => !(i === 4 && j === 1) && <Mark key={`${i} ${j}`} x={i * 58 + 36} y={j * 56 + 37} size={42} fill={(i + j) % 2 ? MID : "#8ea6ff"} />))}
+    {range(7).flatMap((i) => range(3).map((j) => !(i === 4 && j === 1) && <Mark key={`${i} ${j}`} x={i * 58 + 36} y={j * 56 + 37} size={42} fill={(i + j) % 2 ? MID : "#fd83b5"} />))}
     <g className="search"><circle r="27" fill="rgb(8 34 138 / 0.35)" stroke={WHITE} strokeWidth="5" /><path d="m20 20 19 19" {...stroke(WHITE, 8)} /></g>
   </Panel>
 );
@@ -139,30 +139,31 @@ const words = { fontWeight: 700, textAnchor: "middle", dominantBaseline: "centra
 
 /** What each question is about, in the same order: [background, picture]. */
 const tiles: [string, ReactNode][] = [
-  [BLUE, <>{["10", "11"].map((n, i) => <g key={n} className="hop" style={wait(i * 0.5)}><rect x={18 + i * 96} y="16" width="68" height="68" rx="15" fill={WHITE} /><text x={52 + i * 96} y="52" fontSize="34" fill={BLUE} {...words}>{n}</text></g>)}</>],
-  [PALE, <><circle cx="50" cy="50" r="37" {...stroke(BLUE)} /><path d="M13 50h74M50 13c-24 20-24 54 0 74M50 13c24 20 24 54 0 74" {...stroke(BLUE)} /><Mark x={50} y={50} size={34} fill={BLUE} outline={PALE} className="stand-out" /></>],
-  [DEEP, <>{[24, 50, 76].map((y, i) => <g key={y}><path d={`M16 ${y}h68`} {...stroke("#5b7cf2", 11)} /><path className="loads" style={wait(i * 0.5)} pathLength={1} d={`M16 ${y}h68`} {...stroke(WHITE, 11)} /></g>)}</>],
-  [WHITE, <><text className="swap" x="50" y="50" fontSize="66" fill={BLUE} {...words}>©</text><text className="swap" style={wait(-2.5)} x="50" y="52" fontSize="44" fill={BLUE} {...words}>CC</text></>],
+  [MAIN, <>{["10", "11"].map((n, i) => <g key={n} className="hop" style={wait(i * 0.5)}><rect x={18 + i * 96} y="16" width="68" height="68" rx="15" fill={WHITE} /><text x={52 + i * 96} y="52" fontSize="34" fill={MAIN} {...words}>{n}</text></g>)}</>],
+  [PALE, <><circle cx="50" cy="50" r="37" {...stroke(MAIN)} /><path d="M13 50h74M50 13c-24 20-24 54 0 74M50 13c24 20 24 54 0 74" {...stroke(MAIN)} /><Mark x={50} y={50} size={34} fill={MAIN} outline={PALE} className="stand-out" /></>],
+  [DEEP, <>{[24, 50, 76].map((y, i) => <g key={y}><path d={`M16 ${y}h68`} {...stroke("#ea4f97", 11)} /><path className="loads" style={wait(i * 0.5)} pathLength={1} d={`M16 ${y}h68`} {...stroke(WHITE, 11)} /></g>)}</>],
+  [WHITE, <><text className="swap" x="50" y="50" fontSize="66" fill={MAIN} {...words}>©</text><text className="swap" style={wait(-2.5)} x="50" y="52" fontSize="44" fill={MAIN} {...words}>CC</text></>],
   [MID, <><path d="M16 34v46h68V34H50l-7-9H16z" fill={DEEP} /><Mark x={50} y={44} size={42} className="drop-in" /><path d="M14 52h72l-5 32H19z" fill={PALE} /></>],
-  [PALE, <><text className="swap" x="50" y="52" fontSize="32" fill={BLUE} {...words}>MP4</text><text className="swap" style={wait(-2.5)} x="50" y="52" fontSize="32" fill={BLUE} {...words}>MP3</text></>],
-  [BLUE, <>{[24, 50, 76].map((y, i) => <g key={y}><Mark x={24} y={y} size={22} className="appear" style={wait(i * 0.35)} /><path d={`M44 ${y}h40`} {...stroke("#8ea6ff", 8)} /></g>)}</>],
+  [PALE, <><text className="swap" x="50" y="52" fontSize="32" fill={MAIN} {...words}>MP4</text><text className="swap" style={wait(-2.5)} x="50" y="52" fontSize="32" fill={MAIN} {...words}>MP3</text></>],
+  [MAIN, <>{[24, 50, 76].map((y, i) => <g key={y}><Mark x={24} y={y} size={22} className="appear" style={wait(i * 0.35)} /><path d={`M44 ${y}h40`} {...stroke("#fd83b5", 8)} /></g>)}</>],
   [DEEP, <><Mark x={50} y={70} size={40} />{[14, 25, 36].map((r, i) => <path key={r} className="vanish" style={wait(-i * 0.15)} d={`M${50 - r} ${52 - r * 0.45}A${r * 1.25} ${r * 1.25} 0 0 1 ${50 + r} ${52 - r * 0.45}`} {...stroke(PALE)} />)}<path className="slash" pathLength={1} d="M22 14 78 86" {...stroke(RED, 6)} /></>],
-  [WHITE, <><Mark x={50} y={50} size={84} fill={BLUE} /><circle className="pulse" cx="74" cy="26" r="12" fill={RED} /></>],
+  [WHITE, <><Mark x={50} y={50} size={84} fill={MAIN} /><circle className="pulse" cx="74" cy="26" r="12" fill={RED} /></>],
   [MID, <><circle cx="34" cy="50" r="19" {...stroke(WHITE, 9)} /><g className="turn-key"><path d="M54 50h34v14M74 50v11" {...stroke(WHITE, 9)} /></g></>],
-  [BLACK, <><path d="M32 46V34a18 18 0 0 1 36 0v12" {...stroke("#8ea6ff", 8)} /><rect x="20" y="44" width="60" height="44" rx="9" fill="#8ea6ff" /><Mark x={50} y={67} size={30} fill={BLACK} className="stay-in" /></>],
-  [PALE, <><path d="m16 34 16 16-16 16" {...stroke(BLUE, 7)} /><path className="blink" d="M42 68h18" {...stroke(BLUE, 7)} /><Mark x={72} y={42} size={34} fill={BLUE} className="appear" /></>],
-  [WHITE, <><g className="around"><path d="M50 12a38 38 0 0 1 38 38M50 88a38 38 0 0 1-38-38" {...stroke(BLUE, 6)} /><path d="m78 42 10 10 9-11M22 58 12 48 3 59" {...stroke(BLUE, 6)} /></g><Mark x={50} y={50} size={40} fill={BLUE} /></>],
-  [DEEP, <>{range(9).map((i) => i !== 4 && <path key={i} transform={`translate(${21 + (i % 3) * 29} ${21 + Math.floor(i / 3) * 29})`} d="M0-9V8M-7 1 0 8 7 1" {...stroke("#5b7cf2", 4.5)} />)}<Mark x={50} y={50} size={34} className="stand-out" /></>],
+  [BLACK, <><path d="M32 46V34a18 18 0 0 1 36 0v12" {...stroke("#fd83b5", 8)} /><rect x="20" y="44" width="60" height="44" rx="9" fill="#fd83b5" /><Mark x={50} y={67} size={30} fill={BLACK} className="stay-in" /></>],
+  [PALE, <><path d="m16 34 16 16-16 16" {...stroke(MAIN, 7)} /><path className="blink" d="M42 68h18" {...stroke(MAIN, 7)} /><Mark x={72} y={42} size={34} fill={MAIN} className="appear" /></>],
+  [WHITE, <><g className="around"><path d="M50 12a38 38 0 0 1 38 38M50 88a38 38 0 0 1-38-38" {...stroke(MAIN, 6)} /><path d="m78 42 10 10 9-11M22 58 12 48 3 59" {...stroke(MAIN, 6)} /></g><Mark x={50} y={50} size={40} fill={MAIN} /></>],
+  [DEEP, <>{range(9).map((i) => i !== 4 && <path key={i} transform={`translate(${21 + (i % 3) * 29} ${21 + Math.floor(i / 3) * 29})`} d="M0-9V8M-7 1 0 8 7 1" {...stroke("#ea4f97", 4.5)} />)}<Mark x={50} y={50} size={34} className="stand-out" /></>],
+  [MAIN, <><path d="M14 20h72v46H46L30 82V66H14z" fill={WHITE} stroke={WHITE} strokeWidth="6" strokeLinejoin="round" /><Mark x={50} y={43} size={34} fill={MAIN} className="appear" /></>],
 ];
 
 /** What each fact is about, in the same order. */
 const factPictures: [string, ReactNode][] = [
-  [BLUE, <g className="heartbeat"><path d="M50 87C22 68 10 53 10 36a21 21 0 0 1 40-9 21 21 0 0 1 40 9c0 17-12 32-40 51z" fill={WHITE} /><Mark x={50} y={47} size={40} fill={BLUE} /></g>],
-  [PALE, <><path d="M50 18H20a8 8 0 0 0-8 8v48a8 8 0 0 0 8 8h30z" fill={WHITE} /><path d="M50 18h30a8 8 0 0 1 8 8v48a8 8 0 0 1-8 8H50z" fill={BLACK} /><Mark x={50} y={50} size={42} fill="#5b7cf2" className="half-turn" /></>],
-  [DEEP, <><rect x="10" y="17" width="80" height="54" rx="7" fill={WHITE} /><path d="M50 72v12m-17 0h34" {...stroke(WHITE, 6)} /><Mark x={50} y={44} size={42} fill={BLUE} className="stay-in" /></>],
-  [PALE, <><circle cx="50" cy="36" r="17" fill={BLUE} /><path d="M18 86a32 27 0 0 1 64 0z" fill={BLUE} /><path className="slash" pathLength={1} d="M18 16 82 88" {...stroke(RED, 7)} /></>],
-  [BLUE, <><rect x="10" y="20" width="80" height="60" rx="11" fill={WHITE} /><path className="play-it" d="M41 35v30l26-15z" fill={BLUE} stroke={BLUE} strokeWidth="5" strokeLinejoin="round" /></>],
-  [MID, <g className="plug-in"><path d="M36 10h28v22H36z" fill={PALE} /><path d="M43 17h5v7h-5zM52 17h5v7h-5z" fill={MID} /><rect x="26" y="32" width="48" height="58" rx="9" fill={WHITE} /><Mark x={50} y={61} size={34} fill={BLUE} /></g>],
+  [DEEP, <><path d="M14 74a40 40 0 1 1 72 0" {...stroke("#ea4f97", 9)} /><path className="loads" pathLength={1} d="M14 74a40 40 0 1 1 72 0" {...stroke(WHITE, 9)} /><Mark x={50} y={58} size={40} className="stand-out" /></>],
+  [MID, <g className="heartbeat"><path d="M50 87C22 68 10 53 10 36a21 21 0 0 1 40-9 21 21 0 0 1 40 9c0 17-12 32-40 51z" fill={WHITE} /><Mark x={50} y={47} size={40} fill={MID} /></g>],
+  [MAIN, <><path d="M34 26 12 50l22 24M66 26l22 24-22 24" {...stroke(WHITE, 9)} /><Mark x={50} y={50} size={32} className="stand-out" /></>],
+  [PALE, <><path d="M50 18H20a8 8 0 0 0-8 8v48a8 8 0 0 0 8 8h30z" fill={WHITE} /><path d="M50 18h30a8 8 0 0 1 8 8v48a8 8 0 0 1-8 8H50z" fill={BLACK} /><Mark x={50} y={50} size={42} fill="#ea4f97" className="half-turn" /></>],
+  [DEEP, <><rect x="10" y="17" width="80" height="54" rx="7" fill={WHITE} /><path d="M50 72v12m-17 0h34" {...stroke(WHITE, 6)} /><Mark x={50} y={44} size={42} fill={MAIN} className="stay-in" /></>],
+  [PALE, <><circle cx="50" cy="36" r="17" fill={MAIN} /><path d="M18 86a32 27 0 0 1 64 0z" fill={MAIN} /><path className="slash" pathLength={1} d="M18 16 82 88" {...stroke(RED, 7)} /></>],
 ];
 
 export const FactPicture = ({ of }: { of: number }) => {

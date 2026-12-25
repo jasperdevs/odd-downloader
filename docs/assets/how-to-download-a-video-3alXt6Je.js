@@ -1,4 +1,4 @@
-const e={html:`<p>A video you can only stream is gone when the site takes it down, or when the train goes into a tunnel. A file stays. Here is how to get one, starting with the way you should try first.</p>
+const e={html:`<p>A video you can only stream is gone when the site takes it down, or in a tunnel. A file stays. Here is how to get one, starting with the way you should try first.</p>
 <p>Before you begin: only download what you have the right to. Your own uploads, public domain films, and videos under a Creative Commons license are good candidates. For anything else, ask the person who made it, and read the rules of the site.</p>
 <h2 id="1-look-for-a-download-button">1. Look for a download button</h2>
 <p>Many sites have one, and it gives you the best file with the least trouble. On Vimeo it is below the video if the owner allows it. The Internet Archive lists every file under <strong>Download options</strong>. Wikimedia Commons has a <strong>Download</strong> button on each page. If the video is yours, the site you uploaded it to nearly always lets you download it again.</p>

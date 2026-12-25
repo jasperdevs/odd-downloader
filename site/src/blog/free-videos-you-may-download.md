@@ -1,6 +1,6 @@
 ---
 title: Where to find videos you may download
-description: Films, footage, and recordings that are free to keep and often free to use, and how to read the license before you do.
+description: Films, footage, and recordings that are free to keep, and how to read their licenses.
 date: 2026-12-24
 order: 7
 group: Guides

@@ -1,6 +1,6 @@
 ---
 title: Is there a Downie for Windows or Linux?
-description: Downie is only for Mac. What comes close on Windows and Linux, what you give up, and when Downie is worth its price on a Mac.
+description: Downie is only for Mac. What comes close on Windows and Linux, and what you give up.
 date: 2026-12-24
 order: 10
 group: Comparisons

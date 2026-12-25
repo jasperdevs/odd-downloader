@@ -22,16 +22,16 @@
 - **Everything in the file**: Title, cover, chapters, and subtitles go into the file, so your player shows them.
 - **Keeps up with the sites**: Sites change all the time. yt-dlp is updated by itself, checked before it is used, and you can go back.
 - **Your pace**: Choose how many run at the same time, and leave some speed for the rest of your home.
-- **Commands**: Download from a script or a terminal, with the same engine and the same choices.
+- **Commands**: Type odd-downloader and a link. It does all the window does, also in scripts.
 
 ## Good to know
 
-- **Free**: No ads and no paid version. The source code is public.
-- **Looks at home**: Like a part of Windows 11, macOS, or Linux, dark or light, in your accent color.
+- **Fast**: Opens in half a second.
+- **Free**: No ads and no paid version.
+- **Open source**: The source code is public, under GPL-3.0.
+- **Modern**: Takes the fonts, buttons, and colors of your system, light or dark.
 - **Stays on your computer**: Your links go to the site they lead to, and not to us.
 - **No account**: Install it and paste a link.
-- **Files that play**: MP4 that TVs, phones, and video editors can open, unless you ask for more.
-- **Portable**: Run it from a folder, without installing.
 
 ## Compared with Parabolic, Open Video Downloader, ytDownloader, Media Downloader, Downie (December 2026)
 
@@ -52,15 +52,15 @@
 ## Guides and comparisons
 
 - [How to download a video on Windows, Mac, and Linux](https://jasperdevs.github.io/odd-downloader/blog/how-to-download-a-video/): Three ways to save a video as a file you can keep: the button of the site itself, an app where you paste a link, and a command.
-- [How to download a whole playlist](https://jasperdevs.github.io/odd-downloader/blog/download-a-playlist/): Save every video of a playlist or channel, or only the ones you want, in order and without downloading anything twice.
+- [How to download a whole playlist](https://jasperdevs.github.io/odd-downloader/blog/download-a-playlist/): Save a whole playlist or channel, or only the videos you want, in order and nothing twice.
 - [Why a downloaded video won't play, and how to fix it](https://jasperdevs.github.io/odd-downloader/blog/downloaded-video-wont-play/): No picture, no sound, or an error: the video is probably in a format your player does not know. How to tell, and what to do.
-- [MP3, M4A, or the original: which one to choose](https://jasperdevs.github.io/odd-downloader/blog/mp3-m4a-or-opus/): What the three sound formats are good for, why a higher number does not bring back quality, and what to pick for a car or a phone.
+- [MP3, M4A, or the original: which one to choose](https://jasperdevs.github.io/odd-downloader/blog/mp3-m4a-or-opus/): What the three sound formats are good for, and what to pick for a car or a phone.
 - [How to download only a part of a video](https://jasperdevs.github.io/odd-downloader/blog/download-part-of-a-video/): Two minutes out of a three-hour stream: get only the part you need, by time or by chapter, without downloading the rest.
-- [Why a video download fails, and what to do](https://jasperdevs.github.io/odd-downloader/blog/why-video-downloads-fail/): 403, 429, "sign in", or simply nothing: what the usual errors of video downloaders mean, and which of them you can fix.
-- [Where to find videos you may download](https://jasperdevs.github.io/odd-downloader/blog/free-videos-you-may-download/): Films, footage, and recordings that are free to keep and often free to use, and how to read the license before you do.
+- [Why a video download fails, and what to do](https://jasperdevs.github.io/odd-downloader/blog/why-video-downloads-fail/): 403, 429, "sign in", or nothing at all: what the usual errors of video downloaders mean, and which of them you can fix.
+- [Where to find videos you may download](https://jasperdevs.github.io/odd-downloader/blog/free-videos-you-may-download/): Films, footage, and recordings that are free to keep, and how to read their licenses.
 - [yt-dlp for beginners: the ten commands you need](https://jasperdevs.github.io/odd-downloader/blog/yt-dlp-for-beginners/): How to install yt-dlp, and the few commands for video, sound, playlists, parts, and subtitles that cover nearly everything.
 - [Six apps that put a window around yt-dlp](https://jasperdevs.github.io/odd-downloader/blog/yt-dlp-with-a-window/): Parabolic, Open Video Downloader, ytDownloader, Media Downloader, Video Downloader, and our own, with their sizes and what sets them apart.
-- [Is there a Downie for Windows or Linux?](https://jasperdevs.github.io/odd-downloader/blog/downie-for-windows-and-linux/): Downie is only for Mac. What comes close on Windows and Linux, what you give up, and when Downie is worth its price on a Mac.
+- [Is there a Downie for Windows or Linux?](https://jasperdevs.github.io/odd-downloader/blog/downie-for-windows-and-linux/): Downie is only for Mac. What comes close on Windows and Linux, and what you give up.
 
 ## Questions
 
@@ -74,7 +74,7 @@ With the sites yt-dlp knows, which are more than a thousand. All of them are tre
 
 ### Why does it download something first?
 
-OddDownloader is a window around three free programs: yt-dlp knows the sites, FFmpeg joins picture and sound, and Deno runs the small scripts some sites need. They come from their makers on the first start, up to 170 MB, and each file is checked before it is used.
+OddDownloader is a window around three free programs: yt-dlp, FFmpeg, and Deno. The first knows the sites. The second joins picture and sound. The third runs the small scripts some sites need. They come from their makers on the first start, up to 170 MB. Each file is checked before it is used.
 
 ### Am I allowed to download a video?
 
@@ -98,7 +98,7 @@ It tries again by itself and goes on where it stopped. You can also pause, close
 
 ### Why does a download fail?
 
-Mostly because the site changed something. OddDownloader then looks for a newer yt-dlp by itself, and the fix is often there within days. If it is something else, like a private video or no space left, it says what and what you can do.
+Mostly because the site changed something. OddDownloader then looks for a newer yt-dlp by itself, and the fix is often there within days. If it is something else, like a private video, it says what it is and what you can do.
 
 ### Can it use my sign-in?
 
@@ -110,7 +110,7 @@ No. Films and series from streaming services are encrypted, and OddDownloader do
 
 ### Can I use it from a script?
 
-Yes. It comes with a command, odd-downloader, with the same engine as the window. Try odd-downloader --help.
+Yes. Turn on Use it in a terminal in the settings, then type odd-downloader and a link. Everything the window can do is there. It reads links from a file or a pipe, and can write JSON. How it ends says whether all of it worked.
 
 ### How do I update OddDownloader?
 
@@ -118,4 +118,8 @@ OddDownloader tells you when there is an update and installs it when you say so.
 
 ### How is it different from other downloaders?
 
-Many of them use yt-dlp too, so they reach the same sites. OddDownloader is about the rest: files that play without converting, a list that survives a restart, errors in plain words, and a window that looks at home on your system.
+Many of them use yt-dlp too, so they reach the same sites. OddDownloader is about the rest. Files play without converting. The list survives a restart. The window looks at home on your system.
+
+### Where do I get help?
+
+Ask on Discord, at discord.gg/SbqR2C2wBC. All Odd apps share it. For something that is broken, open an issue on GitHub, and add the report from the settings.

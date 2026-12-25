@@ -1,6 +1,6 @@
 ---
 title: MP3, M4A, or the original: which one to choose
-description: What the three sound formats are good for, why a higher number does not bring back quality, and what to pick for a car or a phone.
+description: What the three sound formats are good for, and what to pick for a car or a phone.
 date: 2026-12-24
 order: 4
 group: Guides

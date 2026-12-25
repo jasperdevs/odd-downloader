@@ -45,7 +45,7 @@ export default function Post() {
         <p className="by"><Logo />OddDownloader<span>{dateText(post.updated)}</span><span>{post.minutes} min read</span></p>
       </header>
       {text?.slug === post.slug && <div className="post-text" onClick={follow} dangerouslySetInnerHTML={{ __html: text.html }} />}
-      <aside className="post-get on-blue">
+      <aside className="post-get on-color">
         <div>
           <h2>OddDownloader is free and open source</h2>
           <p>Videos, playlists, and sound from more than a thousand sites, on Windows, Mac, and Linux.</p>
