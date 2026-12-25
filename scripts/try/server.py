@@ -25,12 +25,14 @@ TEXTS = {
 }
 
 
-BEGAN = time.time()
+BEGAN = []
 
 
 def stream(name):
-    """The list of the pieces as it is now. Every 2 seconds there is one more."""
-    last = int((time.time() - BEGAN) / 2) + 3
+    """The list of the pieces as it is now. Every 2 seconds there is one more. It begins when somebody asks for it, however late that is."""
+    if not BEGAN:
+        BEGAN.append(time.time())
+    last = int((time.time() - BEGAN[0]) / 2) + 3
     ends = name.startswith("short") and last > 6
     pieces = range(max(0, min(last, 6) - 4), 6) if ends else range(max(0, last - 4), last)
     return "\n".join(["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:3", f"#EXT-X-MEDIA-SEQUENCE:{pieces[0]}",

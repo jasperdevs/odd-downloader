@@ -67,7 +67,7 @@ if python=$(command -v python3 || command -v python); then
     code 0 "$video" -o "$files/piece.mp3" --from 0:10 --to 0:12 --plain
     "$python" "$(dirname "$0")/server.py" "$files/piece.mp3" 8791 > /dev/null 2>&1 & server=$!
     trap 'kill $server 2>/dev/null || true' EXIT
-    for _ in $(seq 30); do curl -s -m 2 -o /dev/null http://127.0.0.1:8791/empty/ && break; sleep 1; done
+    for _ in $(seq 30); do curl -s -m 2 http://127.0.0.1:8791/gone/ > /dev/null && break; sleep 1; done
     code 0 http://127.0.0.1:8791/stream/short.m3u8 --audio mp3 -o "$files/live"; has '\.mp3' "$files/out.txt"; has 'This is live' "$files/err.txt"
     [ "$(wc -c < "$(tr -d '\r' < "$files/out.txt")")" -gt 20000 ]
     if [ "${OS:-}" != Windows_NT ]; then
