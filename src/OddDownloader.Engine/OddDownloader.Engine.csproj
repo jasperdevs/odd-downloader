@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\core\csharp\Odd.Core\Odd.Core.csproj" />
     <InternalsVisibleTo Include="OddDownloader.Tests" />
     <InternalsVisibleTo Include="OddDownloader.Desktop.Tests" />
     <InternalsVisibleTo Include="OddDownloader.Windows.Tests" />

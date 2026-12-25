@@ -21,4 +21,6 @@
     <Compile Include="..\OddDownloader\Services\Preferences.cs;..\OddDownloader\Services\Log.cs;..\OddDownloader\Services\WindowLine.cs;..\OddDownloader\Services\SettingNames.cs;..\OddDownloader\Services\AsCommand.cs;..\OddDownloader\Services\TerminalCommand.cs;..\OddDownloader\Services\TerminalCommand.Windows.cs" Link="Shared\%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <Import Project="..\..\core\csharp\Native.targets" />
+
 </Project>

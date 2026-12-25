@@ -17,4 +17,6 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <Import Project="..\..\core\csharp\Native.targets" />
+
 </Project>

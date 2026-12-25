@@ -14,3 +14,4 @@ node_modules/
 /docs-internal/notes/
 __pycache__/
 /pictures/
+/core/target/

@@ -26,4 +26,6 @@
     <None Include="..\OddDownloader.Desktop.Tests\Pictures\*.jpg" Link="Pictures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <Import Project="..\..\core\csharp\Native.targets" />
+
 </Project>
