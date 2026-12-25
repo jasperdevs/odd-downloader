@@ -56,7 +56,7 @@ internal sealed class ManyCard : Border
             else _height = quality.SelectedIndex == 0 ? null : ChoiceMaker.UsualHeights[quality.SelectedIndex - 1];
         };
         var tabs = WithIndicator(Tabs("Video or audio", _audio ? 1 : 0, index => { _audio = index == 1; FillQuality(); }, "Video", "Audio"));
-        tabs.Margin = new Thickness(-12, 0, 12, 0);
+        tabs.Margin = new Thickness(tabs.Margin.Left, 0, 12, 0);
         line.Children.Add(tabs);
         line.Children.Add(quality);
         FillQuality();

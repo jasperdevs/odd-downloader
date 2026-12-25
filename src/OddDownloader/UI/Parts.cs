@@ -159,8 +159,14 @@ internal static class Parts
     /// <summary>A pill under the selected one of <see cref="Tabs"/>.</summary>
     public static Grid WithIndicator(StackPanel tabs)
     {
-        // By this name, the looks of Linux and the Mac know that they have no such pill.
-        var pill = new System.Windows.Shapes.Rectangle { Name = "HistoryTabIndicator", Width = 16, Height = 3, RadiusX = 1.5, RadiusY = 1.5, IsHitTestVisible = false, HorizontalAlignment = System.Windows.HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        // Linux and the Mac have a box around the selected one instead, and their looks say so for OddSnap's history.
+        if (System.Windows.Application.Current?.TryFindResource("#HistoryTabIndicator") is not null)
+        {
+            tabs.Margin = default;
+            return new Grid { HorizontalAlignment = System.Windows.HorizontalAlignment.Left, Children = { tabs } };
+        }
+
+        var pill = new System.Windows.Shapes.Rectangle { Width = 16, Height = 3, RadiusX = 1.5, RadiusY = 1.5, IsHitTestVisible = false, HorizontalAlignment = System.Windows.HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
         pill.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "ThemeAccentBrush");
         // The pill counts from the left of the tabs, which start a little further to the left.
         var both = new Grid { Margin = tabs.Margin, HorizontalAlignment = System.Windows.HorizontalAlignment.Left };

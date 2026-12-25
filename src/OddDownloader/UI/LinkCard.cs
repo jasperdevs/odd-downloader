@@ -214,7 +214,7 @@ internal sealed class LinkCard : Border
                 _host.Settings.Change(s => s.AudioOnly = _choice.AudioOnly);
                 FillQuality();
             }, "Video", "Audio"));
-            tabs.Margin = new Thickness(-12, 0, 12, 0);
+            tabs.Margin = new Thickness(tabs.Margin.Left, 0, 12, 0);
             line.Children.Add(tabs);
         }
 
