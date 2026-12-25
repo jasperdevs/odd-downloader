@@ -217,6 +217,9 @@ internal sealed class Scenes : IDisposable
     {
         foreach (var text in Find<System.Windows.Controls.TextBlock>(window).Where(t => t.Text.EndsWith(@"…\Downloads", StringComparison.Ordinal)).ToList())
             text.Text = "~/Downloads";
+        if (window is not StartWindow) return;
+        foreach (var text in Find<System.Windows.Controls.TextBlock>(window).Where(t => t.Text.Contains("odddownloader-look", StringComparison.Ordinal)).ToList())
+            text.Text = "/Users/alex/Downloads";
     }
 
     internal static void Press(System.Windows.Controls.Primitives.ButtonBase button) => button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
