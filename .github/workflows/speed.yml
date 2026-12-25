@@ -4,6 +4,7 @@ name: Speed
 # The numbers go into docs-internal/SPEED.md by hand, after a look at the pictures.
 on:
   workflow_dispatch:
+  push: { branches: [speed] }
 
 permissions:
   contents: read
