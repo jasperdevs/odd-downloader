@@ -67,7 +67,12 @@ osx-*)
     ditto -x -k "$out"/*-Portable.zip "$work/image"
     rm "$out"/*-Portable.zip
     ln -s /Applications "$work/image/Applications"
-    hdiutil create -volname OddDownloader -srcfolder "$work/image" -fs HFS+ -format ULFO -ov "$image"
+    # Sometimes the system is still looking at the new files, and says "Resource busy".
+    for try in 1 2 3 4 5; do
+        hdiutil create -volname OddDownloader -srcfolder "$work/image" -fs HFS+ -format ULFO -ov "$image" && break
+        [ "$try" -lt 5 ] || exit 1
+        sleep $((try * 5))
+    done
     if [ -n "${MAC_SIGN_APP:-}" ]; then
         codesign --sign "$MAC_SIGN_APP" --timestamp ${MAC_KEYCHAIN:+--keychain "$MAC_KEYCHAIN"} "$image"
     fi
