@@ -25,7 +25,7 @@ public static class FailureWords
         FailureKind.SiteChanged => ("The site has changed", "The downloader needs an update for it. One usually comes within a few days."),
         FailureKind.TooManyRequests => ("Too many downloads from this site", "It has stopped answering you for a while. Try again in an hour."),
         FailureKind.Refused => ("The site refused the download", "Try again later. If it keeps happening, the site has probably changed."),
-        FailureKind.NoNetwork => ("No connection to the site", "Check your internet connection, then try again."),
+        FailureKind.NoNetwork => ("No connection to the site", "Check the link and your internet connection, then try again."),
         FailureKind.DiskFull => ("Not enough space", "Free some space or choose another folder. It goes on where it stopped."),
         FailureKind.CannotWrite => ("The file could not be saved", "Choose another folder, or check that this one is not write-protected."),
         FailureKind.HelperMissing => ("A part could not be downloaded", "OddDownloader needs yt-dlp and FFmpeg. Check your connection, then try again."),

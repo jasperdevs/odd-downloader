@@ -66,6 +66,7 @@ internal sealed class ChoicesCard : Border
         var now = (_settings.AudioOnly, _settings.MaxHeight, _settings.AnyCodec, _settings.Video, _settings.Audio, _settings.AudioRate, _settings.Sponsors, _settings.YtDlpOptions, _settings.Folder, _settings.Presets, _settings.OnlySubtitles, _settings.Auto);
         if (now.Equals(_shown)) return;
         _shown = now;
+        TakeBackQuestion();
         _filling = true;
         var audio = _settings.AudioOnly;
         if (_tabs is null || (bool)_tabs.Tag != audio)
@@ -99,7 +100,7 @@ internal sealed class ChoicesCard : Border
 
         // Words have no quality.
         _qualityPart.Visibility = !audio && _settings.OnlySubtitles ? Visibility.Collapsed : Visibility.Visible;
-        _autoNote.Visibility = _settings.Auto ? Visibility.Visible : Visibility.Collapsed;
+        ShowAutoNote();
 
         var current = _settings.Presets.FirstOrDefault(p => Preset.Of(_settings, p.Name) == p)?.Name ?? "";
         Fill(_preset, current, [(T(_settings.Presets.Count == 0 ? "None yet" : "None"), ""), .. _settings.Presets.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).Select(p => (p.Name, p.Name))]);
@@ -215,6 +216,7 @@ internal sealed class ChoicesCard : Border
         _startNote.Visibility = _presetNote.Visibility = Visibility.Collapsed;
         Announce(_startNote);
         Announce(_presetNote);
+        _question.Tick += (_, _) => TakeBackQuestion();
         if (_host.StartAt is { } before)
         {
             (_lastTime, _time.Text) = (Clock.Say(before), Clock.Say(before));
@@ -233,6 +235,8 @@ internal sealed class ChoicesCard : Border
         _sure = yes ? default : (what, now);
         _presetNote.Text = yes ? "" : question;
         _presetNote.Visibility = yes ? Visibility.Collapsed : Visibility.Visible;
+        _question.Stop();
+        if (!yes) _question.Start();
         return yes;
     }
 
@@ -248,6 +252,20 @@ internal sealed class ChoicesCard : Border
         _startNote.Text = !later || _host.StartAt is not { } at ? "" : good ? T("New downloads wait until {0}. Leave OddDownloader running until then.", Clock.Say(at))
             : T("Write a time, such as {0}. Until then, new downloads wait until {1}.", Clock.Late, Clock.Say(at));
         _startNote.Visibility = later ? Visibility.Visible : Visibility.Collapsed;
+        ShowAutoNote();
+        TakeBackQuestion();
+    }
+
+    /// <summary>"At once" next to a time would be two different things.</summary>
+    private void ShowAutoNote() => _autoNote.Visibility = _settings.Auto && _start?.SelectedIndex != 1 ? Visibility.Visible : Visibility.Collapsed;
+
+    private readonly System.Windows.Threading.DispatcherTimer _question = new() { Interval = TimeSpan.FromSeconds(8) };
+
+    private void TakeBackQuestion()
+    {
+        _question.Stop();
+        _sure = default;
+        _presetNote.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>The time has come, so the next ones start at once again.</summary>

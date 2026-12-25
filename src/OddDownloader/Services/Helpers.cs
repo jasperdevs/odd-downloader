@@ -47,6 +47,9 @@ public sealed class Helpers
     /// <summary>A link can't go on before somebody has pressed Download.</summary>
     public bool IsAsking { get { lock (_lock) return _waiting > 0 && _getting is null; } }
 
+    /// <summary>They are not all here yet, so a link can't be looked at.</summary>
+    public bool HoldUpLinks => IsAsking || IsGetting && !AreHere;
+
     public bool DidNotWork { get; private set; }
 
     public void Get()

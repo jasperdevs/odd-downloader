@@ -19,6 +19,9 @@ public sealed record OpenLink
     /// <summary>One of many that came together.</summary>
     public bool Together { get; init; }
 
+    /// <summary>It is still in the box for many links, and nobody has pressed Download.</summary>
+    public bool Draft { get; init; }
+
     /// <summary>What went wrong with it, or null.</summary>
     public Failure? Problem { get; init; }
 }

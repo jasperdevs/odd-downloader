@@ -230,6 +230,7 @@ public partial class MainWindow : Window
     private void ApplySidebarMode(bool narrow)
     {
         _narrow = narrow;
+        ShowFoundHead();
         Grid.SetColumnSpan(SidebarPane, narrow ? 2 : 1);
         if (narrow)
             SidebarPane.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");

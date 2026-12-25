@@ -144,6 +144,12 @@ internal static partial class Parts
             over.Start();
         });
         over.Tick += (_, _) => Rest();
+        button.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != System.Windows.Input.Key.Escape || !over.IsEnabled) return;
+            e.Handled = true;
+            Rest();
+        };
         button.Tag = (Action)Rest;
         return button;
     }

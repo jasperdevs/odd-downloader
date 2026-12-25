@@ -16,7 +16,7 @@ namespace OddDownloader.Looks;
 internal sealed class Scenes : IDisposable
 {
     public static readonly string[] Names =
-        ["Start", "Helpers", "Found", "NotFound", "Empty", "Smallest", "More", "Search", "Video", "Audio", "Part", "List", "Many", "Failed", "Live", "Later", "Downloads", "General", "Files", "Sites", "About", "Narrow", "NarrowMenu", "Toast", "ToastLive", "News"];
+        ["Start", "Helpers", "Found", "NotFound", "Empty", "Smallest", "More", "Search", "Video", "Audio", "Part", "List", "Many", "Failed", "Live", "Later", "Downloads", "General", "Files", "Sites", "About", "Narrow", "NarrowMenu", "NarrowFound", "Toast", "ToastLive", "News"];
 
     /// <summary>For a quick look at some of them: "mac-dark-Empty,Video". Without it, all are drawn.</summary>
     public static bool IsWanted(string picture) => Environment.GetEnvironmentVariable("ODDDOWNLOADER_LOOKS") is not { Length: > 0 } wanted
@@ -162,7 +162,7 @@ internal sealed class Scenes : IDisposable
             _host.Settings.Change(s => s.Auto = false);
         if (name is "Many")
             _host.Settings.Change(s => (s.Auto, s.ManyLinks) = (false, true));
-        if (name is "Downloads" or "Found" or "NotFound" or "Narrow" or "NarrowMenu")
+        if (name is "Downloads" or "Found" or "NotFound" or "Narrow" or "NarrowMenu" or "NarrowFound")
             FillQueue();
         if (name is "Live")
         {
@@ -174,7 +174,7 @@ internal sealed class Scenes : IDisposable
             _host.Settings.Change(s => (s.OnlySubtitles, s.StartAt) = (true, DateTimeOffset.Now.Date.AddDays(1).AddHours(7)));
         // Not in front: nobody should lose the keyboard to a test.
         var window = new MainWindow(_host) { ShowActivated = false };
-        if (name is "Narrow" or "NarrowMenu")
+        if (name is "Narrow" or "NarrowMenu" or "NarrowFound")
             window.Width = 560;
         if (name is "Smallest")
             (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
@@ -199,7 +199,7 @@ internal sealed class Scenes : IDisposable
                 Find<ChoicesCard>(window).First().ShowMore(open: true);
                 break;
             case "Helpers": window.AddText(Elephants, typed: false); break;
-            case "Found" or "NotFound": ((System.Windows.Controls.TextBox)window.FindName("SearchBox")).Text = name is "Found" ? "caminandes" : "sintel"; break;
+            case "Found" or "NotFound" or "NarrowFound": ((System.Windows.Controls.TextBox)window.FindName("SearchBox")).Text = name is not "NotFound" ? "caminandes" : "sintel"; break;
             case "Search": window.Search("open film"); break;
             case "Many": window.AddText(string.Join('\n', Enumerable.Range(1, 12).Select(n => "https://videos.example/" + n)), typed: false); break;
             case "Failed": window.AddText(Gone, typed: false); window.AddText(Gone + "-too", typed: false); break;

@@ -89,6 +89,19 @@ public class WindowLookTests
         Assert.Contains(scenes.Host.Queue.Jobs, j => j.Choice.Audio == OddDownloader.Engine.Media.AudioKind.Mp3);
         Assert.Empty(scenes.Host.OpenLinks.Load());
 
+        // Neither are those that were only typed.
+        Scenes.Find<Wpf.Ui.Controls.TextBox>(window).Single(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Links").Text = "https://videos.example/typed\nhalf a wor";
+        Assert.True(Assert.Single(scenes.Host.OpenLinks.Load()).Draft);
+        window.Close();
+        Wait();
+        window = new OddDownloader.UI.MainWindow(scenes.Host) { ShowActivated = false };
+        window.Show();
+        window.BringBackLinks();
+        var many = Scenes.Find<Wpf.Ui.Controls.TextBox>(window).Single(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Links");
+        Assert.Equal("https://videos.example/typed", many.Text.Trim());
+        many.Text = "";
+        Assert.Empty(scenes.Host.OpenLinks.Load());
+
         // One that did not work stays until somebody takes it away.
         window.AddText(Scenes.Gone, typed: false);
         Wait();

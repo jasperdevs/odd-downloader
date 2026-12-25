@@ -33,7 +33,7 @@ Whatever the window can do, a script can do too. A test reads the source of the 
 
 | In the window | In the terminal |
 |---|---|
-| "Downloading", "Did not work", and "Finished", "Find a download" | `odddownloader queue` |
+| "Downloading", "Did not work", and "Finished", "Find a download", "Show everything" | `odddownloader queue` |
 | Add something to the list | `odddownloader add LINK...` |
 | "Pause", "Pause all" | `odddownloader pause 2`, `odddownloader pause` |
 | "Resume", "Resume all", "Try again", "Try all again" | `odddownloader resume 2`, `odddownloader resume` |

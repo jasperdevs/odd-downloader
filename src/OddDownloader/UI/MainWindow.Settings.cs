@@ -143,7 +143,8 @@ public partial class MainWindow
         {
             var good = SettingNames.Codes(languages.Text) is not null;
             if (good) Settings.Change(s => s.SubtitleLanguages = languages.Text);
-            Complain(wrong, good ? "" : T("Write codes such as en, or names such as English. Until then, {0} is used.", string.Join(", ", Preferences.Languages(Settings.SubtitleLanguages))));
+            var unknown = OddDownloader.Engine.Media.Languages.ReadAll(languages.Text).Unknown;
+            Complain(wrong, good ? "" : (unknown.Count > 0 ? T("{0} is not a language known here.", string.Join(", ", unknown)) + " " : "") + T("Write codes such as en, or names such as English. Until then, {0} is used.", string.Join(", ", Preferences.Languages(Settings.SubtitleLanguages))));
             wrong.Visibility = good ? Visibility.Collapsed : Visibility.Visible;
         };
         wrong.Visibility = Visibility.Collapsed;

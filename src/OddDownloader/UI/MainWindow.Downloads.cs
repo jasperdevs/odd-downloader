@@ -28,7 +28,8 @@ public partial class MainWindow
     private FrameworkElement? _modes;
     private Wpf.Ui.Controls.ToggleSwitch? _auto;
     private StackPanel? _oneLink, _manyLinks;
-    private TextBlock? _notice, _emptyTitle, _emptyHow, _folderText, _pasteText;
+    private DockPanel? _foundHead;
+    private TextBlock? _foundFor, _notice, _emptyTitle, _emptyHow, _folderText, _pasteText;
     private StackPanel? _empty, _top;
     private HelperRow? _helpers;
     private DockPanel? _activeHead, _failedHead, _endedHead;
@@ -74,7 +75,13 @@ public partial class MainWindow
 
         page.Children.Add(_choices = new ChoicesCard(_host));
 
-        page = new StackPanel { Children = { _top } };
+        // In a narrow window the box with the words is out of sight, and nobody should wonder where the rest of the page went.
+        _foundFor = Text("");
+        (_foundFor.TextWrapping, _foundFor.TextTrimming, _foundFor.VerticalAlignment) = (TextWrapping.NoWrap, TextTrimming.CharacterEllipsis, VerticalAlignment.Center);
+        var away = Do("Show everything", () => { SearchBox.Text = ""; _paste.Focus(); });
+        DockPanel.SetDock(away, Dock.Right);
+        _foundHead = new DockPanel { Visibility = Visibility.Collapsed, Children = { away, _foundFor } };
+        page = new StackPanel { Children = { _foundHead, _top } };
         _helpers = new HelperRow(_host, stays: false);
         // Apart from the choices: Linux and the Mac join cards that touch.
         page.Children.Add(new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { _helpers.View } });
@@ -108,7 +115,8 @@ public partial class MainWindow
 
         // Only what can be seen goes. Those that a word has hidden stay.
         page.Children.Add(_endedHead = Head("Finished", _clear = DoTwice("Clear the list", () => IsSearching ? T("Clear these {0}?", _found.Count) : T("Clear all {0}?", _found.Count),
-            () => _host.Queue.ClearEnded(only: _found.ToHashSet()))));
+            () => { _host.Queue.ClearEnded(only: _found.ToHashSet()); _linkBox?.Focus(); })));
+        _clear.ToolTip = T("The files stay.");
         page.Children.Add(_ended);
         page.Children.Add(_empty = MakeEmpty());
 
@@ -225,7 +233,7 @@ public partial class MainWindow
         _getMany = Do("Download", TakeMany, main: true);
         _getMany.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
         _getMany.Margin = new Thickness(0, 8, 0, 0);
-        _manyBox.TextChanged += (_, _) => { Say(""); CountMany(); };
+        _manyBox.TextChanged += (_, _) => { Say(""); CountMany(); SaveOpenLinks(); };
         CountMany();
         return _manyLinks = new StackPanel { Margin = new Thickness(0, 0, 0, 12), Children = { _manyBox, _getMany } };
     }
@@ -279,6 +287,13 @@ public partial class MainWindow
         _emptyHow = Quiet(T("Copy the address of a video, a song, or a playlist, and paste it above."));
         (_emptyHow.TextAlignment, _emptyHow.MaxWidth, _emptyHow.Margin) = (TextAlignment.Center, 360, new Thickness(0, 4, 0, 0));
         return new StackPanel { Margin = new Thickness(0, 56, 0, 0), Children = { _emptyTitle, _emptyHow } };
+    }
+
+    private void ShowFoundHead()
+    {
+        if (_foundHead is null) return;
+        _foundFor!.Text = T("Results for {0}", SearchBox.Text.Trim());
+        _foundHead.Visibility = IsSearching && _narrow == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>The first button of the first thing that was found.</summary>
@@ -412,7 +427,9 @@ public partial class MainWindow
     /// <summary>The links that were still open when the app was closed.</summary>
     internal void BringBackLinks()
     {
-        var before = _host.OpenLinks.Load();
+        var all = _host.OpenLinks.Load();
+        if (all.Where(l => l.Draft).Select(l => l.Link).ToList() is { Count: > 0 } drafts) _manyBox!.Text = string.Join('\n', drafts) + "\n";
+        var before = all.Where(l => !l.Draft).ToList();
         foreach (var group in before.Where(l => l.Together).GroupBy(l => (Key: Job.MakeKey("", "", "", null, l.Choice ?? new()), l.StartAt)))
             AddMany([.. group.Select(l => l.Link)], group.First());
         foreach (var link in before.Where(l => !l.Together).Reverse())
@@ -423,6 +440,14 @@ public partial class MainWindow
 
     private bool _broughtBack;
 
+    private void SaveOpenLinks()
+    {
+        // Not before the old ones are here again, or they would be forgotten.
+        if (!_broughtBack || _isClosed) return;
+        _host.OpenLinks.Save(_cards.Children.OfType<UIElement>().SelectMany(c => c switch { LinkCard { Open: { } one } => [one], ManyCard many => many.Open, _ => Enumerable.Empty<OpenLink>() })
+            .Concat(LinkReader.Find(_manyBox!.Text).Select(link => new OpenLink { Link = link, Draft = true })));
+    }
+
     /// <summary>Links are looked at whose videos are downloaded without another click. Those that wait for an answer do not count.</summary>
     public bool IsLooking => !_host.Helpers.IsAsking && (_cards.Children.OfType<LinkCard>().Any(c => c.IsOnItsWay) || _cards.Children.OfType<ManyCard>().Any(c => c.IsOnItsWay));
 
@@ -432,9 +457,7 @@ public partial class MainWindow
     private void CardsChanged()
     {
         if (_isClosed) return;
-        // Not before the old ones are here again, or they would be forgotten.
-        if (_broughtBack)
-            _host.OpenLinks.Save(_cards.Children.OfType<UIElement>().SelectMany(c => c switch { LinkCard { Open: { } one } => [one], ManyCard many => many.Open, _ => Enumerable.Empty<OpenLink>() }));
+        SaveOpenLinks();
         if (!IsLooking) Looked?.Invoke();
         _closeBad!.Visibility = _cards.Children.OfType<LinkCard>().Count(c => c.DidNotWork) > 1 ? Visibility.Visible : Visibility.Collapsed;
         _downloadAll!.Visibility = _cards.Children.OfType<LinkCard>().Count(c => c.CanDownload) > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -535,9 +558,10 @@ public partial class MainWindow
         Arrange(_active, going);
         Arrange(_failed, failed);
         Arrange(_ended, over);
-        var asking = _host.Helpers.IsAsking;
+        var asking = _host.Helpers.HoldUpLinks;
         foreach (var card in _cards.Children.OfType<LinkCard>()) card.WaitForHelpers(asking);
 
+        ShowFoundHead();
         _top!.Visibility = _cards.Visibility = wanted.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         var pause = _host.Queue.CanPauseAll;
         _pauseAll!.Visibility = pause is null || wanted.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
