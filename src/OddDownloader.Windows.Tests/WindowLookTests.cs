@@ -68,6 +68,38 @@ public class WindowLookTests
         Wait();
     });
 
+    /// <summary>With the colors of a Windows contrast theme ("Aquatic"), and with everything as large as it gets.</summary>
+    [Theory]
+    [InlineData("Downloads")]
+    [InlineData("List")]
+    [InlineData("Failed")]
+    [InlineData("General")]
+    [InlineData("Setup")]
+    public void OpensForPeopleWhoSeeLess(string name) => Run(() =>
+    {
+        OddSnap.UI.Motion.Disabled = true;
+        static System.Windows.Media.Color Hex(string text) => (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(text);
+        var contrast = typeof(Theme).GetProperty("Contrast", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        contrast.SetValue(null, new ContrastPalette(Hex("#202020"), Hex("#FFFFFF"), Hex("#8EE3F0"), Hex("#263B50"), Hex("#75E9FC"), Hex("#A6A6A6"), Hex("#202020"), Hex("#FFFFFF")));
+        try
+        {
+            UseLook(true);
+            using var scenes = new Scenes(Data, Path.Combine(AppContext.BaseDirectory, "Pictures"));
+            OddSnap.UI.UiScale.Set(1.4);
+            var window = scenes.Open(name, Wait);
+            Wait();
+            Assert.True(window.IsVisible);
+            Save(window, "windows-contrast-" + name, 1);
+            window.Close();
+            Wait();
+        }
+        finally
+        {
+            contrast.SetValue(null, null);
+            OddSnap.UI.UiScale.Set(1);
+        }
+    });
+
     /// <summary>Dark or light, whatever this computer is set to.</summary>
     private static void UseLook(bool dark)
     {
