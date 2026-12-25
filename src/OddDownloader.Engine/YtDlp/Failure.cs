@@ -123,7 +123,7 @@ public static class FailureReader
         if (Has(line, "Unsupported URL")) return Make(FailureKind.NotSupported, Remedy.UpdateHelpers);
 
         if (Has(line, "No video formats found") || Has(line, "No video could be found") || Has(line, "There is no video in this")
-            || Has(line, "There's no video in this") || Has(line, "No media found") || Has(line, "no formats found"))
+            || Has(line, "Did not get any data blocks") || Has(line, "The downloaded file is empty") || Has(line, "There's no video in this") || Has(line, "No media found") || Has(line, "no formats found"))
             return Make(FailureKind.NothingThere, Remedy.None);
 
         if (Has(line, "is not a valid URL") || Has(line, "Invalid URL")) return Make(FailureKind.BadLink, Remedy.None);

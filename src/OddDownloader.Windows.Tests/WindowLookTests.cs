@@ -59,9 +59,10 @@ public class WindowLookTests
         UseLook(dark);
         using var scenes = new Scenes(Data, Path.Combine(AppContext.BaseDirectory, "Pictures"));
         var window = scenes.Open(name, Wait);
+        // Before anything slow: a toast goes away by itself.
+        Assert.True(window.IsVisible);
         Wait();
         Save(window, $"windows-{(dark ? "dark" : "light")}-{name}");
-        Assert.True(window.IsVisible);
         Assert.InRange(window.ActualWidth, 40, 1920);
         window.Close();
         Wait();

@@ -14,6 +14,7 @@ public class FailureTests
     [InlineData("ERROR: [x] a: This video is not available from your location due to geo restriction", FailureKind.NotInCountry)]
     [InlineData("ERROR: [x] a: This video is DRM protected", FailureKind.Protected)]
     [InlineData("ERROR: Unsupported URL: https://example.com/", FailureKind.NotSupported)]
+    [InlineData("ERROR: \r[download] Got error: Did not get any data blocks", FailureKind.NothingThere)]
     [InlineData("ERROR: [x] a: No video formats found!; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues", FailureKind.NothingThere)]
     [InlineData("ERROR: [x] a: Unable to extract title; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues", FailureKind.SiteChanged)]
     [InlineData("ERROR: [generic] nothing: Unable to download webpage: HTTP Error 404: Not Found (caused by <HTTPError 404: Not Found>)", FailureKind.Removed)]

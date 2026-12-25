@@ -60,7 +60,7 @@ function Name({ id, text, more }: { id: string; text: string; more: string }) {
  * Downloads and stars are live from GitHub. The size is that of the installer for most PCs. MEASURED is what
  * scripts/try/measure.ps1 wrote for the packaged app on a computer of GitHub Actions with Windows.
  */
-const MEASURED = { start: 0.6, memory: 60 };
+const MEASURED = { start: 0.6, memory: 50 };
 
 export default function Numbers({ releases }: { releases: Release[] }) {
   const stars = useStarCount(), downloads = downloadsOf(releases);

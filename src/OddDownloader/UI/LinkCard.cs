@@ -458,7 +458,7 @@ internal sealed class LinkCard : Border
         var none = Do("None", () => Choose([]));
         none.Margin = new Thickness(8, 0, 16, 0);
         line.Children.Add(none);
-        var numbers = new Wpf.Ui.Controls.TextBox { Width = 150, Height = Sizes.ControlHeight, PlaceholderText = T("Numbers, like 1-5, 8"), ClearButtonEnabled = false, MaxLength = 200 };
+        var numbers = new Wpf.Ui.Controls.TextBox { Width = 180, Height = Sizes.ControlHeight, PlaceholderText = T("Numbers, like 1-5, 8"), ClearButtonEnabled = false, MaxLength = 200 };
         AutomationProperties.SetName(numbers, T("Numbers of the videos"));
         numbers.TextChanged += (_, _) =>
         {

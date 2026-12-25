@@ -52,6 +52,35 @@ def social():
         browser.close()
 
 
+def readme():
+    """The pictures of the README: the banner, a button for the website, and small ones of the features."""
+    from playwright.sync_api import sync_playwright
+    font = base64.b64encode((root / "site/node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2").read_bytes()).decode()
+    name = (root / "assets/wordmark.svg").read_text().replace("#0B2FB8", "#fff")
+    burst, mark = (out / "burst.svg").read_text(), (out / "logo.svg").read_text().replace("#fff", "#0b2fb8")
+    style = f"""<style>@font-face {{ font-family: Onest; src: url(data:font/woff2;base64,{font}); font-weight: 100 900 }}
+    * {{ box-sizing: border-box; margin: 0 }} body {{ background: transparent; font-family: Onest }}
+    main {{ position: relative; width: 1920px; height: 720px; overflow: hidden; background: #0b2fb8; color: #fff; display: grid; place-content: center; justify-items: center; gap: 56px; font: 500 46px Onest }}
+    main > svg {{ position: absolute; width: 780px }} .a {{ right: -190px; top: -230px }} .b {{ left: -250px; bottom: -230px }}
+    .name svg {{ width: 1440px; display: block }} p, .name {{ position: relative }}
+    b {{ display: inline-flex; align-items: center; gap: 11px; height: 48px; padding: 0 18px 0 14px; border-radius: 10px; background: #e3e9ff; color: #0b2fb8; font: 600 19px Onest }} b svg {{ width: 28px }}</style>"""
+    banner = f"""<main>{burst.replace('<svg', '<svg class="a"')}{burst.replace('<svg', '<svg class="b"')}<div class="name">{name}</div><p>A free video and audio downloader for Windows, Mac, and Linux</p></main>"""
+    folder = root / "assets/readme"
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        for file, html, what in (("banner", banner, "main"), ("website", f"<b>{mark}Website</b>", "b")):
+            tab = browser.new_page(viewport={"width": 1920, "height": 720}, device_scale_factor=1 if what == "main" else 2)
+            tab.set_content(style + html)
+            tab.wait_for_timeout(300)
+            tab.locator(what).screenshot(path=str(folder / f"{file}.png"), omit_background=True)
+        browser.close()
+    Image.open(folder / "banner.png").convert("RGB").save(folder / "banner.webp", quality=90, method=6)
+    (folder / "banner.png").unlink()
+    Image.open(out / "all-three.webp").convert("RGB").resize((1600, 827), Image.LANCZOS).save(folder / "all-three.webp", quality=84, method=6)
+    for still in out.glob("*-still.webp"):
+        Image.open(still).convert("RGB").resize((600, 400), Image.LANCZOS).save(folder / "features" / still.name.replace("-still", ""), quality=80, method=6)
+
+
 def all_three(looks):
     """The app on the three systems, side by side."""
     size = (2400, 1240)
@@ -136,6 +165,6 @@ def commands():
 
 
 if __name__ == "__main__":
-    asked = sys.argv[2:] or ["icons", "social", "all_three", "commands"]
+    asked = sys.argv[2:] or ["icons", "social", "all_three", "commands", "readme"]
     for name in asked:
         all_three(pathlib.Path(sys.argv[1])) if name == "all_three" else globals()[name]()
