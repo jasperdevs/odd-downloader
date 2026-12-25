@@ -18,6 +18,10 @@ public sealed class ProgramRunner : IProgramRunner
     private const int MostLines = 4000;
     private const int MostOutputBytes = 256 * 1024 * 1024;
 
+    /// <summary>The certificates this computer trusts: Debian and Arch, Fedora, openSUSE, Alpine and macOS keep them in different places.</summary>
+    internal static string? Certificates { get; } = OperatingSystem.IsWindows() ? null : Array.Find(
+        ["/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem"], File.Exists);
+
     public async Task<RunResult> RunAsync(string program, IReadOnlyList<string> arguments, Action<string>? onOutput, CancellationToken stop, bool keepOutput = true)
     {
         var start = new ProcessStartInfo
@@ -40,6 +44,8 @@ public sealed class ProgramRunner : IProgramRunner
         // Deno must not look for a newer version of itself or tell anyone that it ran.
         start.Environment["DENO_NO_UPDATE_CHECK"] = "1";
         start.Environment["DENO_NO_PROMPT"] = "1";
+        // The FFmpeg for Linux and macOS does not know where the certificates are, and refuses every https link without them.
+        if (!start.Environment.ContainsKey("SSL_CERT_FILE") && Certificates is { } certificates) start.Environment["SSL_CERT_FILE"] = certificates;
 
         using var process = new Process { StartInfo = start, EnableRaisingEvents = true };
         var output = new List<string>();

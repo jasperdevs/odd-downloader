@@ -184,3 +184,16 @@ public class YtDlpTests
         Assert.Equal(1000, meter.Bytes);
     }
 }
+
+public class ProgramRunnerTests
+{
+    /// <summary>Without them FFmpeg can't open a link when only a part is wanted.</summary>
+    [Fact]
+    public async Task ProgramsAreToldWhereTheCertificatesAre()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        Assert.NotNull(ProgramRunner.Certificates);
+        var result = await new ProgramRunner().RunAsync("/usr/bin/env", [], null, TestContext.Current.CancellationToken);
+        Assert.Contains(result.Output, line => line.StartsWith("SSL_CERT_FILE=/etc/", StringComparison.Ordinal));
+    }
+}
