@@ -47,7 +47,7 @@ yt-dlp, FFmpeg, and Deno are in `tools/` in the data folder, one folder for each
 
 Velopack makes them, and updates the app from the releases on GitHub. `scripts/packages/pack.ps1` is for Windows, `pack.sh` for Linux and macOS. The Windows version uses the .NET that is installed, and setup gets it when it is missing. The others bring their own. `.github/workflows/build.yml` installs, uses, updates and removes every package on a clean machine (`scripts/try`). `release.yml` publishes when a tag is pushed.
 
-The projects are built for .NET 10 when its SDK is there, as on Actions, because .NET 9 gets no more security fixes and the packages for Linux and macOS bring their own .NET. With the SDK of .NET 9, which OddSnap uses, they still build.
+The packages for Linux and macOS are built for .NET 10, because .NET 9 gets no more security fixes and they bring their own. On Windows the app runs on the .NET 10 that setup installs, and is built for 9, because OddSnap's files do not build for 10 there.
 
 ## Command line
 

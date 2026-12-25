@@ -3,7 +3,7 @@
   <!-- The Windows version in memory: every window, dark and light, saved as a picture when ODDDOWNLOADER_TEST_PICTURES
        names a folder. -->
   <PropertyGroup>
-    <TargetFramework>$(OddNet)-windows10.0.19041.0</TargetFramework>
+    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
     <LangVersion>13.0</LangVersion>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>

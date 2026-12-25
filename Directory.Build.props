@@ -6,8 +6,9 @@
     <Product>OddDownloader</Product>
     <Copyright>GPL-3.0</Copyright>
     <RestoreDisableParallel>true</RestoreDisableParallel>
-    <!-- .NET 9 gets no more security fixes, and the packages for Mac and Linux bring their own. So releases are made with
-         the SDK of .NET 10. The one of .NET 9 still builds it, as it does OddSnap. -->
+    <!-- .NET 9 gets no more security fixes, and the packages for Mac and Linux bring their own .NET. So the app for those is
+         made for .NET 10 when its SDK is there. On Windows the app uses the .NET 10 that setup installs, and is still made
+         for 9, because OddSnap's files do not build for 10 there. -->
     <OddNet>net9.0</OddNet>
     <OddNet Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(MSBuildVersion)', '18.0'))">net10.0</OddNet>
     <LangVersion>preview</LangVersion>

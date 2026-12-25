@@ -2,7 +2,7 @@
 
   <!-- Everything OddDownloader does, without any window: links, yt-dlp, the queue, the helpers and their updates. -->
   <PropertyGroup>
-    <TargetFramework>$(OddNet)</TargetFramework>
+    <TargetFramework>net9.0</TargetFramework>
     <RootNamespace>OddDownloader.Engine</RootNamespace>
     <AssemblyName>OddDownloader.Engine</AssemblyName>
     <IsAotCompatible>true</IsAotCompatible>
