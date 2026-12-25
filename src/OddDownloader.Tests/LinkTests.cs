@@ -31,6 +31,13 @@ public class LinkTests
     [InlineData("https://")]
     public void RefusesWhatIsNoLink(string? text) => Assert.Empty(LinkReader.Find(text));
 
+    [Theory]
+    [InlineData("https://files.example/a/first try.mp4", "https://files.example/a/first%20try.mp4")]
+    [InlineData(" https://files.example/My film 2.mkv \r\nhttps://b.example/x", "https://files.example/My%20film%202.mkv|https://b.example/x")]
+    [InlineData("https://a.example/x and https://b.example/y.mp4", "https://a.example/x|https://b.example/y.mp4")]
+    [InlineData("https://a.example/watch?v=1 look at this.mp4", "https://a.example/watch?v=1")]
+    public void SpacesInTheNameOfAFileBelongToIt(string text, string links) => Assert.Equal(links.Split('|'), LinkReader.Find(text));
+
     [Fact]
     public void TakesManyAndEachOnce()
     {

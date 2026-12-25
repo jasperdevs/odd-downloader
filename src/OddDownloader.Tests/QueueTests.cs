@@ -405,6 +405,16 @@ public sealed class QueueTests : IDisposable
     }
 
     [Fact]
+    public async Task AllThatWaitCanStartNow()
+    {
+        var queue = Queue(new FakeRunner((_, args, say, _) => Task.FromResult(Deliver(args, say))));
+        var at = DateTimeOffset.UtcNow.AddHours(3);
+        queue.Add([queue.MakeJob(Video(1), new DownloadChoice(), null) with { StartAt = at }, queue.MakeJob(Video(2), new DownloadChoice(), null) with { StartAt = at }]);
+        Assert.All(queue.Jobs, j => Assert.True(queue.IsLater(j)));
+        Assert.Equal(2, (await UntilEnded(queue, 2, queue.StartAllNow)).Count);
+    }
+
+    [Fact]
     public async Task WhatStartsLaterWaitsAndCanStartNow()
     {
         var queue = Queue(new FakeRunner((_, args, say, _) => Task.FromResult(Deliver(args, say))));
@@ -541,7 +551,8 @@ public sealed class QueueTests : IDisposable
         Assert.NotEqual(queue.MakeJob(Video(), new DownloadChoice(), null).Key, job.Key);
         Assert.Equal([Path.Combine(Out, "Film 1.de.srt"), Path.Combine(Out, "Film 1.en.srt")], (await UntilEnded(queue, 1, () => queue.Add([job])))[0].Files);
         there = false;
-        Assert.Equal(FailureKind.NoSubtitles, (await UntilEnded(queue, 1, () => queue.Add([queue.MakeJob(Video(2), new DownloadChoice { OnlySubtitles = true }, null)])))[0].Failure);
+        var none = (await UntilEnded(queue, 1, () => queue.Add([queue.MakeJob(Video(2), new DownloadChoice { OnlySubtitles = true }, null)])))[0];
+        Assert.Equal((FailureKind.NoSubtitles, "Looked for: en."), (none.Failure, none.FailureDetail));
     }
 
     [Fact]

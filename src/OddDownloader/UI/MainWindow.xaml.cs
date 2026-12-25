@@ -255,6 +255,7 @@ public partial class MainWindow : Window
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (_choices is null) return;
+        TakeBack(_clear!);
         if (SearchBox.Text.Length > 0 && _currentTab != DownloadsTab)
         {
             var open = _menuOpen;

@@ -25,6 +25,7 @@ Whatever the window can do, a script can do too. A test reads the source of the 
 | "Record" a stream that is live, and "Stop" to end and keep it | `odddownloader LINK`, and Ctrl+C to end and keep it. In the list, `odddownloader pause 2` |
 | Follow a playlist or a channel | `odddownloader follow LINK` |
 | "Download again" | `odddownloader LINK --again` |
+| "Another quality, or only a part" of a video you have | `odddownloader LINK --quality 720`, `odddownloader LINK --from 1:30 --to 2:00` |
 | "Show details" and "Copy details" of a problem, "Copy these links" | Every error says them, and with `--json` they are in `detail` |
 | "Copy as command, for a terminal" | This is the command itself |
 
@@ -36,7 +37,7 @@ Whatever the window can do, a script can do too. A test reads the source of the 
 | Add something to the list | `odddownloader add LINK...` |
 | "Pause", "Pause all" | `odddownloader pause 2`, `odddownloader pause` |
 | "Resume", "Resume all", "Try again", "Try all again" | `odddownloader resume 2`, `odddownloader resume` |
-| "Download this one next", "Start now" | `odddownloader first 4` |
+| "Download this one next", "Start now", "Start all now" | `odddownloader first 4`, `odddownloader first 1 2 3` |
 | "Cancel", "Remove", "Throw the recording away" | `odddownloader remove 3` |
 | "Clear the list", "Clear" what did not work, "Close all that did not work" | `odddownloader clear`, `odddownloader clear --failed` |
 | "Convert to" | `odddownloader convert film.mkv --to mp4` |

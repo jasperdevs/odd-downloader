@@ -101,6 +101,8 @@ public class NewPartsTests
     [InlineData("7:05 pm", 19, 5, 0)]
     [InlineData("12 am", 0, 0, 1)]
     [InlineData("12:00", 12, 0, 1)]
+    [InlineData("2130", 21, 30, 0)]
+    [InlineData("930 pm", 21, 30, 0)]
     public void ATimeIsTheNextOne(string typed, int hour, int minute, int days)
     {
         var now = new DateTimeOffset(new DateTime(2026, 12, 25, 12, 0, 0, DateTimeKind.Local));
@@ -112,8 +114,20 @@ public class NewPartsTests
     [InlineData("7:5")]
     [InlineData("13 pm")]
     [InlineData("soon")]
+    [InlineData("2460")]
+    [InlineData("20261")]
     [InlineData("")]
     public void WhatIsNoTimeIsNone(string typed) => Assert.Null(Clock.Next(typed));
+
+    [Theory]
+    [InlineData("english", "en")]
+    [InlineData("en, German, pt-BR", "en,de,pt-BR")]
+    [InlineData("Français zh-Hans", "fr,zh-Hans")]
+    [InlineData("klingon, 12,", null)]
+    [InlineData("en, nonsense", null)]
+    [InlineData("--exec", null)]
+    [InlineData("", null)]
+    public void LanguagesAreCodesOrNames(string typed, string? codes) => Assert.Equal(codes, SettingNames.Codes(typed));
 
     [Fact]
     public void APresetTakesAllOfItsChoices()
@@ -132,6 +146,15 @@ public class NewPartsTests
             again.Change(s => s.MaxHeight = null);
             Preset.Do(again, Preset.Use, "PODCAST");
             Assert.Equal((720, false), (again.MaxHeight, again.AudioOnly));
+            // One for sound leaves the choices for videos alone, and the other way round.
+            again.Change(s => (s.AudioOnly, s.Audio) = (true, AudioKind.Flac));
+            again.SavePreset("Music");
+            again.Change(s => (s.AudioOnly, s.MaxHeight, s.Video) = (false, 1440, VideoKind.Mkv));
+            Preset.Do(again, Preset.Use, "Music");
+            Assert.Equal((true, 1440, VideoKind.Mkv), (again.AudioOnly, again.MaxHeight, again.Video));
+            Assert.Equal(again.FindPreset("Music"), Preset.Of(again, "Music"));
+            Preset.Do(again, Preset.Use, "Podcast");
+            Assert.Equal((false, 720, AudioKind.Flac), (again.AudioOnly, again.MaxHeight, again.Audio));
         }
         finally { Directory.Delete(folder, recursive: true); }
     }

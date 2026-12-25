@@ -43,7 +43,7 @@ internal static class SettingNames
         Switch("cover", "Cover", s => s.Cover, (s, on) => s.Cover = on),
         Switch("chapters", "Chapters", s => s.Chapters, (s, on) => s.Chapters = on),
         Switch("subtitles", "Subtitles", s => s.Subtitles, (s, on) => s.Subtitles = on),
-        new("subtitle-languages", "Languages", "short codes such as en,de", s => string.Join(',', Preferences.Languages(s.SubtitleLanguages)), Codes, (s, v) => s.SubtitleLanguages = v),
+        new("subtitle-languages", "Languages", "short codes or names, such as en,German", s => string.Join(',', Preferences.Languages(s.SubtitleLanguages)), Codes, (s, v) => s.SubtitleLanguages = v),
         Switch("subtitle-files", "Save them beside the video", s => s.SubtitleFiles, (s, on) => s.SubtitleFiles = on),
         Switch("automatic-subtitles", "Also automatic ones", s => s.AutoSubtitles, (s, on) => s.AutoSubtitles = on),
         new("sound-language", "Language of the sound", "original, or a short code such as es", s => s.SoundLanguage.Length > 0 ? s.SoundLanguage : "original", v => v.Equals("original", StringComparison.OrdinalIgnoreCase) ? "original" : Codes(v) is { } code && !code.Contains(',') ? code : null,
@@ -89,8 +89,7 @@ internal static class SettingNames
 
     internal static string? Codes(string text)
     {
-        var parts = text.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var codes = Preferences.Languages(text);
-        return parts.Length > 0 && parts.All(p => codes.Contains(p, StringComparer.OrdinalIgnoreCase)) ? string.Join(',', codes) : null;
+        var (codes, unknown) = Engine.Media.Languages.ReadAll(text);
+        return codes.Count > 0 && unknown.Count == 0 ? string.Join(',', codes) : null;
     }
 }

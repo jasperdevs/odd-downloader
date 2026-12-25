@@ -11,6 +11,8 @@ internal static class Clock
         var typed = text.Trim().ToLowerInvariant().Replace('.', ':');
         var half = typed.EndsWith("am", StringComparison.Ordinal) ? "am" : typed.EndsWith("pm", StringComparison.Ordinal) ? "pm" : "";
         var parts = typed[..^half.Length].Trim().Split(':');
+        // "2130" and "930", as many people write it.
+        if (parts is [{ Length: 3 or 4 } both] && both.All(char.IsAsciiDigit)) parts = [both[..^2], both[^2..]];
         if (parts.Length > 2 || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var hour)) return null;
         var minute = 0;
         if (parts.Length == 2 && (parts[1].Length != 2 || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out minute))) return null;

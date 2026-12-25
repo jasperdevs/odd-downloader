@@ -35,8 +35,8 @@ internal sealed class DoneToast : Window
         FontFamily = UiChrome.UiFontFamily;
         SetResourceReference(ForegroundProperty, "TextFillColorPrimaryBrush");
 
-        bool good = job.State == JobState.Done;
-        var heading = new TextBlock { Text = count > 1 ? T("{0} downloads are done", count) : good ? T("Download done") : T(FailureWords.Say(job.Failure ?? FailureKind.Unknown).Title), FontSize = Sizes.Text, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+        bool good = job.State == JobState.Done, records = job.State == JobState.Running;
+        var heading = new TextBlock { Text = records ? T("Still recording") : count > 1 ? T("{0} downloads are done", count) : good ? T("Download done") : T(FailureWords.Say(job.Failure ?? FailureKind.Unknown).Title), FontSize = Sizes.Text, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
         Announce(heading);
         var title = new TextBlock { Text = job.Title, FontSize = Sizes.SmallText, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
         title.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
@@ -51,6 +51,14 @@ internal sealed class DoneToast : Window
             var folder = Do("Show in folder", () => { AppSystem.ShowInFolder(job.Files[0]); Close(); });
             folder.Margin = new Thickness(8, 0, 0, 0);
             buttons.Children.Add(folder);
+        }
+        else if (records)
+        {
+            buttons.Children.Add(Do("Show", () => { showWindow(); Close(); }, main: true));
+            var stop = Do("Stop", () => { host.Queue.Finish(job.Id); Close(); });
+            stop.ToolTip = T("Ends the recording and keeps it");
+            stop.Margin = new Thickness(8, 0, 0, 0);
+            buttons.Children.Add(stop);
         }
         else
             buttons.Children.Add(Do("Show", () => { showWindow(); Close(); }, main: true));
@@ -96,6 +104,15 @@ internal sealed class DoneToast : Window
         _open?.Close();
         _open = new DoneToast(host, job, count, showWindow);
         _count = count;
+        _open.Show();
+        return _open;
+    }
+
+    /// <summary>The window was closed, and a stream has no end that anybody knows.</summary>
+    public static DoneToast TellRecording(Downloader host, Job job, Action showWindow)
+    {
+        _open?.Close();
+        _open = new DoneToast(host, job, 1, showWindow);
         _open.Show();
         return _open;
     }

@@ -32,7 +32,7 @@ public partial class MainWindow
     private StackPanel? _empty, _top;
     private HelperRow? _helpers;
     private DockPanel? _activeHead, _failedHead, _endedHead;
-    private Button? _pauseAll, _downloadAll;
+    private Button? _pauseAll, _startAll, _downloadAll, _clear;
     private int _syncAsked;
     private int _rowsShown = RowsAtOnce;
     private int _typedBefore;
@@ -96,7 +96,9 @@ public partial class MainWindow
             if (_host.Queue.CanPauseAll == true) _host.Queue.PauseAll();
             else _host.Queue.ResumeAll();
         });
-        page.Children.Add(_activeHead = Head("Downloading", _pauseAll));
+        _startAll = Do("Start all now", () => _host.Queue.StartAllNow());
+        _startAll.Margin = new Thickness(0, 0, 8, 0);
+        page.Children.Add(_activeHead = Head("Downloading", _startAll, _pauseAll));
         page.Children.Add(_active);
 
         var again = Do("Try all again", () => { foreach (var id in _bad.ToList()) _host.Queue.Resume(id); });
@@ -105,7 +107,7 @@ public partial class MainWindow
         page.Children.Add(_failed);
 
         // Only what can be seen goes. Those that a word has hidden stay.
-        page.Children.Add(_endedHead = Head("Finished", DoTwice("Clear the list", () => IsSearching ? T("Clear these {0}?", _found.Count) : T("Clear all {0}?", _found.Count),
+        page.Children.Add(_endedHead = Head("Finished", _clear = DoTwice("Clear the list", () => IsSearching ? T("Clear these {0}?", _found.Count) : T("Clear all {0}?", _found.Count),
             () => _host.Queue.ClearEnded(only: _found.ToHashSet()))));
         page.Children.Add(_ended);
         page.Children.Add(_empty = MakeEmpty());
@@ -364,9 +366,23 @@ public partial class MainWindow
         AddCard(new LinkCard(_host, link, auto, wholeList, quiet));
     }
 
+    /// <summary>From a row of the list, to choose something else.</summary>
+    private void ShowCard(string link, bool wholeList)
+    {
+        SearchBox.Text = "";
+        AddCard(link, auto: false, wholeList);
+        ToTop();
+    }
+
     private void AddCard(LinkCard card)
     {
-        card.Closed += closed => { _cards.Children.Remove(closed); CardsChanged(); };
+        card.Closed += closed =>
+        {
+            // Whoever uses the keyboard goes on with the next link, and not at the beginning of the window.
+            if (closed.IsKeyboardFocusWithin && !_isClosed) (_host.Settings.ManyLinks ? _manyBox : _linkBox)?.Focus();
+            _cards.Children.Remove(closed);
+            CardsChanged();
+        };
         card.SitesWanted += () => Open("Sites");
         card.Known += CardsChanged;
         card.Told += Say;
@@ -525,6 +541,7 @@ public partial class MainWindow
         _top!.Visibility = _cards.Visibility = wanted.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         var pause = _host.Queue.CanPauseAll;
         _pauseAll!.Visibility = pause is null || wanted.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
+        _startAll!.Visibility = wanted.Length == 0 && going.Count(_host.Queue.IsLater) > 1 ? Visibility.Visible : Visibility.Collapsed;
         _pauseAll.Content = T(pause == false ? "Resume all" : "Pause all");
         // Nothing is on its way when all of them wait for a time or are paused.
         ((TextBlock)_activeHead.Children[1]).Text = T(going.Any(j => j.State == JobState.Running || j.State == JobState.Waiting && !_host.Queue.IsLater(j)) ? "Downloading" : "Waiting");
@@ -546,7 +563,7 @@ public partial class MainWindow
         for (int i = 0; i < count; i++)
         {
             if (!_rows.TryGetValue(jobs[i].Id, out var row))
-                _rows[jobs[i].Id] = row = new JobRow(_host, jobs[i], () => Open("Sites"), link => { AddCard(link, auto: false, wholeList: true); ToTop(); });
+                _rows[jobs[i].Id] = row = new JobRow(_host, jobs[i], () => Open("Sites"), link => ShowCard(link, wholeList: true), link => ShowCard(link, wholeList: false));
             else
                 row.Show(jobs[i]);
             if (i < panel.Children.Count && ReferenceEquals(panel.Children[i], row))

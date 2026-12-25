@@ -292,6 +292,7 @@ public partial class App : Application
                     Show = ShowWindow, Quit = Quit, CanPause = () => _host.Queue.CanPauseAll,
                     Pause = () => { if (_host.Queue.CanPauseAll == true) _host.Queue.PauseAll(); else _host.Queue.ResumeAll(); },
                 };
+                if (_host.Queue.Jobs.FirstOrDefault(j => j is { Live: true, Stopped: false, State: JobState.Running }) is { } live) DoneToast.TellRecording(_host, live, ShowWindow);
             };
             _window.Looked += QuitWhenOver;
             _window.Closed += (_, _) =>

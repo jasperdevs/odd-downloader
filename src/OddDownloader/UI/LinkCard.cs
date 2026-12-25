@@ -248,17 +248,16 @@ internal sealed class LinkCard : Border
         _content.Children.Clear();
 
         // Above: the picture, the title and where it is from.
-        var top = new DockPanel();
+        var top = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } } };
         var close = Icon("\uE711", T("Remove"), Close);
         close.VerticalAlignment = VerticalAlignment.Top;
-        DockPanel.SetDock(close, Dock.Right);
-        top.Children.Add(close);
+        Grid.SetColumn(close, 2);
         var picture = Picture(144, 81, info.IsList ? "\uE8FD" : _videos.Count == 0 ? "\uE767" : "\uE714",
             _host.Pictures.GetAsync(info.Picture ?? info.Entries.FirstOrDefault(e => e.Picture is not null)?.Picture, 288));
         picture.Margin = new Thickness(0, 4, 16, 0);
-        DockPanel.SetDock(picture, Dock.Left);
         top.Children.Add(picture);
         var words = new StackPanel { Margin = new Thickness(0, 4, 8, 0) };
+        Grid.SetColumn(words, 1);
         var title = Text(info.IsList && info.ListTitle.Length > 0 ? info.ListTitle : info.Title.Length > 0 ? info.Title : Link);
         title.FontWeight = FontWeights.SemiBold;
         title.MaxHeight = 40;
@@ -295,6 +294,8 @@ internal sealed class LinkCard : Border
         _hint.Margin = new Thickness(0, 8, 0, 0);
         words.Children.Add(_hint);
         top.Children.Add(words);
+        // After "Download" with the Tab key too.
+        top.Children.Add(close);
         _content.Children.Add(top);
 
         if (info.IsList)
@@ -649,7 +650,9 @@ internal sealed class LinkCard : Border
         if (_count is not null)
             _count.Text = T("{0} of {1} chosen", _chosen.Count, _info.Entries.Count);
         bool onlyFollow = _chosen.Count == 0 && _follow?.IsChecked == true;
-        _download.Content = onlyFollow ? T("Follow the list") : _chosen.Count == 1 ? T("Download 1 video") : T("Download {0} videos", _chosen.Count);
+        _download.Content = onlyFollow ? T("Follow the list")
+            : Final.OnlySubtitles ? _chosen.Count == 1 ? T("Download subtitles of 1 video") : T("Download subtitles of {0} videos", _chosen.Count)
+            : _chosen.Count == 1 ? T("Download 1 video") : T("Download {0} videos", _chosen.Count);
         _download.IsEnabled = _chosen.Count > 0 || onlyFollow;
     }
 

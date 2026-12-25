@@ -127,19 +127,31 @@ internal static partial class Parts
     }
 
     /// <summary>For what can't be taken back: the first click asks, and a second one within a few seconds does it.</summary>
+    /// <remarks>What is asked about can change in between. Then <see cref="TakeBack"/> takes the question away.</remarks>
     public static Button DoTwice(string text, Func<string> ask, Action clicked)
     {
         Button? button = null;
         var over = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        var asked = 0L;
         void Rest() { over.Stop(); button!.Content = T(text); }
         button = Do(text, () =>
         {
-            if (over.IsEnabled) { Rest(); clicked(); }
-            else { button!.Content = ask(); over.Start(); }
+            // The second half of a double click is no answer, and neither is one to another question than the one on the button.
+            if (over.IsEnabled && Environment.TickCount64 - asked < DoubleClick) return;
+            if (over.IsEnabled && button!.Content as string == ask()) { Rest(); clicked(); return; }
+            over.Stop();
+            (button!.Content, asked) = (ask(), Environment.TickCount64);
+            over.Start();
         });
         over.Tick += (_, _) => Rest();
+        button.Tag = (Action)Rest;
         return button;
     }
+
+    public static void TakeBack(Button twice) => ((Action)twice.Tag)();
+
+    /// <summary>In ms. Two clicks that are closer to each other are one that shook.</summary>
+    public const int DoubleClick = 400;
 
     /// <summary>A line below something that is written: what is wrong with it, or empty.</summary>
     public static void Complain(TextBlock note, string problem)

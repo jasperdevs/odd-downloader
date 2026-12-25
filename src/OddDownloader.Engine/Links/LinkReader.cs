@@ -17,12 +17,17 @@ public static partial class LinkReader
     [GeneratedRegex(@"^(?:www\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?:[/?#][^\s]*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BareAddress();
 
+    /// <summary>A line that is nothing but the address of a file with real spaces in its name.</summary>
+    [GeneratedRegex(@"^[ \t]*https?://[^\s<>""]+/[^\r\n<>""/:?#]* [^\r\n<>""/:?#]*\.(?:mp4|mkv|webm|mov|m4v|avi|mp3|m4a|opus|ogg|flac|wav|m3u8)(?=[ \t]*\r?$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline, 1000)]
+    private static partial Regex FileAddress();
+
     /// <summary>Every link in the text, in order, each one once.</summary>
     public static IReadOnlyList<string> Find(string? text)
     {
         var found = new List<string>();
         if (string.IsNullOrWhiteSpace(text)) return found;
 
+        text = FileAddress().Replace(text, m => m.Value.Replace(" ", "%20"));
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (Match match in LinkPattern().Matches(text))
         {

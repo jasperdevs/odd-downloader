@@ -319,6 +319,19 @@ public sealed class DownloadQueue : IDisposable
         Changed?.Invoke();
     }
 
+    /// <summary>Those that wait for a time do not wait any more. Their order stays.</summary>
+    public void StartAllNow()
+    {
+        lock (_lock)
+        {
+            for (var i = 0; i < _jobs.Count; i++)
+                if (IsLater(_jobs[i])) _jobs[i] = _jobs[i] with { StartAt = null };
+            Save();
+        }
+        Changed?.Invoke();
+        Pump();
+    }
+
     /// <summary>Puts a waiting job at the front. One that was for later starts now.</summary>
     public void MoveToFront(string id)
     {

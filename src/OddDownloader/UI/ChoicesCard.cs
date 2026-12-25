@@ -20,6 +20,8 @@ internal sealed class ChoicesCard : Border
     private readonly StackPanel _more = new() { Visibility = Visibility.Collapsed };
     private readonly ComboBox _quality = new() { MinWidth = 188 }, _format = new() { MinWidth = 96 }, _preset = new() { MinWidth = 140 };
     private readonly TextBlock _qualityName, _startNote = Note(""), _presetNote = Note("");
+    private readonly TextBlock _autoNote = Note(T("Auto downloads a link at once. Turn it off to see the video first, or to get only a part of it."));
+    private readonly StackPanel _qualityPart;
     private readonly Button _moreButton;
     private FrameworkElement? _tabs;
     private ComboBox? _start;
@@ -37,7 +39,7 @@ internal sealed class ChoicesCard : Border
         this.Styled("SettingCard");
         Padding = new Thickness(16, 4, 12, 4);
 
-        var quality = Named("Quality", _quality);
+        var quality = _qualityPart = Named("Quality", _quality);
         _qualityName = (TextBlock)quality.Children[0];
         _line.Children.Add(quality);
         _line.Children.Add(Named("Format", _format));
@@ -61,7 +63,7 @@ internal sealed class ChoicesCard : Border
     /// <summary>From the settings, which can also be changed on the command line.</summary>
     public void Refresh()
     {
-        var now = (_settings.AudioOnly, _settings.MaxHeight, _settings.AnyCodec, _settings.Video, _settings.Audio, _settings.AudioRate, _settings.Sponsors, _settings.YtDlpOptions, _settings.Folder, _settings.Presets, _settings.OnlySubtitles);
+        var now = (_settings.AudioOnly, _settings.MaxHeight, _settings.AnyCodec, _settings.Video, _settings.Audio, _settings.AudioRate, _settings.Sponsors, _settings.YtDlpOptions, _settings.Folder, _settings.Presets, _settings.OnlySubtitles, _settings.Auto);
         if (now.Equals(_shown)) return;
         _shown = now;
         _filling = true;
@@ -89,12 +91,15 @@ internal sealed class ChoicesCard : Border
         else
         {
             var choice = _settings.ToChoice();
-            if (choice.OnlySubtitles) Fill(_quality, 0, [("SRT", 0)]);
-            else Fill(_quality, (choice.MaxHeight, choice.AnyCodec), Words.Qualities(choice.Video, choice.MaxHeight));
-            _quality.IsEnabled = !choice.OnlySubtitles;
-            _quality.ToolTip = choice.OnlySubtitles ? T("Files with the words and their times. Settings has the languages.") : null;
+            if (!choice.OnlySubtitles) Fill(_quality, (choice.MaxHeight, choice.AnyCodec), Words.Qualities(choice.Video, choice.MaxHeight));
+            (_quality.IsEnabled, _quality.ToolTip) = (true, null);
+            _format.ToolTip = choice.OnlySubtitles ? T("Files with the words and their times. Settings has the languages.") : null;
             Fill<VideoKind?>(_format, choice.OnlySubtitles ? null : _settings.Video, [.. Enum.GetValues<VideoKind>().Select(k => (Words.Say(k), (VideoKind?)k)), (T("Only subtitles"), null)]);
         }
+
+        // Words have no quality.
+        _qualityPart.Visibility = !audio && _settings.OnlySubtitles ? Visibility.Collapsed : Visibility.Visible;
+        _autoNote.Visibility = _settings.Auto ? Visibility.Visible : Visibility.Collapsed;
 
         var current = _settings.Presets.FirstOrDefault(p => Preset.Of(_settings, p.Name) == p)?.Name ?? "";
         Fill(_preset, current, [(T(_settings.Presets.Count == 0 ? "None yet" : "None"), ""), .. _settings.Presets.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).Select(p => (p.Name, p.Name))]);
@@ -149,7 +154,9 @@ internal sealed class ChoicesCard : Border
         preset.Children.Add(Icon("\uE74E", T("Save the choices and the folder as a preset"), () => { _naming!.Visibility = Visibility.Visible; _naming.Children.OfType<Wpf.Ui.Controls.TextBox>().First().Focus(); }));
         _removePreset = Icon("\uE74D", T("Delete this preset"), () =>
         {
-            if ((_preset.SelectedItem as ComboBoxItem)?.Content is string name) Change(s => s.Presets = [.. s.Presets.Where(p => p.Name != name)]);
+            if ((_preset.SelectedItem as ComboBoxItem)?.Content is not string name) return;
+            if (!Sure("- " + name, T("Click once more to delete {0}.", name))) return;
+            Change(s => s.Presets = [.. s.Presets.Where(p => p.Name != name)]);
         });
         preset.Children.Add(_removePreset);
         line.Children.Add(preset);
@@ -169,7 +176,13 @@ internal sealed class ChoicesCard : Border
         };
         _time.TextChanged += (_, _) => TimeChanged();
         // What is no time does not stay, so that nobody thinks it counts.
-        _time.LostFocus += (_, _) => { if (Clock.Next(_time.Text) is null) _time.Text = _lastTime; };
+        _time.LostFocus += (_, _) =>
+        {
+            if (Clock.Next(_time.Text) is not null) return;
+            var typed = _time.Text.Trim();
+            _time.Text = _lastTime;
+            if (typed.Length > 0) _startNote.Text = T("{0} is not a time, so it stays {1}.", typed, _lastTime) + " " + _startNote.Text;
+        };
         var start = Named("Start", _start);
         start.Children.Add(_time);
         line.Children.Add(start);
@@ -181,6 +194,7 @@ internal sealed class ChoicesCard : Border
         void Save()
         {
             if (name.Text.Trim() is not { Length: > 0 } typed) return;
+            if (_settings.FindPreset(typed) is { } there && !Sure("+ " + typed, T("You have a preset {0} already. Save once more to replace it.", there.Name))) return;
             _settings.SavePreset(typed);
             name.Text = "";
             _naming!.Visibility = Visibility.Collapsed;
@@ -195,14 +209,31 @@ internal sealed class ChoicesCard : Border
         save.Margin = new Thickness(8, 0, 0, 0);
         _naming = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 4), Visibility = Visibility.Collapsed, Children = { name, save } };
         _more.Children.Add(_naming);
-        _startNote.Margin = _presetNote.Margin = new Thickness(0, 0, 0, 8);
-        _startNote.Visibility = Visibility.Collapsed;
+        _more.Children.Add(_presetNote);
+        _more.Children.Add(_autoNote);
+        _startNote.Margin = _presetNote.Margin = _autoNote.Margin = new Thickness(0, 0, 0, 8);
+        _startNote.Visibility = _presetNote.Visibility = Visibility.Collapsed;
         Announce(_startNote);
+        Announce(_presetNote);
         if (_host.StartAt is { } before)
         {
             (_lastTime, _time.Text) = (Clock.Say(before), Clock.Say(before));
             _start.SelectedIndex = 1;
         }
+    }
+
+    private (string What, long At) _sure;
+
+    /// <summary>True the second time in a row. The first time it says what would happen.</summary>
+    private bool Sure(string what, string question)
+    {
+        var now = Environment.TickCount64;
+        var yes = _sure.What == what && now - _sure.At is > DoubleClick and < 8000;
+        if (!yes && _sure.What == what && now - _sure.At <= DoubleClick) return false;
+        _sure = yes ? default : (what, now);
+        _presetNote.Text = yes ? "" : question;
+        _presetNote.Visibility = yes ? Visibility.Collapsed : Visibility.Visible;
+        return yes;
     }
 
     private string _lastTime = Clock.Late;

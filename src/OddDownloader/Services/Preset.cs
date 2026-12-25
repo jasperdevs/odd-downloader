@@ -32,13 +32,18 @@ public sealed record Preset
     /// <summary>As in the settings: empty for the Downloads folder.</summary>
     public string Folder { get; init; } = "";
 
-    public static Preset Of(Preferences s, string name) => new()
+    /// <summary>One for sound says nothing about videos, and one for videos nothing about sound.</summary>
+    public static Preset Of(Preferences s, string name)
     {
-        Name = name, AudioOnly = s.AudioOnly, MaxHeight = s.MaxHeight, AnyCodec = s.AnyCodec, Video = s.Video, Audio = s.Audio, AudioRate = s.AudioRate,
-        Sponsors = s.Sponsors, YtDlpOptions = s.YtDlpOptions, Folder = s.Folder, OnlySubtitles = s.OnlySubtitles,
-    };
+        var one = new Preset { Name = name, AudioOnly = s.AudioOnly, Sponsors = s.Sponsors, YtDlpOptions = s.YtDlpOptions, Folder = s.Folder };
+        return s.AudioOnly ? one with { Audio = s.Audio, AudioRate = s.AudioRate }
+            : one with { MaxHeight = s.MaxHeight, AnyCodec = s.AnyCodec, Video = s.Video, OnlySubtitles = s.OnlySubtitles };
+    }
 
-    public void PutInto(Preferences s) =>
-        (s.AudioOnly, s.MaxHeight, s.AnyCodec, s.Video, s.Audio, s.AudioRate, s.Sponsors, s.YtDlpOptions, s.Folder, s.OnlySubtitles) =
-        (AudioOnly, MaxHeight, AnyCodec, Video, Audio, AudioRate, Sponsors, YtDlpOptions, Folder, OnlySubtitles);
+    public void PutInto(Preferences s)
+    {
+        (s.AudioOnly, s.Sponsors, s.YtDlpOptions, s.Folder) = (AudioOnly, Sponsors, YtDlpOptions, Folder);
+        if (AudioOnly) (s.Audio, s.AudioRate) = (Audio, AudioRate);
+        else (s.MaxHeight, s.AnyCodec, s.Video, s.OnlySubtitles) = (MaxHeight, AnyCodec, Video, OnlySubtitles);
+    }
 }

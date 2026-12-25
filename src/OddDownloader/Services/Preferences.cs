@@ -178,11 +178,10 @@ public sealed class Preferences
 
     public Preset? FindPreset(string name) => Presets.FirstOrDefault(p => p.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase));
 
-    /// <summary>"en, de" as a list. Only what can be the code of a language.</summary>
+    /// <summary>"en, German" as a list of codes. Only what can be a language.</summary>
     internal static IReadOnlyList<string> Languages(string text)
     {
-        var codes = text.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(code => code.Length is >= 2 and <= 12 && code.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')).Distinct(StringComparer.OrdinalIgnoreCase).Take(10).ToList();
+        var codes = Engine.Media.Languages.ReadAll(text).Codes;
         return codes.Count > 0 ? codes : ["en"];
     }
 }

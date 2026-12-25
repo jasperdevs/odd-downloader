@@ -531,7 +531,7 @@ odddownloader completions fish > ~/.config/fish/completions/odddownloader.fish
 | `cover` | Cover | on or off |
 | `chapters` | Chapters | on or off |
 | `subtitles` | Subtitles | on or off |
-| `subtitle-languages` | Languages | short codes such as en,de |
+| `subtitle-languages` | Languages | short codes or names, such as en,German |
 | `subtitle-files` | Save them beside the video | on or off |
 | `automatic-subtitles` | Also automatic ones | on or off |
 | `sound-language` | Language of the sound | original, or a short code such as es |
@@ -658,7 +658,7 @@ With `--json` every result is one object on a line of its own. These names stay 
 | `not-supported` | No video found on this page |
 | `nothing-there` | There is no video here |
 | `site-changed` | The site has changed |
-| `too-many-requests` | The site wants a break |
+| `too-many-requests` | Too many downloads from this site |
 | `refused` | The site refused the download |
 | `no-network` | No connection to the site |
 | `disk-full` | Not enough space |

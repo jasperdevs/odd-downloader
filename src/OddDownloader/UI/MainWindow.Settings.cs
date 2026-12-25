@@ -143,11 +143,11 @@ public partial class MainWindow
         {
             var good = SettingNames.Codes(languages.Text) is not null;
             if (good) Settings.Change(s => s.SubtitleLanguages = languages.Text);
-            Complain(wrong, good ? "" : T("Codes have 2 letters or more. Until then, {0} is used.", string.Join(", ", Preferences.Languages(Settings.SubtitleLanguages))));
+            Complain(wrong, good ? "" : T("Write codes such as en, or names such as English. Until then, {0} is used.", string.Join(", ", Preferences.Languages(Settings.SubtitleLanguages))));
             wrong.Visibility = good ? Visibility.Collapsed : Visibility.Visible;
         };
         wrong.Visibility = Visibility.Collapsed;
-        var languageCard = Setting("\uE8C1", "Languages", "Short codes with commas between them, such as en, de, pt-BR.", languages, below: wrong);
+        var languageCard = Setting("\uE8C1", "Languages", "Codes or names with commas between them, such as en, German, pt-BR.", languages, below: wrong);
         var automatic = Setting("\uE945", "Also automatic ones", "What a computer has heard or translated. Used where nobody has written any.", Switch(Settings.AutoSubtitles, on => Settings.Change(s => s.AutoSubtitles = on)));
         void ShowMore() => automatic.Visibility = Settings.Subtitles || Settings.SubtitleFiles ? Visibility.Visible : Visibility.Collapsed;
         page.Children.Add(Setting("\uE7F0", "Subtitles", "Put them into the video when the site has them. You can turn them on in your player.", Switch(Settings.Subtitles, on => { Settings.Change(s => s.Subtitles = on); ShowMore(); })));

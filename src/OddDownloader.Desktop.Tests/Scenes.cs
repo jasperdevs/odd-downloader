@@ -16,7 +16,7 @@ namespace OddDownloader.Looks;
 internal sealed class Scenes : IDisposable
 {
     public static readonly string[] Names =
-        ["Start", "Helpers", "Found", "NotFound", "Empty", "Smallest", "More", "Search", "Video", "Audio", "Part", "List", "Many", "Failed", "Live", "Later", "Downloads", "General", "Files", "Sites", "About", "Narrow", "NarrowMenu", "Toast", "News"];
+        ["Start", "Helpers", "Found", "NotFound", "Empty", "Smallest", "More", "Search", "Video", "Audio", "Part", "List", "Many", "Failed", "Live", "Later", "Downloads", "General", "Files", "Sites", "About", "Narrow", "NarrowMenu", "Toast", "ToastLive", "News"];
 
     /// <summary>For a quick look at some of them: "mac-dark-Empty,Video". Without it, all are drawn.</summary>
     public static bool IsWanted(string picture) => Environment.GetEnvironmentVariable("ODDDOWNLOADER_LOOKS") is not { Length: > 0 } wanted
@@ -149,6 +149,9 @@ internal sealed class Scenes : IDisposable
             case "Toast":
                 FillQueue();
                 return DoneToast.Tell(_host, _host.Queue.Jobs.First(j => j.Id == "done"), () => { });
+            case "ToastLive":
+                FillQueue();
+                return DoneToast.TellRecording(_host, _host.Queue.Jobs.First(j => j.State == JobState.Running) with { Live = true, Title = "Big Buck Bunny, all night" }, () => { });
             case "News":
                 var news = new NewsWindow(News.Read("## What's new\n\n### New\n\n- **Chapters:** take only the ones you want.\n- Links from a file: drop it on the window.\n\n### Fixed\n\n- Very long titles no longer stop a download.\n\n## Downloads\n\n- not this"), _host.Settings);
                 news.Show();
@@ -216,7 +219,7 @@ internal sealed class Scenes : IDisposable
             text.Text = "~/Downloads";
     }
 
-    private static void Press(System.Windows.Controls.Primitives.ButtonBase button) => button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+    internal static void Press(System.Windows.Controls.Primitives.ButtonBase button) => button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
     internal static IEnumerable<T> Find<T>(DependencyObject from) where T : DependencyObject
     {

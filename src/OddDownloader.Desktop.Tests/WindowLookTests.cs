@@ -97,6 +97,43 @@ public class WindowLookTests
         AppThread.Settle();
     });
 
+    /// <summary>The question on the button is about what was found. With other words, or none, it is taken back.</summary>
+    [Fact]
+    public void ClearTakesOnlyWhatItAskedAbout() => AppThread.Run(() =>
+    {
+        AppThread.UseLook(mac: false, dark: true);
+        using var scenes = new Scenes(AppThread.DataFolder, Path.Combine(AppContext.BaseDirectory, "Pictures"));
+        var window = (OddDownloader.UI.MainWindow)scenes.Open("Downloads", Wait);
+        var search = (System.Windows.Controls.TextBox)window.FindName("SearchBox");
+        int Done() => scenes.Host.Queue.Jobs.Count(j => j.State == OddDownloader.Engine.Queue.JobState.Done);
+        var clear = Scenes.Find<Wpf.Ui.Controls.Button>(window).Single(b => b.Content as string == "Clear the list");
+        var before = Done();
+        Assert.True(before > 0);
+        search.Text = "llama drama";
+        Wait();
+        Scenes.Press(clear);
+        Assert.Equal("Clear these 1?", clear.Content);
+        search.Text = "";
+        Wait();
+        Assert.Equal("Clear the list", clear.Content);
+        // A double click only asks.
+        Scenes.Press(clear);
+        Scenes.Press(clear);
+        Wait();
+        Assert.Equal(before, Done());
+
+        search.Text = "llama drama";
+        Wait();
+        Scenes.Press(clear);
+        Thread.Sleep(OddDownloader.UI.Parts.DoubleClick + 50);
+        Scenes.Press(clear);
+        Wait();
+        Assert.Equal(before - 1, Done());
+        Assert.Equal("No downloads match your search", Scenes.Find<System.Windows.Controls.TextBlock>(window).Single(t => t.IsVisible && t.Text.StartsWith("No downloads", StringComparison.Ordinal)).Text);
+        window.Close();
+        AppThread.Settle();
+    });
+
     /// <summary>A list that is followed is on the page for files at once, and can be stopped there.</summary>
     [Fact]
     public void AFollowedListIsOnThePageAtOnce() => AppThread.Run(() =>

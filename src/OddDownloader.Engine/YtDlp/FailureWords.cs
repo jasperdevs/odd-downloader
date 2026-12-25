@@ -23,7 +23,7 @@ public static class FailureWords
         FailureKind.NotSupported => ("No video found on this page", "Open the video itself and copy the link from there."),
         FailureKind.NothingThere => ("There is no video here", "Check that the link leads to a post with a video or sound."),
         FailureKind.SiteChanged => ("The site has changed", "The downloader needs an update for it. One usually comes within a few days."),
-        FailureKind.TooManyRequests => ("The site wants a break", "It got too many requests from your connection. Try again in an hour."),
+        FailureKind.TooManyRequests => ("Too many downloads from this site", "It has stopped answering you for a while. Try again in an hour."),
         FailureKind.Refused => ("The site refused the download", "Try again later. If it keeps happening, the site has probably changed."),
         FailureKind.NoNetwork => ("No connection to the site", "Check your internet connection, then try again."),
         FailureKind.DiskFull => ("Not enough space", "Free some space or choose another folder. It goes on where it stopped."),

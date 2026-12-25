@@ -21,12 +21,13 @@ internal sealed class JobRow : Border
 {
     private readonly Downloader _host;
     private readonly Action _sites;
-    private readonly Action<string> _wholeList;
+    private readonly Action<string> _wholeList, _again;
     private TextBlock? _status;
     private ProgressBar? _bar;
     private Job _job;
     private bool _fileWasThere, _wasLater;
     private long _sure;
+    private static long _lastGone = -DoubleClick;
 
     /// <summary>X was clicked a moment ago, and is asked for once more.</summary>
     private bool IsSure => _sure > 0 && Environment.TickCount64 - _sure < 8000;
@@ -34,9 +35,10 @@ internal sealed class JobRow : Border
     private bool IsRecording => _job is { Live: true, Stopped: false, State: JobState.Running };
 
     /// <param name="wholeList">Shows all of the list that the link of this one is in.</param>
-    public JobRow(Downloader host, Job job, Action sites, Action<string> wholeList)
+    /// <param name="again">Shows the video, to choose something else of it.</param>
+    public JobRow(Downloader host, Job job, Action sites, Action<string> wholeList, Action<string> again)
     {
-        _wholeList = wholeList;
+        (_wholeList, _again) = (wholeList, again);
         _host = host;
         _job = job;
         _sites = sites;
@@ -130,9 +132,15 @@ internal sealed class JobRow : Border
 
         yield return Icon("\uE711", _job.State == JobState.Done ? T("Remove from the list. The file stays.") : IsRecording ? T("Throw the recording away") : T("Cancel"), () =>
         {
+            // The row below moves up under the mouse, and the second half of a double click would take that one too.
+            if (Environment.TickCount64 - _lastGone < DoubleClick) return;
             // What is live can't be fetched again.
-            if (IsRecording && !IsSure) { _sure = Environment.TickCount64; Refresh(); }
-            else _host.Queue.Remove(id);
+            if (IsRecording && !IsSure) { _sure = _lastGone = Environment.TickCount64; Refresh(); }
+            else
+            {
+                _lastGone = Environment.TickCount64;
+                _host.Queue.Remove(id);
+            }
         });
     }
 
@@ -151,6 +159,7 @@ internal sealed class JobRow : Border
         if (_job.Link.Length > 0)
         {
             if (LinkReader.IsVideoInList(_job.Link)) yield return MenuLine("Show the whole list", () => _wholeList(_job.Link));
+            if (_job is { Source: null, Live: false }) yield return MenuLine("Another quality, or only a part", () => _again(_job.Link));
             yield return MenuLine("Download again", () => _host.Queue.Add([_job with
             {
                 Id = Guid.NewGuid().ToString("N"), State = JobState.Waiting, Files = [], EndedAt = null, Note = "", Source = null, Stopped = false, StartAt = _host.StartAt, AddedAt = DateTimeOffset.UtcNow,

@@ -197,6 +197,13 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
                 }
             }
 
+            var has = "";
+            if (request.Choice.OnlySubtitles && job.ListItem is null && _answers.Find(job.Link) is { } said)
+            {
+                var there = MediaInfo.Parse(said).SubtitleLanguages;
+                has = there.Count > 0 ? " This video has: " + string.Join(", ", there.Take(40)) + "." : " This video has none that somebody wrote.";
+            }
+
             // The site was asked a moment ago. When that is not good enough, it is asked again below.
             if (job.ListItem is null && options.SignInBrowser is null && _answers.Find(job.Link) is { } answer && await WriteAsync(answer, work, ct).ConfigureAwait(false) is { } file)
             {
@@ -229,7 +236,7 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
             // The stream broke off. What came before is worth keeping, and trying again would only get what comes later.
             watch?.Dispose();
             if (job.Live && Recorded(work) is { } part) return ([await KeepAsync(job, part, work, report, ct).ConfigureAwait(false)], null);
-            if (result.ExitCode == 0 && request.Choice.OnlySubtitles) return (null, new Failure(FailureKind.NoSubtitles, Remedy.None, ""));
+            if (result.ExitCode == 0 && request.Choice.OnlySubtitles) return (null, new Failure(FailureKind.NoSubtitles, Remedy.None, "Looked for: " + string.Join(", ", request.SubtitleLanguages) + "." + has));
             // The one thing that makes yt-dlp end well without a file is our filter for streams that are still running.
             if (result.ExitCode == 0) return (null, new Failure(FailureKind.LiveNow, Remedy.WaitUntilOver, "Still live."));
             return ((List<FinishedFile>?)null, FailureReader.Read(result.Errors));
