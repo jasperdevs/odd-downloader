@@ -1,0 +1,28 @@
+name: Speed
+
+# Measures how long OddDownloader and the apps it is compared with take to open, on a clean Windows computer.
+# The numbers go into docs-internal/SPEED.md by hand, after a look at the pictures.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "9.0.x\n10.0.x" }
+      - run: dotnet tool install -g vpk --version 0.0.1298
+      - shell: pwsh
+        run: scripts/packages/pack.ps1 -Rid win-x64 -Out artifacts/win-x64
+      - shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: scripts/try/speed.ps1 -Ours artifacts/win-x64/OddDownloader-Portable-x64.zip -Out speed
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: Speed, path: speed }
