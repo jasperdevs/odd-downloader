@@ -10,6 +10,7 @@ Where this stands, so that somebody else can go on from the repository alone. Wh
 | Packages for six kinds of computer, each installed, used, updated and removed on the Actions | done |
 | Website in `site/`, published to `docs/` | live |
 | README, comparison, blog posts | done |
+| How fast it opens, next to others ([SPEED.md](SPEED.md)) | done |
 | First release, v0.1.0 | open |
 
 ## After the first version
@@ -18,6 +19,7 @@ Where this stands, so that somebody else can go on from the repository alone. Wh
 - Patterns for file names.
 - Choose between several sound tracks.
 - Live streams while they run.
+- Open sooner the first time after installing. It takes about 3 seconds then.
 - More languages (`src/OddDownloader/Localization`).
 
 ## Only the owner can do these

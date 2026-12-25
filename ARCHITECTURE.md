@@ -65,4 +65,4 @@ On a clean Windows computer of GitHub Actions, both apps with `scripts/try/measu
 | Memory of its own, idle | 51 and 37 MB | 45 and 45 MB |
 | Processor, idle | 0.0 % | 0.0 % |
 
-From start to a window that can be used takes about 0.6 seconds there, and 2.7 the first time (`OddDownloader.exe --check-start`). The helpers are not in the installer: they are up to 170 MB to download, and about 330 MB on the disk.
+How long it takes to open is in [docs-internal/SPEED.md](docs-internal/SPEED.md), next to other apps. Two things keep that short: the settings, the list, and the texts are read while the styles are made, and .NET notes in the folder `start` what a start needs, so that another processor has it ready the next time. The helpers are not in the installer: they are up to 170 MB to download, and about 330 MB on the disk.
