@@ -1,0 +1,274 @@
+{
+ "_type": "video",
+ "id": "40108642",
+ "title": "Big Buck Bunny 4K",
+ "fulltitle": "Big Buck Bunny 4K",
+ "duration": 634.553,
+ "uploader": "Matanya",
+ "webpage_url": "https://commons.wikimedia.org/wiki/File:Big_Buck_Bunny_4K.webm",
+ "extractor_key": "Wikimedia",
+ "extractor": "wikimedia.org",
+ "formats": [
+  {
+   "format_id": "0",
+   "ext": "webm",
+   "vcodec": "vp9",
+   "acodec": "opus",
+   "height": 240,
+   "width": 426,
+   "tbr": 383,
+   "vbr": null,
+   "abr": null,
+   "filesize_approx": 30379224,
+   "protocol": "https",
+   "dynamic_range": "SDR"
+  },
+  {
+   "format_id": "1",
+   "ext": "mov",
+   "vcodec": "mp4v",
+   "acodec": "none",
+   "height": 360,
+   "width": 640,
+   "tbr": 1636,
+   "vbr": 1636,
+   "abr": 0,
+   "filesize_approx": 129766088,
+   "protocol": "https",
+   "dynamic_range": "SDR"
+  },
+  {
+   "format_id": "2",
+   "ext": "webm",
+   "vcodec": "vp9",
+   "acodec": "opus",
+   "height": 480,
+   "width": 854,
+   "tbr": 1218,
+   "vbr": null,
+   "abr": null,
+   "filesize_approx": 96610694,
+   "protocol": "https",
+   "dynamic_range": "SDR"
+  },
+  {
+   "format_id": "3",
+   "ext": "m3u8",
+   "height": 1080,
+   "width": 1920,
+   "tbr": -1,
+   "vbr": null,
+   "abr": null,
+   "filesize_approx": -79319,
+   "protocol": "m3u8_native",
+   "dynamic_range": "SDR"
+  },
+  {
+   "format_id": "4",
+   "ext": "mpd",
+   "height": 1080,
+   "width": 1920,
+   "tbr": -1,
+   "vbr": null,
+   "abr": null,
+   "filesize_approx": -79319,
+   "protocol": "https",
+   "dynamic_range": "SDR"
+  },
+  {
+   "format_id": "5",
+   "ext": "mpd",
+   "height": 1080,
+   "width": 1920,
+   "tbr": -1,
+   "vbr": null,
+   "abr": null,
+   "filesize_approx": -79319,
+   "protocol": "https",
+   "dynamic_range": "SDR"
+  },
+  {
+   "format_id": "6",
+   "ext": "webm",
+   "vcodec": "vp9",
+   "acodec": "opus",
+   "height": 1080,
+   "width": 1920,
+   "tbr": 3788,
+   "vbr": null,
+   "abr": null,
+   "filesize_approx": 300460845,
+   "protocol": "https",
+   "dynamic_range": "SDR"
+  },
+  {
+   "format_id": "source",
+   "ext": "webm",
+   "height": 2250,
+   "width": 4000,
+   "tbr": null,
+   "vbr": null,
+   "abr": null,
+   "filesize": 2964839055,
+   "protocol": "https",
+   "dynamic_range": "SDR"
+  }
+ ],
+ "subtitles": {
+  "ar": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "cs": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "da": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "de": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "en": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "es": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "fa": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "fi": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "fr": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "hi": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "hr": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "hu": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "id": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "it": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "ja": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "ko": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "ms": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "nb": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "nl": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "pl": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "pt": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "ro": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "ru": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "sk": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "sv": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "th": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "tr": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "ur": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "vi": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "zh-Hans-CN": [
+   {
+    "ext": "vtt"
+   }
+  ],
+  "zh-Hant-TW": [
+   {
+    "ext": "vtt"
+   }
+  ]
+ }
+}

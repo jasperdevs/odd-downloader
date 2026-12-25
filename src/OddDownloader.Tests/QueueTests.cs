@@ -1,0 +1,228 @@
+using OddDownloader.Engine.Media;
+using OddDownloader.Engine.Queue;
+using OddDownloader.Engine.Tools;
+using OddDownloader.Engine.YtDlp;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+
+namespace OddDownloader.Tests;
+
+/// <summary>The whole way of a download, with a yt-dlp that is played by the test.</summary>
+public sealed class QueueTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("odd-downloader-test-").FullName;
+    private string Data => Path.Combine(_folder, "data");
+    private string Out => Path.Combine(_folder, "out");
+    private int _active, _most, _calls;
+    private readonly SemaphoreSlim _gate = new(0);
+
+    public void Dispose() { try { Directory.Delete(_folder, recursive: true); } catch (IOException) { } }
+
+    /// <summary>The helpers as if they had been installed long ago.</summary>
+    private ToolStore Tools(IProgramRunner runner, bool proven = true, string? previous = null)
+    {
+        void Put(string tool, string version, string file)
+        {
+            Directory.CreateDirectory(Path.Combine(Data, "tools", tool, version));
+            File.WriteAllText(Path.Combine(Data, "tools", tool, version, file), "");
+        }
+        Put("ytdlp", "2026.12.12", "yt-dlp_linux"); Put("ffmpeg", "1", "ffmpeg"); Put("deno", "2.0.0", "deno");
+        if (previous is not null) Put("ytdlp", previous, "yt-dlp_linux");
+        File.WriteAllText(Path.Combine(Data, "tools", "ytdlp", "state.json"), JsonSerializer.Serialize(new { current = "2026.12.12", previous, proven }));
+        File.WriteAllText(Path.Combine(Data, "tools", "ffmpeg", "state.json"), """{"current":"1"}""");
+        File.WriteAllText(Path.Combine(Data, "tools", "deno", "state.json"), """{"current":"2.0.0"}""");
+        var web = new FakeWeb();
+        return new ToolStore(Path.Combine(Data, "tools"), new ToolSources(web, OSPlatform.Linux, Architecture.X64, false), web, runner, new QuickClock());
+    }
+
+    private DownloadQueue Queue(IProgramRunner runner, int atOnce = 2, ToolStore? tools = null) =>
+        new(new Fetcher(tools ?? Tools(runner), runner, Data, new QuickClock()), Data, new EngineOptions { Folder = Out, AtOnce = atOnce }, new QuickClock());
+
+    private static string Work(IReadOnlyList<string> args) => args[args.ToList().IndexOf("--paths") + 1];
+
+    private static RunResult Deliver(IReadOnlyList<string> args, Action<string>? say, string content = "video", string title = "T")
+    {
+        var path = Path.Combine(Work(args), "00001-0-x.mp4");
+        File.WriteAllText(path, content);
+        say?.Invoke("ODD-LOAD\tdownloading\t50\t100\tNA\t10\t5\tNA\tNA");
+        say?.Invoke($"ODD-FILE\t{JsonSerializer.Serialize(path)}\t{JsonSerializer.Serialize(title)}\tNA\tNA\tNA\t\"x\"\tNA");
+        return FakeRunner.Good();
+    }
+
+    private static MediaInfo Video(int number = 1) => new() { Id = "v" + number, Site = "Test", Title = "Film " + number, Link = "https://a.example/" + number };
+
+    private static async Task<List<Job>> UntilEnded(DownloadQueue queue, int count, Action start)
+    {
+        var ended = new List<Job>();
+        var done = new TaskCompletionSource();
+        queue.Ended += job => { lock (ended) { ended.Add(job); if (ended.Count == count) done.TrySetResult(); } };
+        start();
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        return ended;
+    }
+
+    private static async Task Until(Func<bool> condition)
+    {
+        for (var i = 0; i < 1000 && !condition(); i++) await Task.Delay(10, TestContext.Current.CancellationToken);
+        Assert.True(condition());
+    }
+
+    [Fact]
+    public async Task DownloadsRemembersAndCleansUp()
+    {
+        var queue = Queue(new FakeRunner((_, args, say, _) => Task.FromResult(Deliver(args, say))));
+        var job = queue.MakeJob(Video(), new DownloadChoice(), 100);
+        Assert.Null(queue.AlreadyThere(job.Key));
+        var ended = Assert.Single(await UntilEnded(queue, 1, () => queue.Add([job])));
+        Assert.Equal(JobState.Done, ended.State);
+        Assert.Equal(Path.Combine(Out, "Film 1.mp4"), Assert.Single(ended.Files));
+        Assert.Empty(Directory.GetDirectories(Path.Combine(Data, "work")));
+        await queue.CloseAsync();
+
+        var later = Queue(new FakeRunner((_, _, _, _) => throw new InvalidOperationException()));
+        Assert.Equal(ended.Files[0], later.AlreadyThere(job.Key));
+        Assert.Equal(JobState.Done, Assert.Single(later.Jobs).State);
+        File.Delete(ended.Files[0]);
+        Assert.Null(later.AlreadyThere(job.Key));
+    }
+
+    [Fact]
+    public async Task RunsOnlyAsManyAsAllowed()
+    {
+        var queue = Queue(new FakeRunner(async (_, args, say, stop) =>
+        {
+            var now = Interlocked.Increment(ref _active);
+            lock (_gate) _most = Math.Max(_most, now);
+            await Task.Delay(20, stop);
+            Interlocked.Decrement(ref _active);
+            return Deliver(args, say);
+        }), atOnce: 3);
+        var ended = await UntilEnded(queue, 12, () => queue.Add(Enumerable.Range(1, 12).Select(i => queue.MakeJob(Video(i), new DownloadChoice(), null))));
+        Assert.All(ended, j => Assert.Equal(JobState.Done, j.State));
+        Assert.Equal(3, _most);
+        Assert.Equal(12, Directory.GetFiles(Out).Length);
+    }
+
+    [Fact]
+    public async Task PausesKeepsTheHalfFileAndGoesOn()
+    {
+        var second = false;
+        var queue = Queue(new FakeRunner(async (_, args, say, stop) =>
+        {
+            var part = Path.Combine(Work(args), "x.part");
+            if (second) { Assert.True(File.Exists(part)); return Deliver(args, say); }
+            File.WriteAllText(part, "half");
+            _gate.Release();
+            await Task.Delay(Timeout.Infinite, stop);
+            throw new InvalidOperationException();
+        }));
+        var job = queue.MakeJob(Video(), new DownloadChoice(), null);
+        queue.Add([job]);
+        await _gate.WaitAsync(TestContext.Current.CancellationToken);
+        queue.Pause(job.Id);
+        await Until(() => queue.Progress(job.Id) is null);
+        Assert.Equal(JobState.Paused, queue.Jobs[0].State);
+        second = true;
+        Assert.Equal(JobState.Done, (await UntilEnded(queue, 1, () => queue.Resume(job.Id)))[0].State);
+    }
+
+    [Fact]
+    public async Task GoesOnAfterARestart()
+    {
+        var first = Queue(new FakeRunner(async (_, _, _, stop) => { _gate.Release(); await Task.Delay(Timeout.Infinite, stop); throw new InvalidOperationException(); }));
+        first.Add([first.MakeJob(Video(), new DownloadChoice { AudioOnly = true, Part = new PartChoice { Start = 3 } }, null)]);
+        await _gate.WaitAsync(TestContext.Current.CancellationToken);
+        await first.CloseAsync();
+
+        var next = Queue(new FakeRunner((_, args, say, _) => { Assert.Contains("--extract-audio", args); return Task.FromResult(Deliver(args, say)); }));
+        Assert.Equal(JobState.Waiting, Assert.Single(next.Jobs).State);
+        Assert.Equal(JobState.Done, (await UntilEnded(next, 1, next.Pump))[0].State);
+    }
+
+    [Fact]
+    public async Task RemovingARunningOneStopsItAndLeavesNothing()
+    {
+        var queue = Queue(new FakeRunner(async (_, args, _, stop) => { File.WriteAllText(Path.Combine(Work(args), "x.part"), ""); _gate.Release(); await Task.Delay(Timeout.Infinite, stop); throw new InvalidOperationException(); }));
+        var job = queue.MakeJob(Video(), new DownloadChoice(), null);
+        queue.Add([job]);
+        await _gate.WaitAsync(TestContext.Current.CancellationToken);
+        queue.Remove(job.Id);
+        await Until(() => !Directory.Exists(Path.Combine(Data, "work", job.Id)));
+        Assert.Empty(queue.Jobs);
+    }
+
+    [Fact]
+    public async Task TriesAgainWithoutANetworkButNotForeverAndNotWhenPrivate()
+    {
+        var queue = Queue(new FakeRunner((_, args, _, _) =>
+        {
+            Interlocked.Increment(ref _calls);
+            return Task.FromResult(FakeRunner.Bad(args[^1].EndsWith('1') ? "ERROR: [x] a: Unable to download webpage: getaddrinfo failed" : "ERROR: [x] a: Private video"));
+        }), atOnce: 1);
+        var ended = await UntilEnded(queue, 2, () => queue.Add([queue.MakeJob(Video(1), new DownloadChoice(), null), queue.MakeJob(Video(2), new DownloadChoice(), null)]));
+        Assert.Equal([FailureKind.NoNetwork, FailureKind.Private], ended.Select(j => j.Failure!.Value));
+        Assert.Equal(4 + 1, _calls);
+    }
+
+    [Fact]
+    public async Task ANewYtDlpThatFailsIsReplacedByTheOneBefore()
+    {
+        var runner = new FakeRunner((program, args, say, _) => Task.FromResult(program.Contains("2026.12.12") ? FakeRunner.Bad("ERROR: [x] a: Unable to extract title") : Deliver(args, say)));
+        var tools = Tools(runner, proven: false, previous: "2026.11.01");
+        var queue = Queue(runner, tools: tools);
+        var ended = Assert.Single(await UntilEnded(queue, 1, () => queue.Add([queue.MakeJob(Video(), new DownloadChoice(), null)])));
+        Assert.True(ended.State == JobState.Done, ended.Failure + " " + ended.FailureDetail);
+        Assert.Equal("2026.11.01", tools.State(Tool.YtDlp).Current);
+        Assert.Contains("2026.12.12", tools.State(Tool.YtDlp).Bad);
+    }
+
+    [Fact]
+    public async Task ARunThatEndsWellWithoutAFileIsALiveStream()
+    {
+        var queue = Queue(new FakeRunner((_, _, _, _) => Task.FromResult(FakeRunner.Good())));
+        Assert.Equal(FailureKind.LiveNow, (await UntilEnded(queue, 1, () => queue.Add([queue.MakeJob(Video(), new DownloadChoice(), null)])))[0].Failure);
+    }
+
+    [Fact]
+    public async Task NoSpaceIsSaidBeforeItStarts()
+    {
+        var queue = Queue(new FakeRunner((_, _, _, _) => throw new InvalidOperationException("must not start")));
+        Assert.Equal(FailureKind.DiskFull, (await UntilEnded(queue, 1, () => queue.Add([queue.MakeJob(Video(), new DownloadChoice(), long.MaxValue / 4)])))[0].Failure);
+    }
+
+    [Fact]
+    public async Task AListGetsItsFolderAndNumbers()
+    {
+        var queue = Queue(new FakeRunner((_, args, say, _) => Task.FromResult(Deliver(args, say))));
+        var list = new MediaInfo
+        {
+            IsList = true, Title = "My: list", ListTitle = "My: list", Link = "https://a.example/list", Site = "Test",
+            Entries = [.. Enumerable.Range(1, 12).Select(i => new MediaEntry { Number = i, Id = "e" + i, Title = "Film", Link = i == 3 ? "" : "https://a.example/" + i, ListItem = i == 3 ? 3 : null })],
+        };
+        var jobs = queue.MakeJobs(list, [list.Entries[1], list.Entries[2]], new DownloadChoice());
+        Assert.Equal("https://a.example/list", jobs[1].Link);
+        var ended = await UntilEnded(queue, 2, () => queue.Add(jobs));
+        Assert.Equal([Path.Combine(Out, "My - list", "02 Film.mp4"), Path.Combine(Out, "My - list", "03 Film.mp4")], ended.SelectMany(j => j.Files).Order());
+    }
+
+    [Fact]
+    public void AFileOfAnOlderVersionGetsTheDefaults()
+    {
+        Directory.CreateDirectory(Data);
+        File.WriteAllText(Path.Combine(Data, "queue.json"), """{"jobs":[{"id":"1","link":"https://a.example/","folder":"x","choice":{"part":{"start":2}}}],"new":1}""");
+        var job = Assert.Single(Queue(new FakeRunner((_, _, _, _) => throw new InvalidOperationException())).Jobs);
+        Assert.NotNull(job.Title);
+        Assert.NotNull(job.Files);
+        Assert.NotNull(job.Choice.Part!.Chapters);
+        Assert.NotEmpty(job.Key);
+    }
+
+    [Fact]
+    public void ABrokenQueueFileIsKeptAside()
+    {
+        Directory.CreateDirectory(Data);
+        File.WriteAllText(Path.Combine(Data, "queue.json"), "{ \"jobs\": [ {");
+        Assert.Empty(Queue(new FakeRunner((_, _, _, _) => throw new InvalidOperationException())).Jobs);
+        Assert.True(File.Exists(Path.Combine(Data, "queue.json.broken")));
+    }
+}

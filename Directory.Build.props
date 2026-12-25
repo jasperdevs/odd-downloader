@@ -1,0 +1,15 @@
+<Project>
+  <!-- The one place for the version number. A release is a tag with this number: v0.1.0. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Authors>jasperdevs</Authors>
+    <Product>OddDownloader</Product>
+    <Copyright>GPL-3.0</Copyright>
+    <RestoreDisableParallel>true</RestoreDisableParallel>
+    <LangVersion>preview</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+</Project>

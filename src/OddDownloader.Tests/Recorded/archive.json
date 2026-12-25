@@ -1,0 +1,143 @@
+{
+ "_type": "playlist",
+ "id": "ElephantsDream",
+ "title": "Elephants Dream",
+ "uploader": "somebody",
+ "webpage_url": "https://archive.org/details/ElephantsDream",
+ "extractor_key": "ArchiveOrg",
+ "extractor": "archive.org",
+ "entries": [
+  {
+   "id": "ElephantsDream/ed_1024.avi",
+   "title": "Elephants Dream",
+   "fulltitle": "Elephants Dream",
+   "duration": 653.79,
+   "webpage_url": "https://archive.org/details/ElephantsDream",
+   "extractor_key": "ArchiveOrg",
+   "extractor": "archive.org",
+   "thumbnail": "https://archive.org/download/ElephantsDream/ElephantsDream.thumbs/ed_1024_000630.jpg",
+   "playlist_title": "Elephants Dream",
+   "formats": [
+    {
+     "format_id": "0",
+     "ext": "mp4",
+     "height": 240,
+     "width": 426,
+     "tbr": null,
+     "vbr": null,
+     "abr": null,
+     "filesize": 47065346,
+     "protocol": "https",
+     "format_note": "derivative",
+     "dynamic_range": "SDR"
+    },
+    {
+     "format_id": "1",
+     "ext": "ogv",
+     "height": 304,
+     "width": 544,
+     "tbr": null,
+     "vbr": null,
+     "abr": null,
+     "filesize": 45617852,
+     "protocol": "https",
+     "format_note": "derivative",
+     "dynamic_range": "SDR"
+    },
+    {
+     "format_id": "2",
+     "ext": "mp4",
+     "height": 360,
+     "width": 640,
+     "tbr": null,
+     "vbr": null,
+     "abr": null,
+     "filesize": 67835590,
+     "protocol": "https",
+     "format_note": "derivative",
+     "dynamic_range": "SDR"
+    },
+    {
+     "format_id": "3",
+     "ext": "avi",
+     "height": 576,
+     "width": 1024,
+     "tbr": null,
+     "vbr": null,
+     "abr": null,
+     "filesize": 445866736,
+     "protocol": "https",
+     "format_note": "original",
+     "dynamic_range": "SDR"
+    }
+   ],
+   "subtitles": {}
+  },
+  {
+   "id": "ElephantsDream/ed_hd.avi",
+   "title": "Elephants Dream",
+   "fulltitle": "Elephants Dream",
+   "duration": 653.79,
+   "webpage_url": "https://archive.org/details/ElephantsDream",
+   "extractor_key": "ArchiveOrg",
+   "extractor": "archive.org",
+   "thumbnail": "https://archive.org/download/ElephantsDream/ElephantsDream.thumbs/ed_hd_000630.jpg",
+   "playlist_title": "Elephants Dream",
+   "formats": [
+    {
+     "format_id": "0",
+     "ext": "mp4",
+     "height": 240,
+     "width": 426,
+     "tbr": null,
+     "vbr": null,
+     "abr": null,
+     "filesize": 47311688,
+     "protocol": "https",
+     "format_note": "derivative",
+     "dynamic_range": "SDR"
+    },
+    {
+     "format_id": "1",
+     "ext": "ogv",
+     "height": 304,
+     "width": 544,
+     "tbr": null,
+     "vbr": null,
+     "abr": null,
+     "filesize": 45657884,
+     "protocol": "https",
+     "format_note": "derivative",
+     "dynamic_range": "SDR"
+    },
+    {
+     "format_id": "2",
+     "ext": "mp4",
+     "height": 360,
+     "width": 640,
+     "tbr": null,
+     "vbr": null,
+     "abr": null,
+     "filesize": 67801890,
+     "protocol": "https",
+     "format_note": "derivative",
+     "dynamic_range": "SDR"
+    },
+    {
+     "format_id": "3",
+     "ext": "avi",
+     "height": 1080,
+     "width": 1920,
+     "tbr": null,
+     "vbr": null,
+     "abr": null,
+     "filesize": 854537054,
+     "protocol": "https",
+     "format_note": "original",
+     "dynamic_range": "SDR"
+    }
+   ],
+   "subtitles": {}
+  }
+ ]
+}

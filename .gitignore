@@ -1,0 +1,14 @@
+/.claude/
+bin/
+obj/
+artifacts/
+node_modules/
+*.user
+.vs/
+.idea/
+*.tsbuildinfo
+/site/dist/
+/Releases/
+/publish/
+# Working notes with paths of one computer. What matters is in RESEARCH.md, PLAN.md and ARCHITECTURE.md.
+/docs-internal/notes/

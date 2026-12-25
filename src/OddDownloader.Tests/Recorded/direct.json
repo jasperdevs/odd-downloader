@@ -1,0 +1,23 @@
+{
+ "_type": "video",
+ "id": "trailer",
+ "title": "trailer",
+ "fulltitle": "trailer",
+ "webpage_url": "https://media.w3.org/2010/05/sintel/trailer.mp4",
+ "extractor_key": "Generic",
+ "extractor": "generic",
+ "formats": [
+  {
+   "format_id": "mp4",
+   "ext": "mp4",
+   "vcodec": null,
+   "tbr": null,
+   "vbr": null,
+   "abr": null,
+   "filesize_approx": null,
+   "protocol": "https",
+   "dynamic_range": "SDR"
+  }
+ ],
+ "subtitles": {}
+}
