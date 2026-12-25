@@ -87,13 +87,18 @@ internal static class AppThread
     }
 
     /// <summary>What a window looks like now, in this many pixels per unit.</summary>
-    public static void Save(Window window, string name, double scale = 1.5)
+    public static void Save(Window window, string name, double scale = 1.5, string? folder = null)
     {
         Settle();
-        if (Environment.GetEnvironmentVariable("ODDDOWNLOADER_TEST_PICTURES") is not { Length: > 0 } folder)
+        folder ??= Environment.GetEnvironmentVariable("ODDDOWNLOADER_TEST_PICTURES");
+        if (string.IsNullOrEmpty(folder))
             return;
         Directory.CreateDirectory(folder);
-        var surface = window.Surface!;
+        Save(window.Surface!, Path.Combine(folder, name + ".png"), scale);
+    }
+
+    internal static void Save(Surface surface, string path, double scale)
+    {
         var size = surface.Root.RenderSize;
         using var picture = new SKBitmap((int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale), SKColorType.Bgra8888, SKAlphaType.Premul);
         using (var canvas = new SKCanvas(picture))
@@ -103,7 +108,7 @@ internal static class AppThread
             surface.Draw(canvas);
         }
 
-        using var file = File.Create(Path.Combine(folder, name + ".png"));
+        using var file = File.Create(path);
         picture.Encode(file, SKEncodedImageFormat.Png, 100);
     }
 }

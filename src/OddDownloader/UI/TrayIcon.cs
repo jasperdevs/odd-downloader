@@ -17,7 +17,7 @@ internal sealed partial class TrayIcon : IDisposable
     {
         var menu = new TrayMenu();
         menu.Add(T("Show downloads"), null, null, () => Show());
-        menu.Add(T(IsPaused() ? "Go on with all" : "Pause all"), null, null, () => Pause());
+        menu.Add(T(IsPaused() ? "Resume all" : "Pause all"), null, null, () => Pause());
         menu.AddSeparator();
         menu.Add(T("Quit"), null, null, () => Quit());
         return menu;

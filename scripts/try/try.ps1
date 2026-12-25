@@ -88,6 +88,17 @@ try {
     Save-Look '3-second-link' 8
     Stop-App
 
+    '== A download in the window, that goes on from the list of last time'
+    '{"isSetUp":true,"checkForUpdates":false,"speedLimit":900000}' | Set-Content (Join-Path $data 'settings.json')
+    '{"jobs":[{"id":"try","link":"https://media.w3.org/2010/05/sintel/trailer_hd.mp4","mediaId":"trailer_hd","site":"Generic","title":"Sintel trailer","choice":{"maxHeight":1080},"folder":"FOLDER","state":"waiting"}],"done":[]}'.Replace('FOLDER', $files.Replace('\', '\\')) | Set-Content (Join-Path $data 'queue.json')
+    Start-Process $program
+    Save-Look '4-downloading' 9
+    $finished = Join-Path $files 'Sintel trailer.mp4'
+    for ($n = 0; $n -lt 60 -and -not (Test-Path $finished); $n++) { Start-Sleep 1 }
+    Save-Look '5-done' 1
+    Stop-App
+    if (-not (Test-Path $finished)) { throw 'The download in the window did not finish.' }
+
     '== Update'
     $env:ODDDOWNLOADER_UPDATES = $Releases
     if ((Invoke-App '--check-update' 'update') -notmatch 'Installed: 0\.0\.1') { throw 'The old version is not the one that is installed.' }

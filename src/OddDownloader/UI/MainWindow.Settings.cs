@@ -41,7 +41,7 @@ public partial class MainWindow
         page.Children.Add(Setting("\uE945", "Speed limit", "For each download, so that the rest of your home can use the internet too.",
             Choice(Settings.SpeedLimit ?? 0, n => Settings.Change(s => s.SpeedLimit = n == 0 ? null : n),
                 [(T("No limit"), 0L), .. new long[] { 500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000 }.Union(Settings.SpeedLimit is { } own ? [own] : []).Order().Select(n => (T("{0}/s", Words.Size(n)), n))])));
-        page.Children.Add(Setting("\uE7E8", "Go on when the window is closed", "Downloads that are running finish first. Then OddDownloader ends by itself.",
+        page.Children.Add(Setting("\uE7E8", "Keep going when the window is closed", "Downloads that are running finish first. Then OddDownloader ends by itself.",
             Switch(Settings.KeepRunning, on => Settings.Change(s => s.KeepRunning = on))));
         page.Children.Add(Setting("\uEA8F", "Tell me when a download is done", "A small message in the corner, when you are doing something else.",
             Switch(Settings.TellWhenDone, on => Settings.Change(s => s.TellWhenDone = on))));

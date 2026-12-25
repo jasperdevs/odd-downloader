@@ -18,11 +18,14 @@ internal sealed class Scenes : IDisposable
     public static readonly string[] Names =
         ["Setup", "Empty", "Video", "Audio", "Part", "List", "Many", "Failed", "Downloads", "General", "Files", "Sites", "About", "Narrow", "NarrowMenu", "Toast", "News"];
 
-    private const string Elephants = "https://videos.example/elephants-dream", Films = "https://videos.example/open-films", Gone = "https://videos.example/gone";
+    internal const string Elephants = "https://videos.example/elephants-dream", Films = "https://videos.example/open-films", Gone = "https://videos.example/gone";
     private readonly string _folder;
     private readonly Downloader _host;
 
-    public Scenes(string folder, string pictures)
+    internal Downloader Host => _host;
+
+    /// <param name="download">Plays yt-dlp while something downloads. Without it, everything stays at 42 %.</param>
+    public Scenes(string folder, string pictures, Func<IReadOnlyList<string>, Action<string>?, CancellationToken, Task<RunResult>>? download = null)
     {
         _folder = Path.Combine(folder, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_folder);
@@ -40,7 +43,7 @@ internal sealed class Scenes : IDisposable
 
         var settings = Preferences.Load(_folder);
         settings.Change(s => (s.IsSetUp, s.Folder, s.MaxHeight) = (true, Path.Combine(_folder, "Downloads"), 1080));
-        _host = new Downloader(_folder, settings, new FakeWeb(), new FakeRunner(AnswerAsync));
+        _host = new Downloader(_folder, settings, new FakeWeb(), new FakeRunner((program, args, say, stop) => download is not null && args.Contains("--paths") ? download(args, say, stop) : AnswerAsync(program, args, say, stop)));
         Directory.CreateDirectory(settings.Folder);
     }
 
@@ -83,7 +86,7 @@ internal sealed class Scenes : IDisposable
     }
 
     /// <summary>The list as it is in the middle of an evening: two that run, one waits, one is paused, two are over.</summary>
-    private void FillQueue()
+    internal void FillQueue()
     {
         var list = MediaInfo.Parse(Json(Films));
         var file = Path.Combine(_host.Settings.Folder, "Caminandes 1 Llama Drama.mp4");

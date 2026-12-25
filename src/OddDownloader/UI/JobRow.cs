@@ -97,7 +97,7 @@ internal sealed class JobRow : Border
                 yield return Icon(SymbolRegular.Pause20, T("Pause"), () => _host.Queue.Pause(id));
                 break;
             case JobState.Paused:
-                yield return Icon(SymbolRegular.Play20, T("Go on"), () => _host.Queue.Resume(id));
+                yield return Icon(SymbolRegular.Play20, T("Resume"), () => _host.Queue.Resume(id));
                 break;
             case JobState.Done when _job.Files.Count > 0:
                 yield return Icon(SymbolRegular.Play20, T("Open"), () => AppSystem.OpenMedia(_job.Files[0]));

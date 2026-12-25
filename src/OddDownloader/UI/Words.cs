@@ -14,7 +14,7 @@ internal static class Words
     /// <summary>"1080p 60 fps · 245 MB".</summary>
     public static string Say(Offer offer, double share)
     {
-        var text = offer.Height is { } height ? height + "p" : T("As it is");
+        var text = offer.Height is { } height ? height + "p" : T("Original quality");
         if (offer.FramesPerSecond is > 30)
             text += " " + T("{0} fps", offer.FramesPerSecond);
         if (offer.Hdr)

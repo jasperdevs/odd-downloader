@@ -58,7 +58,7 @@ internal sealed class SetupWindow : Window
         })));
         page.Children.Add(Row("Start with", null, Choice(settings.AudioOnly, audio => settings.Change(s => s.AudioOnly = audio), (T("Video"), false), (T("Only the sound"), true))));
 
-        _state.Text = T("OddDownloader needs three free helpers: yt-dlp, FFmpeg and Deno. They are about 165 MB to download, and come from their makers.");
+        _state.Text = T("OddDownloader needs three free helpers: yt-dlp, FFmpeg and Deno. They are up to 170 MB to download, and come from their makers.");
         _state.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         AutomationProperties.SetLiveSetting(_state, AutomationLiveSetting.Polite);
         page.Children.Add(new StackPanel { Margin = new Thickness(0, 16, 0, 0), MinHeight = 64, Children = { _state, _bar } });

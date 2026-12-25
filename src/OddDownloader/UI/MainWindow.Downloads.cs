@@ -246,7 +246,7 @@ public partial class MainWindow
         Arrange(_ended, over);
 
         bool busy = going.Any(j => j.State is JobState.Running or JobState.Waiting);
-        _pauseAll!.Content = T(busy ? "Pause all" : "Go on with all");
+        _pauseAll!.Content = T(busy ? "Pause all" : "Resume all");
         _activeHead.Visibility = going.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _endedHead.Visibility = over.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _empty!.Visibility = jobs.Count == 0 && _cards.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -276,7 +276,7 @@ public partial class MainWindow
             panel.Children.Add(Do(T("Show {0} more", Math.Min(jobs.Count - count, RowsAtOnce)), () => { _rowsShown += RowsAtOnce; Sync(); }));
     }
 
-    private void Tick()
+    internal void Tick()
     {
         if (!IsVisible)
             return;

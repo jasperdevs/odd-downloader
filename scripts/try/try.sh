@@ -48,6 +48,18 @@ look 2-link 14
 alive "with a link"
 stop
 
+echo "== A download in the window, that goes on from the list of last time"
+echo '{"isSetUp":true,"checkForUpdates":false,"speedLimit":900000}' > "$data/settings.json"
+echo '{"jobs":[{"id":"try","link":"https://media.w3.org/2010/05/sintel/trailer_hd.mp4","mediaId":"trailer_hd","site":"Generic","title":"Sintel trailer","choice":{"maxHeight":1080},"folder":"FOLDER","state":"waiting"}],"done":[]}' | sed "s|FOLDER|$files|" > "$data/queue.json"
+"$program" >> "$out/app.log" 2>&1 &
+look 3-downloading 9
+alive "while it downloads"
+for _ in $(seq 60); do [ -f "$files/Sintel trailer.mp4" ] && break; sleep 1; done
+look 4-done 1
+stop
+ls -l "$files"
+[ -f "$files/Sintel trailer.mp4" ]
+
 echo "== Update"
 ODDDOWNLOADER_UPDATES="$releases" "$program" --check-update | tee "$out/update.txt"
 grep -q "Installed: 0.0.1" "$out/update.txt"
