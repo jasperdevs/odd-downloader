@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/x-icon" href="/odd-downloader/assets/site/favicon.ico" />
+    <link rel="shortcut icon" href="/odd-downloader/assets/site/favicon.ico" />
+    <link rel="apple-touch-icon" href="/odd-downloader/assets/site/odddownloader-square.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/odd-downloader/assets/site/icon-192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/odd-downloader/assets/site/icon-512.png" />
+    <link rel="manifest" href="/odd-downloader/site.webmanifest" />
+    <link rel="canonical" href="https://jasperdevs.github.io/odd-downloader/blog/downloaded-video-wont-play/" />
+    <link rel="alternate" type="application/rss+xml" title="OddDownloader" href="https://jasperdevs.github.io/odd-downloader/blog/feed.xml" />
+    <link rel="preload" href="/odd-downloader/assets/onest-latin-wght-normal-Dun_Rd-l.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preconnect" href="https://api.github.com" crossorigin />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Why a downloaded video won't play, and how to fix it - OddDownloader</title>
+    <meta name="description" content="No picture, no sound, or an error: the video is probably in a format your player does not know. How to tell, and what to do." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Why a downloaded video won't play, and how to fix it - OddDownloader" />
+    <meta property="og:description" content="No picture, no sound, or an error: the video is probably in a format your player does not know. How to tell, and what to do." />
+    <meta property="og:image" content="https://jasperdevs.github.io/odd-downloader/assets/site/social.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="OddDownloader, a free video and audio downloader for Windows, Mac, and Linux" />
+    <meta property="og:url" content="https://jasperdevs.github.io/odd-downloader/blog/downloaded-video-wont-play/" />
+    <meta property="og:site_name" content="OddDownloader" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Why a downloaded video won't play, and how to fix it - OddDownloader" />
+    <meta name="twitter:description" content="No picture, no sound, or an error: the video is probably in a format your player does not know. How to tell, and what to do." />
+    <meta name="twitter:image" content="https://jasperdevs.github.io/odd-downloader/assets/site/social.png" />
+    <meta name="twitter:image:alt" content="OddDownloader, a free video and audio downloader for Windows, Mac, and Linux" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0b2fb8" />
+    <script type="module" crossorigin src="/odd-downloader/assets/index-XyYw1R0b.js"></script>
+    <link rel="modulepreload" crossorigin href="/odd-downloader/assets/vendor-DUIXPYPc.js">
+    <link rel="modulepreload" crossorigin href="/odd-downloader/assets/react-D1a_7vPB.js">
+    <link rel="stylesheet" crossorigin href="/odd-downloader/assets/vendor-DK8tKtUg.css">
+    <link rel="stylesheet" crossorigin href="/odd-downloader/assets/index-DvJj4JGP.css">
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BlogPosting","headline":"Why a downloaded video won't play, and how to fix it","description":"No picture, no sound, or an error: the video is probably in a format your player does not know. How to tell, and what to do.","url":"https://jasperdevs.github.io/odd-downloader/blog/downloaded-video-wont-play/","mainEntityOfPage":"https://jasperdevs.github.io/odd-downloader/blog/downloaded-video-wont-play/","datePublished":"2026-12-24","dateModified":"2026-12-24","inLanguage":"en","image":"https://jasperdevs.github.io/odd-downloader/assets/site/sites-still.webp","author":{"@type":"Organization","name":"OddDownloader","url":"https://jasperdevs.github.io/odd-downloader/","logo":"https://jasperdevs.github.io/odd-downloader/assets/site/icon-512.png"},"publisher":{"@type":"Organization","name":"OddDownloader","url":"https://jasperdevs.github.io/odd-downloader/","logo":"https://jasperdevs.github.io/odd-downloader/assets/site/icon-512.png"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OddDownloader","item":"https://jasperdevs.github.io/odd-downloader/"},{"@type":"ListItem","position":2,"name":"Blog","item":"https://jasperdevs.github.io/odd-downloader/blog/"},{"@type":"ListItem","position":3,"name":"Why a downloaded video won't play, and how to fix it","item":"https://jasperdevs.github.io/odd-downloader/blog/downloaded-video-wont-play/"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Why does the video have no sound?","acceptedAnswer":{"@type":"Answer","text":"Some sites keep picture and sound apart, and a downloader has to join them. If it can't, you get one without the other. OddDownloader does this for you with FFmpeg."}},{"@type":"Question","name":"Why does it stutter?","acceptedAnswer":{"@type":"Answer","text":"Then the format is known, but your device has no chip for it and has to work hard. That's common with AV1 on older computers. A smaller size or H.264 helps."}}]}]}</script>
+  </head>
+  <body>
+    <div id="root"><header class="nav"><div class="wrap"><a class="brand" href="/odd-downloader/">OddDownloader</a></div></header><main><article class="wrap post"><header class="post-header"><p class="kind"><a href="/odd-downloader/blog/">Blog</a> / Guides</p><h1>Why a downloaded video won't play, and how to fix it</h1><p class="intro">No picture, no sound, or an error: the video is probably in a format your player does not know. How to tell, and what to do.</p><p class="by">OddDownloader<span>December 24, 2026</span><span>2 min read</span></p></header><div class="post-text"><p>You have the file, but your TV says it can&#39;t play it. Or you hear the sound and see nothing. The file is most likely fine. It&#39;s in a format your player doesn&#39;t know.</p>
+<h2 id="a-file-has-two-formats">A file has two formats</h2>
+<p>MP4 is only the box. Inside are a picture and a sound, each in a format of its own. Two MP4 files can look the same in a folder, and only one of them plays.</p>
+<div class="wide"><table>
+<thead>
+<tr>
+<th>Picture</th>
+<th>Plays on</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>H.264</td>
+<td>Nearly everything of the last fifteen years</td>
+</tr>
+<tr>
+<td>VP9</td>
+<td>Browsers, newer TVs, most Android phones</td>
+</tr>
+<tr>
+<td>HEVC (H.265)</td>
+<td>Newer phones, TVs, and Macs. Windows may need an extension</td>
+</tr>
+<tr>
+<td>AV1</td>
+<td>Recent phones, TVs, and graphics cards</td>
+</tr>
+</tbody></table></div>
+<div class="wide"><table>
+<thead>
+<tr>
+<th>Sound</th>
+<th>Plays on</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>AAC</td>
+<td>Nearly everything</td>
+</tr>
+<tr>
+<td>MP3</td>
+<td>Everything</td>
+</tr>
+<tr>
+<td>Opus</td>
+<td>Browsers, Android, and newer players. Many car radios and TVs don&#39;t</td>
+</tr>
+</tbody></table></div>
+<p>So why isn&#39;t everything H.264? Because the newer formats need less data for the same picture. That&#39;s why many sites only have 1440p and 4K in VP9 or AV1.</p>
+<h2 id="fix-1-use-another-player">Fix 1: use another player</h2>
+<p><a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener noreferrer">VLC</a> and <a href="https://mpv.io/" target="_blank" rel="noopener noreferrer">mpv</a> are free and bring all of these formats with them. If the video only has to play on your computer, you&#39;re done.</p>
+<h2 id="fix-2-get-it-in-a-format-that-plays">Fix 2: get it in a format that plays</h2>
+<p>This is better for a TV, a phone, or a video editor. When you paste a link into <a href="/odd-downloader/downloads/">OddDownloader</a>, it picks H.264 with AAC if the site has that. If you choose a size that only exists in a newer format, you see a note before you download.</p>
+<p>If you already have the file, download the video again in 1080p or less.</p>
+<h2 id="fix-3-convert-it">Fix 3: convert it</h2>
+<p><a href="https://handbrake.fr/" target="_blank" rel="noopener noreferrer">HandBrake</a> turns nearly any video into H.264. That takes a while and loses a little quality, so try the other two first.</p>
+<h2 id="questions">Questions</h2>
+<h3 id="why-does-the-video-have-no-sound">Why does the video have no sound?</h3>
+<p>Some sites keep picture and sound apart, and a downloader has to join them. If it can&#39;t, you get one without the other. OddDownloader does this for you with FFmpeg.</p>
+<h3 id="why-does-it-stutter">Why does it stutter?</h3>
+<p>Then the format is known, but your device has no chip for it and has to work hard. That&#39;s common with AV1 on older computers. A smaller size or H.264 helps.</p>
+<footer class="sources"><h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Video_codecs" target="_blank" rel="noopener noreferrer">MDN: video formats on the web</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Audio_codecs" target="_blank" rel="noopener noreferrer">MDN: audio formats on the web</a></li>
+</ul>
+</footer></div></article></main></div>
+  </body>
+</html>

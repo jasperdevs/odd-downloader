@@ -69,6 +69,12 @@ public class Films
         public CheckBox Box(string name) => Find<CheckBox>(b => AutomationProperties.GetName(b).Contains(name, StringComparison.Ordinal));
         public RadioButton Tab(string name) => Find<RadioButton>(b => b.IsVisible && b.Content as string == name);
 
+        public void Say(Func<string, bool> which, string instead)
+        {
+            foreach (var text in Scenes.Find<TextBlock>(window).Where(b => which(b.Text)).ToList())
+                text.Text = instead;
+        }
+
         public void Tick(CheckBox box, int ms) => Click(box, ms, () =>
         {
             box.IsChecked = box.IsChecked != true;
@@ -230,7 +236,14 @@ public class Films
             case "files" or "sites" or "general":
                 string page = char.ToUpperInvariant(name[0]) + name[1..];
                 film.Show(700);
-                film.Click(film.Tab(page), 1500, () => film.Window.Open(page));
+                film.Click(film.Tab(page), 1500, () =>
+                {
+                    film.Window.Open(page);
+                    Wait();
+                    // The films show a Mac, wherever they are made.
+                    film.Say(text => text.Contains("odddownloader-look", StringComparison.Ordinal), "/Users/alex/Downloads");
+                    film.Say(text => text.Contains("this works with Firefox", StringComparison.Ordinal), "For videos you can only see when you are signed in.");
+                });
                 if (name == "files")
                 {
                     var on = film.Find<Wpf.Ui.Controls.ToggleSwitch>(b => AutomationProperties.GetName(b) == "Subtitles");

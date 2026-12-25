@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jasperdevs.github.io/odd-downloader/sitemap.xml

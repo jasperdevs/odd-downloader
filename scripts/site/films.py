@@ -19,6 +19,8 @@ BLUE, FAINT = (11, 47, 184), (20, 57, 200)
 UNIT = 1.6875                      # pixels for one unit of the window, in a picture that is 1800 wide
 SIZE, WINDOW = (1800, 1200), (157, 60)
 SIDEBAR = round(220 * UNIT)
+# What a picture shows of the scene, as left, top and width: closer where all of it happens in one corner of the window.
+CLOSER = {**dict.fromkeys(("quality", "sound", "part", "many", "failed"), (470, 40, 1230)), "queue": (430, 180, 1290), "list": (430, 160, 1290), "again": (330, 80, 1440)}
 
 
 def logo(size, color):
@@ -148,10 +150,12 @@ def film(folder, name):
         made[0][0].convert("RGB").save(out / "hero-first.webp", quality=82, method=6)
         made[-1][0].convert("RGB").save(out / "hero-still.webp", quality=82, method=6)
     else:
-        small = [(p.convert("RGB").resize((1200, 800), Image.LANCZOS), ms) for p, ms in made]
+        left, top, wide = CLOSER.get(name, (0, 0, SIZE[0]))
+        small = [(p.convert("RGB").resize((1200, 800), Image.LANCZOS, box=(left, top, left + wide, top + wide * 2 / 3)), ms) for p, ms in made]
         small[0][0].save(out / f"{name}.webp", save_all=True, append_images=[p for p, _ in small[1:]], duration=[ms for _, ms in small], loop=0, quality=74, method=4)
-        # The queue starts again at its end, and shows more before that.
-        small[8 if name == "queue" else -1][0].save(out / f"{name}-still.webp", quality=80, method=6)
+        # The queue starts again at its end, and shows more before that. The list is gone at its end.
+        still = 8 if name == "queue" else next(i for i, (_, ms) in enumerate(small) if ms == 900) if name == "list" else -1
+        small[still][0].save(out / f"{name}-still.webp", quality=80, method=6)
     print(name, sum(ms for _, ms in made), "ms", len(made), "frames")
 
 

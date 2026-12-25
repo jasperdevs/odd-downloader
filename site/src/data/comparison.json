@@ -1,0 +1,16 @@
+{
+  "apps": ["OddDownloader", "Parabolic", "Open Video Downloader", "ytDownloader", "Media Downloader", "Downie"],
+  "rows": [
+    ["c.price", [null, "fact.1.t"], [null, "fact.1.t"], [null, "fact.1.t"], [null, "fact.1.t"], [null, "fact.1.t"], [null, "$19.99"]],
+    ["c.systems", [null, "Windows, Mac, Linux"], [null, "Windows, Mac, Linux"], [null, "Windows, Mac, Linux"], [null, "Windows, Mac, Linux"], [null, "Windows, Mac, Linux"], [null, "Mac"]],
+    ["c.size", [null, "15 MB"], [null, "223 MB"], [null, "4 MB"], [null, "122 MB"], [null, "36 MB"], [null, "c.unknown"]],
+    ["c.open", ["yes"], ["yes"], ["yes"], ["yes"], ["yes"], ["no"]],
+    ["c.sites", [null, "c.ytdlp"], [null, "c.ytdlp"], [null, "c.ytdlp"], [null, "c.ytdlp"], [null, "c.more"], [null, "c.own"]],
+    ["c.pick", ["yes"], ["yes"], ["partly", "c.whole"], ["yes"], ["partly", "c.whole"], [null, "c.unknown"]],
+    ["c.part", ["yes"], ["yes"], [null, "c.unknown"], ["yes"], [null, "c.unknown"], [null, "c.unknown"]],
+    ["c.subtitles", ["yes"], ["yes"], ["yes"], ["yes"], [null, "c.unknown"], [null, "c.unknown"]],
+    ["c.plays", ["yes", "c.byDefault"], [null, "c.unknown"], [null, "c.unknown"], ["partly", "c.compat"], [null, "c.unknown"], [null, "c.unknown"]],
+    ["c.twice", ["yes"], [null, "c.unknown"], [null, "c.unknown"], [null, "c.unknown"], [null, "c.unknown"], ["yes"]],
+    ["c.fresh", ["yes", "c.back"], ["partly", "c.click"], ["yes"], ["yes"], [null, "c.unknown"], [null, "c.notNeeded"]]
+  ]
+}
