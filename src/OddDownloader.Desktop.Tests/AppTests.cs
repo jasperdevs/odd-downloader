@@ -87,9 +87,27 @@ public partial class AppTests
         host.Helpers.Get();
         await Until(() => web.Asked == 2);
         web.Breaks.SetResult();
-        await Assert.ThrowsAnyAsync<Exception>(() => link.WaitAsync(TimeSpan.FromSeconds(20), stop));
+        Assert.IsNotType<TimeoutException>(await Assert.ThrowsAnyAsync<Exception>(() => link.WaitAsync(TimeSpan.FromSeconds(20), stop)));
         await Until(() => host.Helpers.DidNotWork);
         Assert.False(host.Helpers.IsAsking);
+    }
+
+    [Fact]
+    public async Task ALinkHearsOfItHoweverQuicklyTheHelpersDidNotWork()
+    {
+        var stop = TestContext.Current.CancellationToken;
+        for (var round = 0; round < 40; round++)
+        {
+            var folder = Fresh();
+            var web = new SilentWeb();
+            web.Breaks.SetResult();
+            using var host = new Downloader(folder, Preferences.Load(folder), web, new OddDownloader.Tests.FakeRunner((_, _, _, _) => throw new InvalidOperationException()));
+            var links = Enumerable.Range(0, 8).Select(i => host.Fetcher.LookUpAsync($"https://videos.example/{i}", false, host.Queue.Options, stop)).ToList();
+            for (var i = 0; i < 400 && !host.Helpers.IsAsking; i++) await Task.Delay(5, stop);
+            host.Helpers.Get();
+            foreach (var link in links)
+                Assert.IsNotType<TimeoutException>(await Assert.ThrowsAnyAsync<Exception>(() => link.WaitAsync(TimeSpan.FromSeconds(5), stop)));
+        }
     }
 
     [Fact]

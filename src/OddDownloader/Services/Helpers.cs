@@ -17,11 +17,14 @@ public sealed class Helpers
     private readonly ToolStore _tools;
     private readonly Preferences _settings;
     private readonly Lock _lock = new();
-    private Task<Exception?>? _getting;
+    private Task? _getting;
     private CancellationTokenSource? _stop;
     private TaskCompletionSource _news = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private (ToolProgress Progress, long At)? _last;
     private int _waiting;
+
+    /// <summary>How often they could not be had, and why the last time. Whoever waits counts, so that even the quickest end is not missed.</summary>
+    private (int Times, Exception? Why) _problems;
 
     public Helpers(ToolStore tools, Fetcher fetcher, Preferences settings)
     {
@@ -79,7 +82,7 @@ public sealed class Helpers
         if (_settings.GetHelpers && !AreHere) Get();
     }
 
-    private async Task<Exception?> GetAsync(CancellationToken stop)
+    private async Task GetAsync(CancellationToken stop)
     {
         Exception? problem = null;
         try
@@ -91,7 +94,7 @@ public sealed class Helpers
             }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
-        catch (Exception e) when (e is ToolException or HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
+        catch (Exception e) // Whatever it is, the window has to say that it has ended.
         {
             Log.Write("WARN", "helpers", "One could not be had.", e);
             problem = e;
@@ -99,15 +102,16 @@ public sealed class Helpers
         lock (_lock)
         {
             (_getting, _last, DidNotWork) = (null, null, problem is not null);
+            if (problem is not null) _problems = (_problems.Times + 1, problem);
         }
         Pulse();
-        return problem;
     }
 
     /// <summary>For whoever needs one now.</summary>
     private async Task SupplyAsync(Tool tool, CancellationToken stop)
     {
-        lock (_lock) _waiting++;
+        int before;
+        lock (_lock) (_waiting, before) = (_waiting + 1, _problems.Times);
         try
         {
             // Yes was said before, and this is one that has gone missing or did not work then.
@@ -115,16 +119,13 @@ public sealed class Helpers
             Changed?.Invoke();
             while (!_tools.IsReady(tool))
             {
-                Task<Exception?>? getting;
+                // When it was canceled there is no problem, and the next yes counts.
                 Task news;
-                lock (_lock) (getting, news) = (_getting, _news.Task);
+                (int Times, Exception? Why) problems;
+                lock (_lock) (news, problems) = (_news.Task, _problems);
                 if (_tools.IsReady(tool)) return;
-                await (getting is null ? news : Task.WhenAny(getting, news)).WaitAsync(stop).ConfigureAwait(false);
-                // It has ended without this one. Either it was canceled, and the next yes counts, or it did not work.
-                bool ended;
-                lock (_lock) ended = getting is not null && !ReferenceEquals(getting, _getting);
-                if (ended && !_tools.IsReady(tool) && await getting!.ConfigureAwait(false) is { } problem)
-                    throw new ToolException(problem.Message, problem);
+                if (problems.Times != before) throw new ToolException(problems.Why!.Message, problems.Why);
+                await news.WaitAsync(stop).ConfigureAwait(false);
             }
         }
         finally
