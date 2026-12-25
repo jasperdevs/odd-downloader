@@ -1,0 +1,142 @@
+name: Build
+
+# Every change is built and tested on Windows, Linux and macOS, packaged for all six kinds of computer, and each package
+# is installed, used, updated and removed on a machine without anybody's files.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', 'site/**', '**.md']
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  test:
+    name: Tests, ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - name: The list of texts is complete
+        if: runner.os == 'Linux'
+        run: python3 scripts/texts.py --check
+      - name: No package with a known hole
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          dotnet restore OddDownloader.sln
+          dotnet list OddDownloader.sln package --vulnerable --include-transitive | tee packages.txt
+          ! grep -q "has the following vulnerable packages" packages.txt
+      - name: Engine and command line
+        run: dotnet test src/OddDownloader.Tests --logger "console;verbosity=normal"
+      - name: Windows of Linux and macOS, in memory
+        run: dotnet test src/OddDownloader.Desktop.Tests --logger "console;verbosity=normal"
+        env:
+          ODDDOWNLOADER_TEST_PICTURES: ${{ github.workspace }}/pictures
+      - name: Windows of Windows
+        if: runner.os == 'Windows'
+        run: dotnet test src/OddDownloader.Windows.Tests --logger "console;verbosity=normal"
+        env:
+          ODDDOWNLOADER_TEST_PICTURES: ${{ github.workspace }}/pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Looks-${{ matrix.os }}
+          path: pictures/
+          if-no-files-found: ignore
+
+  windows:
+    name: Package, ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, os: windows-latest }
+          - { rid: win-arm64, os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - name: Package
+        shell: pwsh
+        run: |
+          dotnet tool install -g vpk --version 0.0.1298
+          ./scripts/packages/pack.ps1 -Rid ${{ matrix.rid }} -Out dist -OldVersion 0.0.1
+      - uses: actions/upload-artifact@v4
+        with: { name: 'Package-${{ matrix.rid }}', path: dist/, if-no-files-found: error }
+      - name: Install, use, update and remove it
+        shell: pwsh
+        run: ./scripts/try/try.ps1 -Setup (Get-Item dist-old/*-Setup.exe) -Releases dist -Pictures pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'Try-${{ matrix.rid }}', path: pictures/, if-no-files-found: ignore }
+
+  desktop:
+    name: Package, ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: linux-x64, os: ubuntu-22.04 }
+          - { rid: linux-arm64, os: ubuntu-22.04-arm }
+          - { rid: osx-arm64, os: macos-15 }
+          - { rid: osx-x64, os: macos-15-intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - name: Package
+        run: |
+          dotnet tool install -g vpk --version 0.0.1298
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          OLD_VERSION=0.0.1 scripts/packages/pack.sh ${{ matrix.rid }} dist
+      - uses: actions/upload-artifact@v4
+        with: { name: 'Package-${{ matrix.rid }}', path: dist/, if-no-files-found: error }
+      - name: Use and update it on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb openbox imagemagick dbus-x11 x11-xserver-utils fonts-cantarell fonts-noto-core
+          cat > session.sh <<'S'
+          openbox & sleep 1
+          xsetroot -solid '#4a6fa5'
+          scripts/try/try.sh dist-old/*.AppImage dist pictures
+          S
+          # Unpacked, because there is no FUSE here.
+          export APPIMAGE_EXTRACT_AND_RUN=1 NO_CLEANUP=1
+          xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash session.sh
+      - name: Use and update it on macOS
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach dist/OddDownloader-Mac-*.dmg -nobrowse -mountpoint image
+          codesign --verify --deep --strict --verbose=2 image/OddDownloader.app
+          ls -l image; hdiutil detach image
+          ditto -x -k dist-old/*-Portable.zip /Applications
+          scripts/try/try.sh /Applications/OddDownloader.app/Contents/MacOS/OddDownloader dist pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'Try-${{ matrix.rid }}', path: pictures/, if-no-files-found: ignore }

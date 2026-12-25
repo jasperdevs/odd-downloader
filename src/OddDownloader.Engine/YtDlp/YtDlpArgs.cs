@@ -87,7 +87,7 @@ public static class YtDlpArgs
         args.AddRange(["--output", "%(autonumber)s-%(section_number|0)s-%(id).60B.%(ext)s"]);
         args.AddRange(["--restrict-filenames", "--windows-filenames", "--no-mtime", "--continue", "--part"]);
 
-        args.AddRange(["--retries", "5", "--fragment-retries", "10", "--retry-sleep", "exp=1:20", "--concurrent-fragments", "4"]);
+        args.AddRange(["--retries", "10", "--fragment-retries", "10", "--retry-sleep", "exp=1:5", "--concurrent-fragments", "4"]);
 
         // A stream that is still running has no end to download to.
         args.AddRange(["--match-filters", "!is_live"]);

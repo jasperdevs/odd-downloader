@@ -1,0 +1,96 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using OddDownloader.Engine.Media;
+using OddDownloader.Services;
+using OddDownloader.UI;
+using Xunit;
+
+namespace OddDownloader.Desktop.Tests;
+
+/// <summary>What the app does behind its windows. Runs on every system.</summary>
+public partial class AppTests
+{
+    private static string Fresh() => Directory.CreateDirectory(Path.Combine(AppThread.DataFolder, Guid.NewGuid().ToString("N"))).FullName;
+
+    [Fact]
+    public void SettingsComeBack()
+    {
+        var folder = Fresh();
+        var settings = Preferences.Load(folder);
+        Assert.True(settings.IsNewHere);
+        settings.Change(s => (s.AtOnce, s.Audio, s.SignInBrowser, s.SpeedLimit) = (99, AudioKind.M4a, "firefox", -5));
+        var again = Preferences.Load(folder);
+        Assert.False(again.IsNewHere);
+        Assert.Equal((10, AudioKind.M4a, "firefox", null), (again.AtOnce, again.Audio, again.SignInBrowser, again.SpeedLimit));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("{")]
+    [InlineData("null")]
+    [InlineData("""{"atOnce":"many"}""")]
+    [InlineData("""{"folder":"not/a/full/path","signInBrowser":"--exec","uiScale":1e300,"audio":"Mp3","subtitleLanguages":null}""")]
+    public void ABrokenFileOfSettingsDoesNotStopTheApp(string content)
+    {
+        var folder = Fresh();
+        File.WriteAllText(Path.Combine(folder, "settings.json"), content);
+        var settings = Preferences.Load(folder);
+        Assert.Null(settings.SignInBrowser);
+        Assert.Equal("", settings.Folder);
+        Assert.InRange(settings.UiScale, 0.8, 1.4);
+        Assert.NotEmpty(settings.ToOptions().SubtitleLanguages);
+    }
+
+    [Theory]
+    [InlineData("en, de;pt-BR", "en|de|pt-BR")]
+    [InlineData("--exec=x, ../a, en", "en")]
+    [InlineData("", "en")]
+    public void OnlyLanguagesAreLanguages(string text, string expected) => Assert.Equal(expected, string.Join('|', Preferences.Languages(text)));
+
+    [Fact]
+    public void NewsAreReadFromARelease()
+    {
+        var news = News.Read("Hello\n\n## What's new\n\n### Fixed\n\n- **Long titles:** they [work](https://a.example).\n\n## Downloads\n\n- a.exe");
+        Assert.Equal(2, news.Count);
+        Assert.Equal(("Fixed", true), (news[0].Text, news[0].IsHeading));
+        Assert.Equal(("Long titles:", "they work."), (news[1].Label, news[1].Text));
+        Assert.Empty(News.Read("Nothing"));
+    }
+
+    [Theory]
+    [InlineData("https://i.ytimg.com/vi_webp/abc/maxresdefault.webp", "https://i.ytimg.com/vi/abc/maxresdefault.jpg")]
+    [InlineData("https://a.example/x.webp", "https://a.example/x.webp")]
+    public void PicturesAreAskedForInAFormThatShows(string from, string to) => Assert.Equal(to, Pictures.AsJpeg(from));
+
+    /// <summary>A sign that the font of the other systems does not have would be an empty box.</summary>
+    [Fact]
+    public void EveryIconIsInTheFont()
+    {
+        var root = Root();
+        var known = Hex().Matches(File.ReadAllText(Path.Combine(root, "external/odd-snap/src/OddSnap.Toolkit/Fonts/build-icons.py"))).Select(m => m.Groups[1].Value).ToHashSet();
+        var used = Directory.GetFiles(Path.Combine(root, "src/OddDownloader/UI")).SelectMany(f => Icon().Matches(File.ReadAllText(f))).Select(m => m.Groups[1].Value).Distinct().ToList();
+        Assert.True(used.Count > 20);
+        Assert.Empty(used.Where(icon => !known.Contains(icon)));
+    }
+
+    /// <summary>A translation keeps the places for numbers and names.</summary>
+    [Fact]
+    public void TranslationsFit()
+    {
+        foreach (var file in Directory.GetFiles(Path.Combine(Root(), "src/OddDownloader/Localization"), "*.json"))
+            foreach (var (from, to) in JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file))!)
+                Assert.Equal(Places().Matches(from).Select(m => m.Value).Order(), Places().Matches(to).Select(m => m.Value).Order());
+    }
+
+    private static string Root()
+    {
+        var folder = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(folder, "Directory.Build.props")))
+            folder = Path.GetDirectoryName(folder.TrimEnd(Path.DirectorySeparatorChar))!;
+        return folder;
+    }
+
+    [GeneratedRegex("0x([0-9A-F]{4})")] private static partial Regex Hex();
+    [GeneratedRegex(@"(?:\\u|&#x)([EF][0-9A-F]{3})")] private static partial Regex Icon();
+    [GeneratedRegex(@"\{\d\}")] private static partial Regex Places();
+}

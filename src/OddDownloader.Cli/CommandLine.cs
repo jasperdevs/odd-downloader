@@ -88,7 +88,7 @@ internal sealed record CommandLine
                     break;
                 case "-f" or "--folder": line = line with { Folder = Next(word) }; break;
                 case "--list": line = line with { WholeList = true }; break;
-                case "--items": line = line with { Items = Next(word), WholeList = true }; ItemNumbers(line.Items!); break;
+                case "--items": line = line with { Items = Next(word), WholeList = true }; ItemNumbers.Read(line.Items!); break;
                 case "--from": from = Times.Read(words.ElementAtOrDefault(at + 1)) ?? throw new FormatException("--from needs a time such as 1:20."); at++; break;
                 case "--to": to = Times.Read(words.ElementAtOrDefault(at + 1)) ?? throw new FormatException("--to needs a time such as 2:05."); at++; break;
                 case "--chapter": chapters.Add(Next(word)); break;
@@ -120,21 +120,6 @@ internal sealed record CommandLine
         if (from is not null && to is not null && to <= from) throw new FormatException("--to has to be later than --from.");
         var part = new PartChoice { Start = from, End = to, Chapters = chapters };
         return line with { Choice = new DownloadChoice { AudioOnly = audio, Audio = kind, MaxHeight = height, Part = part.IsEmpty ? null : part } };
-    }
-
-    /// <summary>"1-3,7" as numbers.</summary>
-    public static HashSet<int> ItemNumbers(string text)
-    {
-        var numbers = new HashSet<int>();
-        foreach (var piece in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            var ends = piece.Split('-');
-            if (ends.Length > 2 || !int.TryParse(ends[0], NumberStyles.None, CultureInfo.InvariantCulture, out var first)
-                || !int.TryParse(ends[^1], NumberStyles.None, CultureInfo.InvariantCulture, out var last) || first < 1 || last < first || last > 100000)
-                throw new FormatException($"\"{text}\" is not a list of numbers such as 1-5,8.");
-            for (var i = first; i <= last; i++) numbers.Add(i);
-        }
-        return numbers.Count > 0 ? numbers : throw new FormatException("--items needs numbers such as 1-5,8.");
     }
 
     private static AudioKind? AudioFrom(string word) => word.ToLowerInvariant() switch

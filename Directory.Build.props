@@ -11,5 +11,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- The look, the toolkit and the window parts come from OddSnap, pinned as a submodule. See docs-internal/SHARED-CODE.md. -->
+    <OddSnap>$(MSBuildThisFileDirectory)external\odd-snap\src\</OddSnap>
   </PropertyGroup>
 </Project>

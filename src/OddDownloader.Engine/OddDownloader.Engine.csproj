@@ -10,6 +10,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="OddDownloader.Tests" />
+    <InternalsVisibleTo Include="OddDownloader.Desktop.Tests" />
+    <InternalsVisibleTo Include="OddDownloader.Windows.Tests" />
     <EmbeddedResource Include="Tools\Keys\*.asc" LogicalName="Keys/%(Filename)%(Extension)" />
   </ItemGroup>
 

@@ -1,0 +1,220 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using OddDownloader.Services;
+using OddSnap.Services;
+using OddSnap.UI;
+using static OddDownloader.UI.Parts;
+using RadioButton = System.Windows.Controls.RadioButton;
+
+namespace OddDownloader.UI;
+
+/// <summary>The window: the downloads, and the settings beside them. Its frame is that of OddSnap's settings.</summary>
+public partial class MainWindow : Window
+{
+    // As in OddSnap: when narrow the menu opens over the page, and cards stop growing at 1000.
+    private const double NarrowBelowWidth = 760, MaxPageWidth = 1000, PageBottomSpace = 24;
+
+    private readonly Downloader _host;
+    private readonly Dictionary<RadioButton, ScrollViewer> _pages = [];
+    private bool? _narrow;
+    private bool _menuOpen, _isClosed;
+    private RadioButton _currentTab;
+    private int _shownIndex;
+
+    public MainWindow(Downloader host)
+    {
+        _host = host;
+        InitializeComponent();
+        _currentTab = DownloadsTab;
+        SidebarVersionText.Text = "v" + Updates.Version;
+        PrepareWindow();
+        OddSnapWindowChrome.ExtendIntoTitleBar(this);
+        ApplyLook();
+        Theme.Changed += ApplyLook;
+        UiScale.Changed += ScaleChanged;
+        _ = new OddSnap.UI.Controls.SlidingIndicator(NavIndicator, NavItems, System.Windows.Controls.Orientation.Vertical);
+        ApplySidebarMode(narrow: false);
+        ShowPage(DownloadsTab, animate: false);
+        SizeChanged += (_, _) => UpdateLayoutForWidth();
+        PageHost.SizeChanged += (_, _) => UpdateLayoutForWidth();
+        Loaded += (_, _) =>
+        {
+            LocalizationService.ApplyTo(this);
+            MenuChanged();
+            _linkBox?.Focus();
+        };
+        Activated += (_, _) =>
+        {
+            Theme.Refresh();
+            DoneToast.CloseAll();
+        };
+        KeyDown += OnKeyDown;
+        HookQueue();
+        Closed += (_, _) =>
+        {
+            _isClosed = true;
+            Theme.Changed -= ApplyLook;
+            UiScale.Changed -= ScaleChanged;
+            UnhookQueue();
+        };
+    }
+
+    /// <summary>What only one system needs: on Windows, a window that is shown when it is drawn.</summary>
+    partial void PrepareWindow();
+
+    /// <summary>The menu, where the system shows it by itself: on a Mac.</summary>
+    partial void MenuChanged();
+
+    partial void PutSidebarOnGlass(bool narrow);
+
+    private void ScaleChanged(double scale) => ApplyLook();
+
+    private void ApplyLook()
+    {
+        Theme.ApplyTo(Application.Current.Resources);
+        OuterBorder.SetResourceReference(Border.BackgroundProperty, "ThemeWindowBackgroundBrush");
+        SetResourceReference(ForegroundProperty, "ThemeTextPrimaryBrush");
+        Icon = AppLogo.Icon;
+        SidebarLogo.Source = AppLogo.Picture;
+        foreach (var logo in (System.Windows.Controls.Image?[])[_aboutLogo, _emptyLogo])
+            if (logo is not null)
+                logo.Source = AppLogo.Picture;
+        UiScale.ApplyToWindow(this, OuterBorder, scaleWindowBounds: true);
+        if (_narrow is { } narrow)
+            PutSidebarOnGlass(narrow);
+        MenuChanged();
+    }
+
+    // ── Pages ────────────────────────────────────────────────────
+
+    // Checked, not Click, so that the keyboard and screen readers switch pages too.
+    private void TabChanged(object sender, RoutedEventArgs e)
+    {
+        if (IsLoaded && sender is RadioButton tab)
+            ShowPage(tab, animate: true);
+    }
+
+    private void ShowPage(RadioButton tab, bool animate)
+    {
+        SetMenuOpen(false);
+        if (!_pages.TryGetValue(tab, out var page))
+        {
+            _pages[tab] = page = new ScrollViewer
+            {
+                Content = Build(tab), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Padding = new Thickness(24, 48, 24, 0),
+            };
+            PageHost.Children.Add(page);
+            LocalizationService.ApplyTo(page);
+        }
+
+        foreach (var other in _pages.Values)
+            other.Visibility = ReferenceEquals(other, page) ? Visibility.Visible : Visibility.Collapsed;
+        PageTitleText.Text = tab.Content as string ?? "";
+        int index = NavItems.Children.IndexOf(tab);
+        if (animate && !ReferenceEquals(tab, _currentTab))
+            PageTransition.EnterPage(page, forward: index > _shownIndex);
+        (_currentTab, _shownIndex) = (tab, index);
+        FitPagesToWidth();
+        MenuChanged();
+        if (tab == SitesTab)
+            ShowHelpers();
+    }
+
+    private StackPanel Build(RadioButton tab) =>
+        tab == DownloadsTab ? BuildDownloads() : tab == GeneralTab ? BuildGeneral() : tab == FilesTab ? BuildFiles() : tab == SitesTab ? BuildSites() : BuildAbout();
+
+    internal void Open(string page)
+    {
+        var tab = NavItems.Children.OfType<RadioButton>().First(item => item.Name == page + "Tab");
+        if (tab.IsChecked != true)
+            tab.IsChecked = true;
+        if (!IsLoaded)
+            ShowPage(tab, animate: false);
+    }
+
+    /// <summary>The page under this name was changed from elsewhere, so it is built again when it is opened.</summary>
+    private void Forget(RadioButton tab)
+    {
+        if (_pages.Remove(tab, out var page))
+            PageHost.Children.Remove(page);
+        if (_currentTab == tab)
+            ShowPage(tab, animate: false);
+    }
+
+    // ── Width and menu ───────────────────────────────────────────
+
+    private void UpdateLayoutForWidth()
+    {
+        bool narrow = ActualWidth < NarrowBelowWidth * UiScale.Current && Look.SystemMenuWidth == 0;
+        if (_narrow != narrow)
+            ApplySidebarMode(narrow);
+        FitPagesToWidth();
+    }
+
+    private void FitPagesToWidth()
+    {
+        if (PageHost.ActualWidth <= 0)
+            return;
+        foreach (var page in _pages.Values)
+            if (page.Content is FrameworkElement content)
+                content.Margin = new Thickness(0, 0, Math.Max(0, PageHost.ActualWidth - 48 - MaxPageWidth), PageBottomSpace);
+    }
+
+    private void ApplySidebarMode(bool narrow)
+    {
+        _narrow = narrow;
+        Grid.SetColumnSpan(SidebarPane, narrow ? 2 : 1);
+        if (narrow)
+            SidebarPane.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
+        else
+            SidebarPane.Background = null;
+        PutSidebarOnGlass(narrow);
+        MenuButton.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
+        SetMenuOpen(false);
+    }
+
+    private void SetMenuOpen(bool open)
+    {
+        bool slide = open && !_menuOpen && !Motion.Disabled;
+        _menuOpen = open;
+        // The menu of the system is above the room of ours.
+        SidebarPane.Visibility = Look.SystemMenuWidth > 0 ? Visibility.Hidden : open || _narrow == false ? Visibility.Visible : Visibility.Collapsed;
+        MenuDismissArea.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        SidebarOffset.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, slide ? Motion.FromTo(-SidebarPane.Width, 0, 200, Motion.SmoothOut) : null);
+    }
+
+    private void MenuButton_Click(object sender, RoutedEventArgs e)
+    {
+        SetMenuOpen(!_menuOpen);
+        if (_menuOpen)
+            _currentTab.Focus();
+    }
+
+    private void MenuDismissArea_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => SetMenuOpen(false);
+
+    private void OnKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && _menuOpen)
+        {
+            SetMenuOpen(false);
+            e.Handled = true;
+        }
+        // The box for links takes care of itself when it has the keyboard.
+        else if (e.Key == Key.V && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Windows)) != 0 && _currentTab == DownloadsTab && e.OriginalSource is not System.Windows.Controls.TextBox)
+        {
+            Paste();
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>In front of everything, also when it was hidden.</summary>
+    public void ComeToFront()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
+    }
+}

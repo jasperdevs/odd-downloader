@@ -87,6 +87,23 @@ public sealed class QueueTests : IDisposable
     }
 
     [Fact]
+    public async Task GoesOnAsLongAsEveryTryComesFurther()
+    {
+        var queue = Queue(new FakeRunner((_, args, say, _) =>
+        {
+            if (++_calls == 9) return Task.FromResult(Deliver(args, say));
+            say?.Invoke($"ODD-LOAD\tdownloading\t{_calls * 1_000_000}\t9000000\tNA\t10\t5\tNA\tNA");
+            return Task.FromResult(FakeRunner.Bad("ERROR: [download] Got error: 300000 bytes read, 1458069 more expected. Giving up after 10 retries"));
+        }));
+        Assert.Equal(JobState.Done, Assert.Single(await UntilEnded(queue, 1, () => queue.Add([queue.MakeJob(Video(), new DownloadChoice(), null)]))).State);
+
+        _calls = 100;
+        var stuck = Queue(new FakeRunner((_, _, _, _) => { _calls++; return Task.FromResult(FakeRunner.Bad("ERROR: [download] Got error: 0 bytes read, 1458069 more expected. Giving up after 10 retries")); }));
+        Assert.Equal(JobState.Failed, Assert.Single(await UntilEnded(stuck, 1, () => stuck.Add([stuck.MakeJob(Video(2), new DownloadChoice(), null)]))).State);
+        Assert.Equal(104, _calls);
+    }
+
+    [Fact]
     public async Task RunsOnlyAsManyAsAllowed()
     {
         var queue = Queue(new FakeRunner(async (_, args, say, stop) =>

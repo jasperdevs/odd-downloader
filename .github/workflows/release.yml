@@ -1,0 +1,41 @@
+name: Release
+
+# A tag such as v0.1.0 publishes that version. The number is the one in Directory.Build.props, and has to be the same.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props | head -1)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "The tag is $GITHUB_REF_NAME, and the version is $version." >&2; exit 1; }
+
+  build:
+    needs: check
+    uses: ./.github/workflows/build.yml
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'Package-*', path: dist, merge-multiple: true }
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/packages/release-notes.py > notes.md
+          cd dist
+          sha256sum OddDownloader-Setup-*.exe OddDownloader-Portable-*.zip OddDownloader-Mac-*.dmg OddDownloader-Linux-*.AppImage > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "OddDownloader ${GITHUB_REF_NAME#v}" --notes-file ../notes.md --draft \
+            OddDownloader-Setup-*.exe OddDownloader-Portable-*.zip OddDownloader-Mac-*.dmg OddDownloader-Linux-*.AppImage OddDownloader-Update-*.nupkg releases.*.json SHA256SUMS
+          # Only public once every file is there: the app looks for updates in the newest one.
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest

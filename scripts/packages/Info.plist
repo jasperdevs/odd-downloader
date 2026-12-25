@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>com.jasperdevs.odddownloader</string>
+    <key>CFBundleName</key>
+    <string>OddDownloader</string>
+    <key>CFBundleDisplayName</key>
+    <string>OddDownloader</string>
+    <key>CFBundleExecutable</key>
+    <string>OddDownloader</string>
+    <key>CFBundleIconFile</key>
+    <string>odddownloader.icns</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@VERSION@</string>
+    <key>CFBundleVersion</key>
+    <string>@VERSION@</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.utilities</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <!-- macOS shows these when it asks for permission. -->
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>OddDownloader saves your downloads here.</string>
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>OddDownloader saves your downloads here when you choose this folder.</string>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>OddDownloader saves your downloads here when you choose this folder.</string>
+    <key>NSRemovableVolumesUsageDescription</key>
+    <string>OddDownloader saves your downloads here when you choose this disk.</string>
+</dict>
+</plist>

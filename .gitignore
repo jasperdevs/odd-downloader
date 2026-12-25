@@ -12,3 +12,5 @@ node_modules/
 /publish/
 # Working notes with paths of one computer. What matters is in RESEARCH.md, PLAN.md and ARCHITECTURE.md.
 /docs-internal/notes/
+__pycache__/
+/pictures/

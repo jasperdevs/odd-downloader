@@ -11,6 +11,7 @@ namespace OddDownloader.Engine.Queue;
 public sealed class DownloadQueue : IDisposable
 {
     private static readonly TimeSpan[] Pauses = [TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(60)];
+    private const int EnoughToGoOn = 256 * 1024;
 
     private readonly Fetcher _fetcher;
     private readonly QueueStore _store;
@@ -121,6 +122,13 @@ public sealed class DownloadQueue : IDisposable
         }
         Changed?.Invoke();
         Pump();
+    }
+
+    /// <summary>Jobs as they are, for the tests of the windows.</summary>
+    internal void Put(IEnumerable<Job> jobs)
+    {
+        lock (_lock) _jobs.AddRange(jobs);
+        Changed?.Invoke();
     }
 
     /// <summary>Starts what is waiting. Call it once after the program has started.</summary>
@@ -255,17 +263,21 @@ public sealed class DownloadQueue : IDisposable
         Job? ended = null;
         try
         {
+            long furthest = 0, before = 0;
             for (var turn = 0; ; turn++)
             {
                 try
                 {
-                    var files = await _fetcher.DownloadAsync(job, options, p => Report(job.Id, p), stop).ConfigureAwait(false);
+                    before = furthest;
+                    var files = await _fetcher.DownloadAsync(job, options, p => { furthest = Math.Max(furthest, p.Bytes); Report(job.Id, p); }, stop).ConfigureAwait(false);
                     ended = job with { State = JobState.Done, Files = files, EndedAt = _clock.GetUtcNow() };
                     lock (_lock) if (files.Count > 0) _done[job.Key] = files[0];
                     break;
                 }
-                catch (FetchException e) when (e.Failure.WorthRetrying && turn < Pauses.Length)
+                catch (FetchException e) when (e.Failure.WorthRetrying && (turn < Pauses.Length || furthest > before + EnoughToGoOn))
                 {
+                    // A connection that keeps breaking still gets there, as long as every try comes further than the last.
+                    if (furthest > before + EnoughToGoOn) turn = 0;
                     Report(job.Id, new JobProgress(Step.Loading, null, 0, null, null, "again"));
                     await Task.Delay(Pauses[turn], _clock, stop).ConfigureAwait(false);
                 }

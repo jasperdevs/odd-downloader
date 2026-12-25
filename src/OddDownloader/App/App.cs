@@ -1,0 +1,255 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+using OddDownloader.Engine;
+using OddDownloader.Engine.Queue;
+using OddDownloader.Services;
+using OddDownloader.UI;
+using OddSnap.Services;
+using OddSnap.UI;
+using Velopack;
+
+namespace OddSnap;
+
+/// <summary>
+/// The app. It has OddSnap's name here because it is the class behind OddSnap's App.xaml, which holds the styles,
+/// title bars and fonts that every window of the family uses. Everything of OddDownloader itself is in OddDownloader.*.
+/// </summary>
+public partial class App : Application
+{
+    /// <summary>Opens the window, says how long that took, and ends. For the Actions, which start every package once.</summary>
+    private const string CheckStart = "--check-start";
+
+    /// <summary>Looks for an update, installs it and ends. For the Actions too.</summary>
+    private const string CheckUpdate = "--check-update";
+
+    private static string[] _arguments = [];
+    private static OneApp? _one;
+    private Downloader? _host;
+    private MainWindow? _window;
+    private TrayIcon? _tray;
+    private IDisposable? _awake;
+    private bool _quitting;
+
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        var velopack = VelopackApp.Build();
+        if (OperatingSystem.IsWindows())
+            velopack.OnBeforeUninstallFastCallback(_ => RemoveHelpers());
+        velopack.Run();
+        RunWithoutWindow(args);
+        if (args is [CheckUpdate])
+        {
+            Environment.Exit(Updates.CheckFromTerminalAsync().GetAwaiter().GetResult());
+            return;
+        }
+
+        _arguments = args;
+        if (!args.Contains(CheckStart) && (_one = OneApp.Start(args)) is null)
+            return;
+        PrepareSystem();
+        var app = new App();
+        app.InitializeComponent();
+        app.Run();
+        _one?.Dispose();
+    }
+
+    static partial void PrepareSystem();
+
+    /// <summary>The command line, on the systems where a program with a window has one. Does not come back from it.</summary>
+    static partial void RunWithoutWindow(string[] args);
+
+    /// <summary>When someone clicks the app where the system keeps it, and it has no window.</summary>
+    partial void ListenForReopen();
+
+    /// <summary>
+    /// With the app go the programs it fetched, which are large, and the small pictures. The settings stay, as in OddSnap,
+    /// and the downloads are the person's.
+    /// </summary>
+    private static void RemoveHelpers()
+    {
+        foreach (var folder in (string[])["tools", "pictures", "work"])
+        {
+            try
+            {
+                if (Directory.Exists(Path.Combine(AppFolders.Data, folder)))
+                    Directory.Delete(Path.Combine(AppFolders.Data, folder), recursive: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>For tests, which only need its styles.</summary>
+    internal bool OnlyHasResources { get; init; }
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        if (OnlyHasResources)
+            return;
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        DispatcherUnhandledException += (_, problem) =>
+        {
+            Log.Write("ERROR", "window", "Something unexpected happened.", problem.Exception);
+            problem.Handled = !_arguments.Contains(CheckStart);
+        };
+
+        var settings = Preferences.Load(AppFolders.Data);
+        Motion.Disabled = settings.NoAnimations;
+        Theme.Refresh();
+        LocalizationService.ApplyCurrentCulture("auto");
+        ApplyFluentControlTheme();
+        Theme.Changed += ApplyFluentControlTheme;
+        UiScale.Set(settings.UiScale);
+
+        _host = new Downloader(AppFolders.Data, settings);
+        _host.Queue.Changed += () => Dispatcher.BeginInvoke(QueueChanged);
+        _host.Queue.Ended += job => Dispatcher.BeginInvoke(() => JobEnded(job));
+        _one?.Listen(text => Dispatcher.BeginInvoke(() =>
+        {
+            ShowWindow();
+            if (text.Length > 0)
+                _window!.AddText(text, typed: false);
+        }));
+
+        ListenForReopen();
+        if (_arguments.Contains(CheckStart))
+        {
+            ShowWindow();
+            _window!.ContentRendered += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => _ = SayStartedAsync());
+            return;
+        }
+
+        if (settings.IsSetUp)
+            Begin();
+        else
+        {
+            var setup = new SetupWindow(_host);
+            bool done = false;
+            setup.Finished += () => { done = true; Begin(); };
+            setup.Closed += (_, _) => { if (!done) Quit(); };
+            setup.Show();
+        }
+    }
+
+    private async Task SayStartedAsync()
+    {
+        using var me = Process.GetCurrentProcess();
+        double seconds = (DateTime.Now - me.StartTime).TotalSeconds;
+        await Task.Delay(3000);
+        GC.Collect();
+        me.Refresh();
+        Console.WriteLine($"OddDownloader {Updates.Version} started in {seconds:0.00} s, {me.WorkingSet64 / 1e6:0} MB in use, {me.PrivateMemorySize64 / 1e6:0} MB its own");
+        Quit();
+    }
+
+    /// <summary>After the setup, or at once.</summary>
+    private void Begin()
+    {
+        ShowWindow();
+        var links = string.Join('\n', _arguments);
+        if (links.Length > 0)
+            _window!.AddText(links, typed: false);
+        _host!.Queue.Pump();
+        // When everything is there and quiet.
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, async () =>
+        {
+            await Task.Delay(3000);
+            _host.Pictures.CleanUp();
+            if (NewsWindow.IsDue(_host.Settings, Updates.Version))
+                await ShowNewsAsync();
+            if (_host.Settings.CheckForUpdates && _window is not null)
+                await _window.LookForUpdateAsync();
+            await Task.Run(() => _host.RefreshHelpersAsync());
+        });
+    }
+
+    private async Task ShowNewsAsync()
+    {
+        try
+        {
+            var news = await News.LoadAsync(Updates.Version);
+            _host!.Settings.Change(s => s.LastNewsSeen = Updates.Version);
+            if (news.Count > 0)
+                new NewsWindow(news, _host.Settings).Show();
+        }
+        // It comes at the next start then.
+        catch (Exception e) { Log.Write("INFO", "news", "Could not be had.", e); }
+    }
+
+    private void ShowWindow()
+    {
+        if (_window is null)
+        {
+            _window = new MainWindow(_host!);
+            _window.Closing += (_, e) =>
+            {
+                if (_quitting || !_host!.Settings.KeepRunning || !_host.Queue.IsBusy)
+                    return;
+                e.Cancel = true;
+                _window.Hide();
+                _tray ??= new TrayIcon
+                {
+                    Show = ShowWindow, Quit = Quit, IsPaused = () => !_host.Queue.IsBusy,
+                    Pause = () => { if (_host.Queue.IsBusy) _host.Queue.PauseAll(); else _host.Queue.ResumeAll(); },
+                };
+            };
+            _window.Closed += (_, _) =>
+            {
+                _window = null;
+                if (!_quitting)
+                    Quit();
+            };
+            MainWindow = _window;
+        }
+
+        _tray?.Dispose();
+        _tray = null;
+        _window.ComeToFront();
+    }
+
+    private void QueueChanged()
+    {
+        bool runs = _host!.Queue.Jobs.Any(j => j.State == JobState.Running);
+        if (runs)
+            _awake ??= AppSystem.KeepAwake();
+        else
+        {
+            _awake?.Dispose();
+            _awake = null;
+        }
+    }
+
+    private async void JobEnded(Job job)
+    {
+        if (_quitting || job.Failure == OddDownloader.Engine.YtDlp.FailureKind.Stopped)
+            return;
+        bool hidden = _window is not { IsVisible: true };
+        if (_host!.Settings.TellWhenDone && (hidden || _window is { IsActive: false }))
+            DoneToast.Tell(_host, job, ShowWindow);
+        if (!hidden || _host.Queue.IsBusy)
+            return;
+        // Nobody sees it, and there is nothing left to do. The message can still be clicked for a while.
+        await Task.Delay(TimeSpan.FromSeconds(12));
+        if (_window is not { IsVisible: true } && !_host.Queue.IsBusy && _host.Queue.Jobs.All(j => j.State != JobState.Paused))
+            Quit();
+    }
+
+    
+
+    private async void Quit()
+    {
+        if (_quitting)
+            return;
+        _quitting = true;
+        _tray?.Dispose();
+        _window?.Hide();
+        if (_host is not null)
+            await _host.Queue.CloseAsync();
+        _awake?.Dispose();
+        _host?.Dispose();
+        Shutdown();
+    }
+}

@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Uses a packaged OddDownloader as somebody new would, updates it, and takes pictures of what it shows. For the Actions,
+# on a machine without anybody's files.
+#
+#   scripts/try/try.sh <program> <folder with a newer release> <folder for pictures>
+set -euo pipefail
+
+program=$(realpath "$1"); releases=$(realpath "$2"); mkdir -p "$3"; out=$(realpath "$3")
+video=https://media.w3.org/2010/05/sintel/trailer.mp4
+if [ "$(uname)" = Darwin ]; then
+    data="$HOME/Library/Application Support/OddDownloader"
+    look() { sleep "$2"; screencapture -x "$out/$1.png"; }
+else
+    data=${XDG_DATA_HOME:-$HOME/.local/share}/OddDownloader
+    look() { sleep "$2"; import -window root "$out/$1.png"; }
+fi
+[ ! -e "$data" ] || { echo "OddDownloader is already in use here: $data" >&2; exit 1; }
+chmod +x "$program" 2>/dev/null || true
+trap 'cp "$data/log.txt" "$out/log.txt" 2>/dev/null || true' EXIT
+alive() { pgrep -x OddDownloader > /dev/null || { echo "OddDownloader closed: $1" >&2; cat "$out/app.log" >&2; exit 1; }; }
+stop() { pkill -x OddDownloader || true; sleep 2; }
+
+echo "== Starts"
+for _ in 1 2 3; do "$program" --check-start | tee -a "$out/starts.txt"; done
+
+echo "== First start"
+"$program" >> "$out/app.log" 2>&1 &
+look 1-first-start 8
+alive "at the first start"
+stop
+
+echo "== Downloads"
+files=$(mktemp -d)
+"$program" cli "$video" --quiet --folder "$files"
+"$program" cli "$video" --audio --from 0:05 --to 0:12 --quiet --folder "$files"
+"$program" cli info "$video"
+ls -l "$files"
+[ "$(find "$files" -name '*.mp4' -size +1000k | wc -l)" -eq 1 ] && [ "$(find "$files" -name '*.mp3' -size +50k | wc -l)" -eq 1 ]
+probe=$(find "$data/tools/ffmpeg" -name ffprobe | head -1)
+length=$("$probe" -v error -show_entries format=duration -of csv=p=0 "$files"/*.mp3)
+echo "The part is $length s long"
+awk -v l="$length" 'BEGIN { exit !(l > 6.5 && l < 7.6) }'
+
+echo "== The window"
+echo '{"isSetUp":true,"checkForUpdates":false}' > "$data/settings.json"
+"$program" "$video" >> "$out/app.log" 2>&1 &
+look 2-link 14
+alive "with a link"
+stop
+
+echo "== Update"
+ODDDOWNLOADER_UPDATES="$releases" "$program" --check-update | tee "$out/update.txt"
+grep -q "Installed: 0.0.1" "$out/update.txt"
+sleep 12
+ODDDOWNLOADER_UPDATES="$releases" "$program" --check-update | tee "$out/updated.txt"
+grep -q "This is the newest" "$out/updated.txt"
+"$program" --check-start
+echo "All of it worked."

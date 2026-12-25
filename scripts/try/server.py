@@ -1,0 +1,75 @@
+"""A web server with one video and all kinds of trouble, to try downloads without bothering a real site.
+
+    python scripts/try/server.py <video.mp4> [port]
+
+/video.mp4 is fine. /cuts/ breaks the connection after every MB, /slow/ gives 200 KB a second, /gone/ is 404,
+/never/ is 403, /often/ is 429, /empty/ is an empty file, /broken/ is text that calls itself a video. The name after that
+is up to you, so it can be as odd as you like."""
+import http.server
+import pathlib
+import sys
+import time
+import urllib.parse
+
+DATA = pathlib.Path(sys.argv[1]).read_bytes()
+CODES = {"gone": 404, "never": 403, "often": 429}
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *_):
+        pass
+
+    def do_HEAD(self):
+        self.answer(body=False)
+
+    def do_GET(self):
+        self.answer(body=True)
+
+    def answer(self, body):
+        kind = urllib.parse.unquote(self.path).strip("/").split("/")[0]
+        if kind in CODES:
+            self.send_response(CODES[kind])
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        data = b"" if kind == "empty" else b"This is not a video.\n" * 200 if kind == "broken" else DATA
+        start, wanted = 0, self.headers.get("Range", "")
+        if wanted.startswith("bytes=") and data:
+            first, _, last = wanted[6:].partition("-")
+            start = int(first or 0)
+            if start >= len(data):
+                self.send_response(416)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            data_end = min(int(last) + 1, len(data)) if last else len(data)
+            part = data[start:data_end]
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {start}-{data_end - 1}/{len(data)}")
+        else:
+            part = data
+            self.send_response(200)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(len(part)))
+        self.end_headers()
+        if not body:
+            return
+        if kind == "cuts" and len(part) > 1_000_000:
+            self.wfile.write(part[:1_000_000])
+            self.close_connection = True
+            self.connection.close()
+        elif kind == "slow":
+            for at in range(0, len(part), 20_000):
+                self.wfile.write(part[at:at + 20_000])
+                time.sleep(0.1)
+        else:
+            self.wfile.write(part)
+
+
+if __name__ == "__main__":
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[2]) if len(sys.argv) > 2 else 8765), Handler)
+    server.handle_error = lambda *_: None
+    server.serve_forever()

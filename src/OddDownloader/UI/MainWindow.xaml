@@ -1,0 +1,307 @@
+<Window x:Class="OddDownloader.UI.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="OddDownloader"
+        Height="640" Width="880"
+        MinHeight="440" MinWidth="500"
+        ResizeMode="CanResize"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource ThemeWindowBackgroundBrush}"
+        WindowStyle="SingleBorderWindow"
+        AllowDrop="True">
+
+    <Window.Resources>
+      <ResourceDictionary>
+        <!-- These are the styles of OddSnap's settings window, with the same names: the looks of Linux and macOS go by them.
+             See docs-internal/SHARED-CODE.md. -->
+
+        <!-- Windows 11 SelectorBar-style tabs -->
+        <Style x:Key="SubTab" TargetType="RadioButton">
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Background="Transparent">
+                            <Border x:Name="Bd" CornerRadius="4" Padding="12,8" Background="Transparent">
+                                <TextBlock x:Name="Tb" Text="{TemplateBinding Content}" FontSize="14"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                <Setter TargetName="Tb" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Tb" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SectionLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
+            <Setter Property="Margin" Value="0,4,0,8"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
+        </Style>
+
+        <!-- Back, menu and search, in the title bar. -->
+        <Style x:Key="TitleBarAction" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+            <Setter Property="Appearance" Value="Transparent"/>
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+        </Style>
+
+        <!-- NavigationView item. Tag holds the Segoe Fluent glyph. -->
+        <Style x:Key="NavItem" TargetType="RadioButton">
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid>
+                            <Border x:Name="Bd" Padding="12,0" Height="36" CornerRadius="4" Background="Transparent" Margin="0,2">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
+                                               Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                               Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                                               HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="Tb" Grid.Column="1" Text="{TemplateBinding Content}" FontSize="14"
+                                               FontFamily="{DynamicResource UiFontFamily}"
+                                               Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="InfoText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+        </Style>
+
+        <!-- Windows 11 button (WPF-UI) at standard metrics -->
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="MinWidth" Value="96"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+
+        <!-- Standard 32px text box; the default padding cuts off descenders at this height. -->
+        <Style TargetType="ui:TextBox" BasedOn="{StaticResource {x:Type ui:TextBox}}">
+            <Setter Property="Padding" Value="12,4"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+
+        <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="MinWidth" Value="160"/>
+        </Style>
+        <!-- One setting = one card, matching Windows 11 Settings (SettingsCard). -->
+        <Style x:Key="SettingCard" TargetType="Border">
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="16,8,16,8"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+        </Style>
+
+        <Style x:Key="SettingRow" TargetType="Grid">
+            <Setter Property="MinHeight" Value="52"/>
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+
+        <Style x:Key="SettingTitle" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="SettingDescription" TargetType="TextBlock" BasedOn="{StaticResource InfoText}">
+            <Setter Property="Margin" Value="0,2,0,0"/>
+        </Style>
+
+        <Style x:Key="SectionDescription" TargetType="TextBlock" BasedOn="{StaticResource InfoText}">
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+
+        <Style x:Key="SettingIconFrame" TargetType="Border">
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Margin" Value="0,0,20,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="SettingIconGlyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- Page scrollers take focus on click; Windows Settings never outlines the content area. -->
+        <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        </Style>
+
+        <Style x:Key="SupportCardAction" TargetType="ui:CardAction" BasedOn="{StaticResource {x:Type ui:CardAction}}">
+            <Setter Property="Padding" Value="16,8,16,8"/>
+            <Setter Property="MinHeight" Value="68"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+
+        <!-- Destructive actions: Windows 11 button with critical (red) text -->        <!-- An icon that can be clicked, in the rows of the list. -->
+        <Style x:Key="IconAction" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+            <Setter Property="Appearance" Value="Transparent"/>
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="16"/>
+        </Style>
+
+          </ResourceDictionary>
+    </Window.Resources>
+
+    <Border x:Name="OuterBorder">
+        <!-- The frame of OddSnap's settings: a title bar with the buttons in it, the menu and the page -->
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="32"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- The window buttons are in the ExtendedTitleBarWindow template of App.xaml. -->
+            <StackPanel x:Name="TitleStrip" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Left">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsActive, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+                                <Setter Property="Opacity" Value="0.55"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <ui:Button x:Name="MenuButton" Content="&#xE700;" Style="{StaticResource TitleBarAction}" Margin="4,0,0,0" Visibility="Collapsed"
+                           ToolTip="Open menu" AutomationProperties.Name="Open menu" Click="MenuButton_Click"/>
+                <TextBlock x:Name="TitleText" Text="OddDownloader" FontSize="12" FontFamily="{DynamicResource UiFontFamily}" Margin="16,0,8,0" VerticalAlignment="Center"
+                           Foreground="{DynamicResource ThemeTextPrimaryBrush}"/>
+            </StackPanel>
+
+            <!-- Over the page while the menu is open in a narrow window: a click closes it. -->
+            <Border x:Name="MenuDismissArea" Grid.Row="1" Grid.ColumnSpan="2" Background="Transparent" Panel.ZIndex="20" Visibility="Collapsed"
+                    MouseLeftButtonDown="MenuDismissArea_MouseLeftButtonDown"/>
+
+            <!-- Menu -->
+            <Border x:Name="SidebarPane" Grid.Row="1" Width="220" HorizontalAlignment="Left" Panel.ZIndex="21"
+                    Padding="12,8,8,0" CornerRadius="0,8,0,0">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="SidebarOffset"/>
+                </Border.RenderTransform>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Orientation="Horizontal" Margin="4,0,4,16">
+                        <Image x:Name="SidebarLogo" Width="36" Height="36" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="OddDownloader" FontSize="14" FontWeight="SemiBold"
+                                       FontFamily="{DynamicResource UiFontFamily}"
+                                       Foreground="{DynamicResource ThemeTextPrimaryBrush}"/>
+                            <TextBlock x:Name="SidebarVersionText" Text="" FontSize="12"
+                                       FontFamily="{DynamicResource UiFontFamily}" Margin="0,1,0,0"
+                                       Foreground="{DynamicResource ThemeTextSecondaryBrush}"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <ScrollViewer x:Name="NavScroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <Grid>
+                            <StackPanel x:Name="NavItems">
+                                <RadioButton x:Name="DownloadsTab" Tag="&#xE896;" Content="Downloads" GroupName="Main" IsChecked="True"
+                                             Checked="TabChanged" Style="{StaticResource NavItem}"/>
+                                <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="8"/>
+                                <RadioButton x:Name="GeneralTab" Tag="&#xE9E9;" Content="General" GroupName="Main"
+                                             Checked="TabChanged" Style="{StaticResource NavItem}"/>
+                                <RadioButton x:Name="FilesTab" Tag="&#xE8A5;" Content="Files" GroupName="Main"
+                                             Checked="TabChanged" Style="{StaticResource NavItem}"/>
+                                <RadioButton x:Name="SitesTab" Tag="&#xE90F;" Content="Sites" GroupName="Main"
+                                             Checked="TabChanged" Style="{StaticResource NavItem}"/>
+                                <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="8"/>
+                                <RadioButton x:Name="AboutTab" Tag="&#xE946;" Content="About" GroupName="Main"
+                                             Checked="TabChanged" Style="{StaticResource NavItem}"/>
+                            </StackPanel>
+                            <Rectangle x:Name="NavIndicator" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" IsHitTestVisible="False"
+                                       HorizontalAlignment="Left" VerticalAlignment="Top" Fill="{DynamicResource ThemeAccentBrush}"/>
+                        </Grid>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <!-- The pages are built in MainWindow.*.cs when they are first opened. -->
+            <Grid x:Name="PageHost" Grid.Row="1" Grid.Column="1" ClipToBounds="True">
+                <TextBlock x:Name="PageTitleText"
+                           Text="Downloads"
+                           Margin="24,0,24,0"
+                           FontSize="28"
+                           FontWeight="SemiBold"
+                           FontFamily="{DynamicResource UiDisplayFontFamily}"
+                           Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                           Panel.ZIndex="10"
+                           IsHitTestVisible="False"/>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>
