@@ -104,7 +104,8 @@ echo "== Update"
 export ODDDOWNLOADER_UPDATES="$releases"
 odddownloader update --check | tee "$out/update.txt"
 grep -q "OddDownloader *0.0.1, .* is there" "$out/update.txt"
-odddownloader update
+odddownloader update | tee "$out/update.txt"
+grep -q "OddDownloader .*, new, 0.0.1 before" "$out/update.txt"
 sleep 12
 ODDDOWNLOADER_UPDATES="$releases" "$program" --check-update | tee "$out/updated.txt"
 grep -q "This is the newest" "$out/updated.txt"

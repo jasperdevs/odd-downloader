@@ -152,8 +152,10 @@ try {
     $env:ODDDOWNLOADER_UPDATES = $Releases
     $before = odddownloader update --check --json | ConvertFrom-Json | Where-Object name -EQ OddDownloader
     if ($before.version -ne '0.0.1' -or -not $before.newest) { throw "The update was not found: $before" }
-    odddownloader update
-    if ($LASTEXITCODE -ne 0) { throw 'The update did not work.' }
+    $said = odddownloader update | Out-String
+    $said
+    if ($LASTEXITCODE -ne 0) { throw "The update did not work, it ended with $LASTEXITCODE." }
+    if ($said -notmatch 'OddDownloader .*, new, 0\.0\.1 before') { throw 'The update did not say what it did.' }
     Start-Sleep 12
     if ((Invoke-App '--check-update' 'updated') -notmatch 'This is the newest') { throw 'It is not the new version.' }
     Invoke-App '--check-start' 'start-updated' | Out-Null

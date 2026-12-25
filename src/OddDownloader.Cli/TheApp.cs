@@ -120,7 +120,7 @@ internal static class TheApp
             run.Fail(name, "Its window is open. Update it there under About, or close it and try again.");
             return;
         }
-        var lines = await AskAppAsync(onlyCheck ? "--look-for-update" : "--check-update", run.Stop);
+        var lines = await AskAppAsync(onlyCheck ? ["--look-for-update"] : ["--check-update", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)], run.Stop);
         string? Behind(string start) => lines.FirstOrDefault(l => l.StartsWith(start, StringComparison.Ordinal))?[start.Length..].Trim();
         var installed = Behind("Installed:");
         if (installed is null or "no")
@@ -136,11 +136,11 @@ internal static class TheApp
     }
 
     /// <summary>Only the program with the window knows how it was installed. It does this without opening it.</summary>
-    private static async Task<string[]> AskAppAsync(string option, CancellationToken stop)
+    private static async Task<string[]> AskAppAsync(string[] options, CancellationToken stop)
     {
         try
         {
-            using var app = Process.Start(new ProcessStartInfo(Window, [option]) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
+            using var app = Process.Start(new ProcessStartInfo(Window, options) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
             _ = app.StandardError.ReadToEndAsync(stop);
             var text = await app.StandardOutput.ReadToEndAsync(stop);
             await app.WaitForExitAsync(stop);

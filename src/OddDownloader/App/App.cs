@@ -21,7 +21,10 @@ public partial class App : Application
     /// <summary>Opens the window, says how long that took, and ends. For the Actions, which start every package once.</summary>
     private const string CheckStart = "--check-start";
 
-    /// <summary>Looks for an update, installs it and ends. For the Actions too.</summary>
+    /// <summary>
+    /// Looks for an update, installs it and ends. A process number after it is a program that has to end first, for
+    /// "odddownloader update". For the Actions too.
+    /// </summary>
     private const string CheckUpdate = "--check-update";
 
     /// <summary>Only says whether there is a newer version. For "odddownloader update --check".</summary>
@@ -48,9 +51,9 @@ public partial class App : Application
         }
         velopack.Run();
         RunWithoutWindow(args);
-        if (args is [CheckUpdate or LookForUpdate])
+        if (args is [CheckUpdate or LookForUpdate, ..])
         {
-            Environment.Exit(Updates.CheckFromTerminalAsync(install: args[0] == CheckUpdate).GetAwaiter().GetResult());
+            Environment.Exit(Updates.CheckFromTerminalAsync(install: args[0] == CheckUpdate, args.Length > 1 && uint.TryParse(args[1], out var first) ? first : null).GetAwaiter().GetResult());
             return;
         }
 

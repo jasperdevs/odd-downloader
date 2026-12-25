@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Velopack;
+using Velopack.Locators;
 using Velopack.Sources;
 
 namespace OddDownloader.Services;
@@ -49,7 +50,7 @@ internal static class Updates
     public static Task DownloadAsync(UpdateInfo update, Action<int> progress, CancellationToken stop) => Manager().DownloadUpdatesAsync(update, progress, stop);
 
     /// <summary>All of it without a window, for the command line. It reads these lines, so they stay as they are.</summary>
-    public static async Task<int> CheckFromTerminalAsync(bool install)
+    public static async Task<int> CheckFromTerminalAsync(bool install, uint? waitFor = null)
     {
         var manager = Manager();
         Console.WriteLine($"Installed: {manager.CurrentVersion?.ToString() ?? "no"}");
@@ -69,7 +70,8 @@ internal static class Updates
 
         await manager.DownloadUpdatesAsync(update).ConfigureAwait(false);
         Console.WriteLine($"Installing: {update.TargetFullRelease.Version}");
-        manager.WaitExitThenApplyUpdates(update, silent: true, restart: false);
+        // The updater ends every program in the app's folder, and the command that asked for this is one. So it waits for that one.
+        UpdateExe.Apply(VelopackLocator.Current, update.TargetFullRelease, silent: true, waitFor ?? (uint)Environment.ProcessId, restart: false);
         return 0;
     }
 
