@@ -165,6 +165,13 @@ public class YtDlpTests
     [InlineData("""{"id":"1","title":"x","live_status":"was_live"}""", LiveState.No)]
     public void KnowsWhatIsLive(string json, LiveState expected) => Assert.Equal(expected, MediaInfo.Parse(json).Live);
 
+    [Theory]
+    [InlineData(@"Cut \ud83d", "Cut \uFFFD")]
+    [InlineData(@"\ude42 \ud83d\ude42 \ud83d\n!", "\uFFFD \ud83d\ude42 \uFFFD\n!")]
+    [InlineData(@"\\ud83d \ud83d\ud83d\ude42", "\\ud83d \uFFFD\ud83d\ude42")]
+    public void HalfAnEmojiDoesNotSpoilTheAnswer(string written, string title) =>
+        Assert.Equal(title, MediaInfo.Parse($$"""{"id":"1","title":"{{written}}"}""").Title);
+
     [Fact]
     public void ReadsWhatIsDone()
     {

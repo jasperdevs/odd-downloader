@@ -1,9 +1,10 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace OddDownloader.Engine.Media;
 
 /// <summary>What a link leads to, as yt-dlp describes it with <c>--dump-single-json</c>.</summary>
-public sealed record MediaInfo
+public sealed partial record MediaInfo
 {
     public string Id { get; init; } = "";
     public string Title { get; init; } = "";
@@ -187,8 +188,21 @@ public sealed record MediaInfo
     private static bool IsWebPicture(string url) =>
         url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("http://", StringComparison.OrdinalIgnoreCase);
 
-    internal static string Text(JsonElement item, string name) =>
-        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+    internal static string Text(JsonElement item, string name)
+    {
+        if (!item.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String) return "";
+        try { return value.GetString() ?? ""; }
+        catch (InvalidOperationException)
+        {
+            // Half an emoji, where the site has cut the title in its middle. It becomes the sign for an unknown letter.
+            using var whole = JsonDocument.Parse(Escape().Replace(value.GetRawText(), escape => escape.Groups["half"].Success ? @"\ufffd" : escape.Value));
+            return whole.RootElement.GetString() ?? "";
+        }
+    }
+
+    /// <summary>Something after a backslash. An emoji is written as two of them that belong together.</summary>
+    [GeneratedRegex(@"\\(?:u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|(?<half>u[dD][89a-fA-F][0-9a-fA-F]{2})|.)")]
+    private static partial Regex Escape();
 
     internal static string FirstText(JsonElement item, params string[] names)
     {
