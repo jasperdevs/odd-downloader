@@ -53,12 +53,17 @@ internal static class WindowLine
     /// <summary>Answers until it is stopped. <paramref name="answer"/> is called on any thread.</summary>
     public static async Task ListenAsync(Func<QueueRequest, QueueAnswer> answer, CancellationToken stop)
     {
+        static NamedPipeServerStream Open() => new(PipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        NamedPipeServerStream? next = null;
         while (!stop.IsCancellationRequested)
         {
             try
             {
-                using var pipe = new NamedPipeServerStream(PipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                using var pipe = next ?? Open();
+                next = null;
                 await pipe.WaitForConnectionAsync(stop).ConfigureAwait(false);
+                // Before this one is over, so that a second command right after the first always finds somebody.
+                next = Open();
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
                 limit.CancelAfter(TimeSpan.FromSeconds(10));
                 var request = JsonSerializer.Deserialize(await ReadAsync(pipe, limit.Token).ConfigureAwait(false), QueueControlJson.Default.QueueRequest)!;
@@ -73,6 +78,7 @@ internal static class WindowLine
                 await Task.Delay(500, CancellationToken.None).ConfigureAwait(false);
             }
         }
+        next?.Dispose();
     }
 
     private static async Task WriteAsync(Stream to, byte[] bytes, CancellationToken stop)

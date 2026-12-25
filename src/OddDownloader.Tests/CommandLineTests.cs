@@ -262,9 +262,28 @@ public sealed class CommandLineTests : IDisposable
             Assert.Equal(0, (await Do(["pause"])).Code);
             Assert.All(window.Jobs, j => Assert.Equal(JobState.Paused, j.State));
             Assert.Equal(3, Lines((await Do(["queue", "--json"])).Out).Length);
+            // One right after the other, as a script does it.
+            for (var n = 0; n < 200; n++)
+            {
+                var (code, _, error) = await Do(["queue"]);
+                Assert.True(code == 0, $"Number {n}: {error}");
+            }
             stop.Cancel();
             await listening;
         }
+    }
+
+    [Fact]
+    public async Task AnUpdaterThatGoesOnDoesNotHoldUpTheCommand()
+    {
+        // It says its line, starts something that keeps the output open for 20 seconds, and ends.
+        var start = OperatingSystem.IsWindows()
+            ? new System.Diagnostics.ProcessStartInfo("cmd.exe", "/d /c \"echo Installed: 0.0.1& echo Installing: 0.1.0& start /b ping -n 21 127.0.0.1\"")
+            : new System.Diagnostics.ProcessStartInfo("/bin/sh", ["-c", "echo Installed: 0.0.1; echo Installing: 0.1.0; sleep 20 &"]);
+        (start.UseShellExecute, start.CreateNoWindow, start.RedirectStandardOutput, start.RedirectStandardError) = (false, true, true, true);
+        using var app = System.Diagnostics.Process.Start(start)!;
+        var lines = await TheApp.AnswerAsync(app, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Equal(["Installed: 0.0.1", "Installing: 0.1.0"], lines);
     }
 
     [Fact]

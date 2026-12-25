@@ -141,13 +141,29 @@ internal static class TheApp
         try
         {
             using var app = Process.Start(new ProcessStartInfo(Window, options) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
-            _ = app.StandardError.ReadToEndAsync(stop);
-            var text = await app.StandardOutput.ReadToEndAsync(stop);
-            await app.WaitForExitAsync(stop);
-            return text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            return await AnswerAsync(app, stop);
         }
         catch (System.ComponentModel.Win32Exception) { return []; }
     }
+
+    /// <summary>
+    /// What the program says, up to the line that answers. Not up to the end: the updater it starts keeps the same output open
+    /// and waits for this command, so both would wait for each other.
+    /// </summary>
+    internal static async Task<string[]> AnswerAsync(Process app, CancellationToken stop)
+    {
+        _ = app.StandardError.ReadToEndAsync(stop);
+        var lines = new List<string>();
+        while (await app.StandardOutput.ReadLineAsync(stop) is { } line)
+        {
+            lines.Add(line.Trim());
+            if (Answers.Any(a => lines[^1].StartsWith(a, StringComparison.Ordinal))) break;
+        }
+        await app.WaitForExitAsync(stop);
+        return [.. lines];
+    }
+
+    private static readonly string[] Answers = ["Installed: no", "Installing:", "Available:", "This is the newest"];
 
     public static void Loading(Run run, ToolProgress progress) => run.Progress(progress.Unpacking ? 0 : progress.Bytes, progress.Unpacking ? 0 : progress.Total ?? 0,
         $"{(progress.Unpacking ? "Unpacking" : "Getting")} {progress.Tool.Name()}");
