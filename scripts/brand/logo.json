@@ -1,0 +1,6 @@
+{
+  "about": "The logo of OddDownloader as corners on a tile of 1024, for logo.py of OddSuite. An arrow down, whose tail is three rays. Its hole is a play button, turned the same way. The right half from top to bottom; the left half is its mirror image.",
+  "mirror": "x",
+  "outline": [[551, 125], [590, 300], [773, 168], [842, 237], [728, 420], [905, 420], [905, 498], [570, 899]],
+  "holes": [[[338, 470], [686, 470], [512, 735]]]
+}

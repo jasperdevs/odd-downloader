@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/tile.svg" width="96" alt="" /></p>
+<p align="center"><img src="assets/logo.svg" width="96" alt="" /></p>
 <h1 align="center">OddDownloader</h1>
 <p align="center">Paste a link and get the video or the sound. For Windows, Mac and Linux.</p>
 

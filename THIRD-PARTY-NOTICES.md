@@ -23,6 +23,13 @@ These are separate programs. OddDownloader starts them, and does not contain the
 | [FFmpeg](https://ffmpeg.org), built by [yt-dlp](https://github.com/yt-dlp/FFmpeg-Builds) or [Martin Riedl](https://ffmpeg.martin-riedl.de) | GPL |
 | [Deno](https://github.com/denoland/deno) | MIT |
 
+## On the website and in the README
+
+| What | License |
+| --- | --- |
+| Oddface, the typeface of the OddSuite family | [OFL-1.1](site/src/fonts/OFL.txt) |
+| [Onest](https://github.com/googlefonts/onest) | OFL-1.1 |
+
 ## In pictures and tests
 
 Stills from the open films of the Blender Foundation. See [SOURCES.md](src/OddDownloader.Desktop.Tests/Pictures/SOURCES.md).

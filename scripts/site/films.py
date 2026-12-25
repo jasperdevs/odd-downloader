@@ -3,7 +3,7 @@
     ODDDOWNLOADER_FILMS=<folder> dotnet test src/OddDownloader.Desktop.Tests --filter FullyQualifiedName~Films
     python scripts/site/films.py <folder> [name...]
 
-Adds the blue behind the window, the buttons of a Mac window and the pointer. Needs Pillow, numpy and ffmpeg."""
+Adds the pink behind the window, the buttons of a Mac window and the pointer. Needs Pillow, numpy and ffmpeg."""
 import json
 import pathlib
 import re
@@ -15,21 +15,21 @@ from PIL import Image, ImageDraw, ImageFilter
 
 root = pathlib.Path(__file__).resolve().parents[2]
 out = root / "site/public/assets/site"
-BLUE, FAINT = (11, 47, 184), (20, 57, 200)
+COLOR, FAINT = (200, 30, 120), (208, 40, 126)
 UNIT = 1.6875                      # pixels for one unit of the window, in a picture that is 1800 wide
 SIZE, WINDOW = (1800, 1200), (157, 60)
 SIDEBAR = round(220 * UNIT)
+LOGO = re.search(r'LOGO = "([^"]+)"', (root / "site/src/components/shapes.ts").read_text(encoding="utf-8"))[1]
 # What a picture shows of the scene, as left, top and width: closer where all of it happens in one corner of the window.
 CLOSER = {**dict.fromkeys(("quality", "sound", "part", "many", "failed"), (470, 40, 1230)), "queue": (430, 180, 1290), "list": (430, 160, 1290), "again": (330, 80, 1440)}
 
 
 def logo(size, color):
     """The logo in one color, this wide."""
-    svg = (root / "assets/logo.svg").read_text(encoding="utf-8")
-    x, y, w, _ = map(float, re.search(r'viewBox="([^"]+)"', svg)[1].split())
+    x, y, w = 16, 16, 480
     big = Image.new("L", (size * 3, size * 3))
     draw, scale = ImageDraw.Draw(big), size * 3 / w
-    for i, ring in enumerate(re.search(r' d="([^"]+)"', svg)[1].split("Z")[:-1]):
+    for i, ring in enumerate(LOGO.split("Z")[:-1]):
         points = [tuple(map(float, p.split())) for p in re.split("[ML]", ring) if p]
         draw.polygon([((px - x) * scale, (py - y) * scale) for px, py in points], fill=0 if i else 255)
     mask = big.resize((size, size), Image.LANCZOS)
@@ -39,7 +39,7 @@ def logo(size, color):
 
 
 def background(size=SIZE):
-    back = Image.new("RGBA", size, (*BLUE, 255))
+    back = Image.new("RGBA", size, (*COLOR, 255))
     mark = logo(round(size[0] * 0.94), FAINT)
     back.alpha_composite(mark, ((size[0] - mark.width) // 2, max(0, (size[1] - mark.height) // 2))) if mark.height <= size[1] else back.paste(mark, ((size[0] - mark.width) // 2, (size[1] - mark.height) // 2), mark)
     return back
@@ -52,12 +52,12 @@ def rounded(size, radius):
 
 
 def as_on_a_mac(picture):
-    """The window with the buttons macOS gives it, and its menu on glass, through which the blue can be seen."""
+    """The window with the buttons macOS gives it, and its menu on glass, through which the pink can be seen."""
     pixels = np.asarray(picture.convert("RGB")).astype(np.int16)
     menu = pixels[:, :SIDEBAR]
     base = pixels[-6, 6]
     down = np.linspace(0, 1, menu.shape[0])[:, None, None]
-    glass = np.array([24, 32, 66]) * (1 - down) + np.array([25, 28, 44]) * down
+    glass = np.array([62, 26, 46]) * (1 - down) + np.array([42, 27, 35]) * down
     pixels[:, :SIDEBAR] = np.clip(menu - base + glass, 0, 255)
     done = Image.fromarray(pixels.astype(np.uint8)).convert("RGBA")
     lights = Image.new("RGBA", (300, 120))
@@ -88,7 +88,7 @@ class Stage:
         self.back = background()
         shadow = Image.new("L", SIZE)
         shadow.paste(rounded(window, 18), (WINDOW[0], WINDOW[1] + 22))
-        dark = Image.new("RGBA", SIZE, (3, 10, 60, 255))
+        dark = Image.new("RGBA", SIZE, (60, 3, 38, 255))
         dark.putalpha(shadow.filter(ImageFilter.GaussianBlur(34)).point(lambda v: int(v * 0.62)))
         self.back.alpha_composite(dark)
 
