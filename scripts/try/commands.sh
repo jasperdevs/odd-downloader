@@ -49,7 +49,10 @@ code 0 settings at-once 3; code 0 settings at-once; has '^3' "$files/out.txt"; c
 code 0 helpers; has yt-dlp "$files/out.txt"; code 1 go-back; code 0 log
 
 echo "== Ctrl+C leaves nothing half-made"
+# With -m it gets a group of its own, as in a terminal. Without it a script starts it with Ctrl+C ignored, and .NET respects that.
+[ "${OS:-}" = Windows_NT ] || set -m
 "$odd" "$video" -o "$files/stopped" --speed 20KB > /dev/null 2>&1 < /dev/null & slow=$!
-sleep 6; kill -INT $slow 2>/dev/null || true
+set +m
+sleep 6; if [ "${OS:-}" = Windows_NT ]; then kill -INT $slow 2>/dev/null || true; else kill -INT -- -$slow; fi
 if [ "${OS:-}" != Windows_NT ]; then got=0; wait $slow || got=$?; [ "$got" = 130 ] || { echo "It ended with $got" >&2; exit 1; }; [ -z "$(ls -A "$files/stopped" 2>/dev/null)" ]; else kill -9 $slow 2>/dev/null || true; wait $slow 2>/dev/null || true; fi
 echo "Every command works."

@@ -29,13 +29,18 @@ function Save-Look([string] $name, [int] $seconds) {
     $graphics.Dispose(); $picture.Dispose()
 }
 
-# From 0 to 255, in the middle of the screen, where the window is.
-function Get-Brightness([string] $name) {
-    $picture = [System.Drawing.Bitmap]::new((Join-Path $Pictures "$name.png"))
-    $sum = 0
-    foreach ($x in 1..20) { foreach ($y in 1..20) { $sum += $picture.GetPixel($picture.Width * (0.3 + $x / 50), $picture.Height * (0.3 + $y / 50)).GetBrightness() * 255 } }
-    $picture.Dispose()
-    $sum / 400
+# How much of the screen went from bright to dark between two pictures, from 0 to 1. All of the screen, because Windows
+# may have its Start menu open over the middle of the window.
+function Get-Darkened([string] $before, [string] $after) {
+    $one = [System.Drawing.Bitmap]::new((Join-Path $Pictures "$before.png"))
+    $two = [System.Drawing.Bitmap]::new((Join-Path $Pictures "$after.png"))
+    $count = 0
+    foreach ($x in 0..63) { foreach ($y in 0..63) {
+        $px = [int][Math]::Floor($one.Width * ($x + 0.5) / 64); $py = [int][Math]::Floor($one.Height * ($y + 0.5) / 64)
+        if ($one.GetPixel($px, $py).GetBrightness() - $two.GetPixel($px, $py).GetBrightness() -gt 0.4) { $count++ }
+    } }
+    $one.Dispose(); $two.Dispose()
+    $count / 4096
 }
 
 # As the Windows settings do it: write it down, and tell every window.
@@ -76,8 +81,8 @@ try {
     '== Starts'
     foreach ($n in 1..3) { Invoke-App '--check-start' "start-$n" | Out-Null }
 
-    # A new Windows 11 asks about privacy first, over all windows. Only on a machine of the Actions, which is thrown away.
-    if ($env:GITHUB_ACTIONS) { Get-Process WWAHost, UserOOBEBroker -ErrorAction Ignore | Stop-Process -Force -ErrorAction Ignore }
+    # A new Windows 11 asks about privacy first, over all windows, or has its Start menu open. Only on a machine of the Actions, which is thrown away.
+    if ($env:GITHUB_ACTIONS) { Get-Process WWAHost, UserOOBEBroker, StartMenuExperienceHost -ErrorAction Ignore | Stop-Process -Force -ErrorAction Ignore }
     Save-Look '0-nothing-open' 3
     '== First start'
     Start-Process $program
@@ -124,12 +129,11 @@ try {
     if ((odddownloader queue --json | ConvertFrom-Json).title -notcontains 'trailer') { throw 'The window did not get it.' }
     Save-Look '3-from-the-terminal' 3
     # Windows switches to dark, and the open window goes along.
-    $before = Get-Brightness '3-from-the-terminal'
     Set-DarkApps $true
     Save-Look '3-dark' 3
     # Where the picture is the same without and with a window, something of Windows lies over it, and nothing can be seen.
     if ((Get-FileHash "$Pictures/0-nothing-open.png").Hash -eq (Get-FileHash "$Pictures/3-from-the-terminal.png").Hash) { 'Not checked whether the window turns dark: something lies over it.' }
-    elseif ($before - (Get-Brightness '3-dark') -lt 20) { throw 'The window did not turn dark.' }
+    elseif ((Get-Darkened '3-from-the-terminal' '3-dark') -lt 0.05) { throw 'The window did not turn dark.' }
     Set-DarkApps $false
     odddownloader pause | Out-Host
     odddownloader remove ((odddownloader queue --json | ConvertFrom-Json).id | Select-Object -First 1) --yes
