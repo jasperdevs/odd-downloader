@@ -26,6 +26,7 @@ public partial class App : Application
 
     private static string[] _arguments = [];
     private static OneApp? _one;
+    private static Task<Downloader>? _loading;
     private Downloader? _host;
     private MainWindow? _window;
     private TrayIcon? _tray;
@@ -49,11 +50,31 @@ public partial class App : Application
         _arguments = args;
         if (!args.Contains(CheckStart) && (_one = OneApp.Start(args)) is null)
             return;
+        QuickenStart();
+        _loading = Task.Run(Load);
         PrepareSystem();
         var app = new App();
         app.InitializeComponent();
         app.Run();
         _one?.Dispose();
+    }
+
+    /// <summary>.NET notes what a start needs, and has it ready on another processor the next time.</summary>
+    private static void QuickenStart()
+    {
+        try
+        {
+            System.Runtime.ProfileOptimization.SetProfileRoot(Directory.CreateDirectory(Path.Combine(AppFolders.Data, "start")).FullName);
+            System.Runtime.ProfileOptimization.StartProfile("start");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>What the first window needs from the disk, read while the styles are made.</summary>
+    private static Downloader Load()
+    {
+        _ = LocalizationService.Translate(LocalizationService.ResolveLanguageCode("auto"), "Downloads");
+        return new Downloader(AppFolders.Data, Preferences.Load(AppFolders.Data));
     }
 
     static partial void PrepareSystem();
@@ -71,7 +92,7 @@ public partial class App : Application
     private static void RemoveHelpers()
     {
         try { TerminalCommand.Set(false); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
-        foreach (var folder in (string[])["tools", "pictures", "work"])
+        foreach (var folder in (string[])["tools", "pictures", "work", "start"])
         {
             try
             {
@@ -97,7 +118,8 @@ public partial class App : Application
             problem.Handled = !_arguments.Contains(CheckStart);
         };
 
-        var settings = Preferences.Load(AppFolders.Data);
+        _host = (_loading ?? Task.Run(Load)).GetAwaiter().GetResult();
+        var settings = _host.Settings;
         Motion.Disabled = settings.NoAnimations;
         Theme.Refresh();
         LocalizationService.ApplyCurrentCulture("auto");
@@ -105,7 +127,6 @@ public partial class App : Application
         Theme.Changed += ApplyFluentControlTheme;
         UiScale.Set(settings.UiScale);
 
-        _host = new Downloader(AppFolders.Data, settings);
         _host.Queue.Changed += () => Dispatcher.BeginInvoke(QueueChanged);
         _host.Queue.Ended += job => Dispatcher.BeginInvoke(() => JobEnded(job));
         _one?.Listen(text => Dispatcher.BeginInvoke(() =>
