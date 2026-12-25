@@ -15,7 +15,7 @@ namespace OddDownloader.Desktop.Tests;
 /// the pointer and makes films of them. Only when ODDDOWNLOADER_FILMS says where to: it takes a while.</summary>
 public class Films
 {
-    private const double Scale = 1.6875;
+    private const double Scale = 1485 / 920.0; // as in scripts/site/films.py
     private static readonly string? Folder = Environment.GetEnvironmentVariable("ODDDOWNLOADER_FILMS");
 
     /// <summary>One film: its pictures, where the pointer goes before each of them, and how long each stays.</summary>

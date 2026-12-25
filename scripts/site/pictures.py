@@ -97,7 +97,7 @@ def all_three(looks):
 
 def commands():
     """The command line, with what it really writes."""
-    width, height = round(880 * UNIT), round(640 * UNIT)
+    width, height = 1485, 1080
     font, bold = (ImageFont.truetype(f"JetBrainsMonoNLNerdFontMono-{w}.ttf", 27) for w in ("Regular", "Bold"))
     white, quiet, pink = "#f1f3f5", "#a2abb5", "#fd83b5"
     stage = Stage((width, height))

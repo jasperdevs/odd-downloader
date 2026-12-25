@@ -75,7 +75,7 @@ With the sites yt-dlp knows, which are more than a thousand. All of them are tre
 
 ### Why does it download something first?
 
-OddDownloader is a window around three free programs: yt-dlp, FFmpeg, and Deno. The first knows the sites. The second joins picture and sound. The third runs the small scripts some sites need. They come from their makers with your first download, up to 170 MB. Each file is checked before it is used.
+OddDownloader is a window around three free programs: yt-dlp, FFmpeg, and Deno. The first knows the sites. The second joins picture and sound. The third runs the small scripts some sites need. They come from their makers, up to 170 MB, once you press Download. Each file is checked before it is used.
 
 ### Am I allowed to download a video?
 

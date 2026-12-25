@@ -22,7 +22,7 @@ const e={html:`<p>The talk you need is 12 minutes long, and the recording of the
 <h3 id="can-i-get-only-the-sound-of-a-part">Can I get only the sound of a part?</h3>
 <p>Yes. Choose <strong>Audio</strong> first, then <strong>Only a part</strong>.</p>
 <h3 id="does-this-work-with-a-live-stream">Does this work with a live stream?</h3>
-<p>Not while it&#39;s live. Wait until it is over and the site has the recording.</p>
+<p>Not while it&#39;s live. OddDownloader records a live stream from now on, until it is over or you press <strong>Stop</strong>. For a part of it, wait until the site has the whole recording.</p>
 <footer class="sources"><h2 id="sources">Sources</h2>
 <ul>
 <li><a href="https://github.com/yt-dlp/yt-dlp#download-options" target="_blank" rel="noopener noreferrer">yt-dlp: download options</a></li>

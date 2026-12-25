@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFilter
 root = pathlib.Path(__file__).resolve().parents[2]
 out = root / "site/public/assets/site"
 COLOR, FAINT = (200, 30, 120), (208, 40, 126)
-UNIT = 1.6875                      # pixels for one unit of the window, in a picture that is 1800 wide
+UNIT = 1485 / 920                  # pixels for one unit of the window, which is 920 wide, in a picture that is 1800 wide
 SIZE, WINDOW = (1800, 1200), (157, 60)
 CORNER = round(16 * UNIT)
 LOGO = re.search(r'LOGO = "([^"]+)"', (root / "site/src/components/shapes.ts").read_text(encoding="utf-8"))[1]
@@ -53,7 +53,7 @@ def rounded(size, radius):
 
 def as_on_a_mac(picture):
     """The window with the round corners and the buttons macOS gives it. Its sidebar is grey, because glass has nothing behind it here."""
-    done = picture.convert("RGBA").resize((round(880 * UNIT), round(picture.height * 880 * UNIT / picture.width)), Image.LANCZOS)
+    done = picture.convert("RGBA").resize((round(920 * UNIT), round(picture.height * 920 * UNIT / picture.width)), Image.LANCZOS)
     lights = Image.new("RGBA", (400, 160))
     for i, color in enumerate(("#ff5f57", "#febc2e", "#28c840")):
         x, y, r = (26 + 23 * i) * UNIT * 2, 27 * UNIT * 2, 7 * UNIT * 2

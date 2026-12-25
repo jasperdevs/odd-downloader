@@ -42,7 +42,7 @@ Yes. Choose **Audio** first, then **Only a part**.
 
 ### Does this work with a live stream?
 
-Not while it's live. Wait until it is over and the site has the recording.
+Not while it's live. OddDownloader records a live stream from now on, until it is over or you press **Stop**. For a part of it, wait until the site has the whole recording.
 
 ## Sources
 
