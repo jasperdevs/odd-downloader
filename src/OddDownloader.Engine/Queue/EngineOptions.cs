@@ -66,6 +66,15 @@ public sealed record Job
     /// <summary>Not before this time, or null for as soon as there is room.</summary>
     public DateTimeOffset? StartAt { get; set; }
 
+    /// <summary>A stream that was live when the link was given. It is recorded until it is over, or until somebody ends it.</summary>
+    public bool Live { get; set; }
+
+    /// <summary>The recording was ended. What is there becomes the file.</summary>
+    public bool Stopped { get; set; }
+
+    /// <summary>How far a paused one had come, from 0 to 1.</summary>
+    public double? Came { get; set; }
+
     /// <summary>The size of the picture that it has, or will have as far as anybody knows.</summary>
     public int? Height { get; set; }
 
@@ -112,7 +121,11 @@ public sealed record Job
 }
 
 /// <summary>How a running download is doing. Not saved.</summary>
-public sealed record JobProgress(YtDlp.Step Step, double? Share, long Bytes, double? BytesPerSecond, double? SecondsLeft, string Note = "");
+public sealed record JobProgress(YtDlp.Step Step, double? Share, long Bytes, double? BytesPerSecond, double? SecondsLeft, string Note = "")
+{
+    /// <summary>How long a stream has been recorded.</summary>
+    public double? Recorded { get; init; }
+}
 
 /// <summary>What came of a download, beside its files.</summary>
 public sealed record Outcome(IReadOnlyList<string> Files, int? Height, string Note);

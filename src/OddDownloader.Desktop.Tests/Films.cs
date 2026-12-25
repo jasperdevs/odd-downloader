@@ -266,14 +266,21 @@ public class Films
             case "files" or "sites" or "general":
                 string page = char.ToUpperInvariant(name[0]) + name[1..];
                 film.Show(700);
-                film.Click(film.Tab(page), 1500, () =>
+                film.Click(film.Tab("Settings"), name == "general" ? 1500 : 600, () =>
                 {
-                    film.Window.Open(page);
+                    film.Window.Open("Settings");
                     Wait();
                     // The films show a Mac, wherever they are made.
                     film.Say(text => text.Contains("odddownloader-look", StringComparison.Ordinal), "/Users/alex/Downloads");
                     film.Say(text => text.Contains("this works with Firefox", StringComparison.Ordinal), "For videos you can only see when you are signed in.");
                 });
+                if (name != "general")
+                {
+                    film.Window.Open(page);
+                    Wait();
+                    film.Show(1500, click: false);
+                }
+
                 if (name == "files")
                 {
                     var on = film.Find<Wpf.Ui.Controls.ToggleSwitch>(b => AutomationProperties.GetName(b) == "Subtitles");

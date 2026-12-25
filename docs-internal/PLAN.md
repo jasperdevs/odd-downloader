@@ -15,10 +15,6 @@ Where this stands, so that somebody else can go on from the repository alone. Wh
 
 ## After the first version
 
-- Keep a playlist or channel up to date by itself.
-- Patterns for file names.
-- Choose between several sound tracks.
-- Live streams while they run.
 - Open sooner the first time after installing. It takes about 3 seconds then.
 - More languages (`src/OddDownloader/Localization`).
 

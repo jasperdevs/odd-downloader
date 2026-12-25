@@ -86,11 +86,15 @@ public sealed class ToolStore(string folder, ToolSources sources, IWeb web, IPro
         return state.CheckedAt is not { } last || _clock.GetUtcNow() - last > wait || last > _clock.GetUtcNow();
     }
 
+    /// <summary>Who gets a helper that is missing, for those who ask first. Without it, <see cref="NeedAsync"/> does it at once.</summary>
+    public Func<Tool, CancellationToken, Task>? Supply { get; set; }
+
     /// <summary>Makes sure the helper is there. Looks nowhere when it already is.</summary>
     public async Task<string> NeedAsync(Tool tool, Action<ToolProgress>? progress, CancellationToken stop)
     {
         if (Program(tool) is { } ready) return ready;
-        await UpdateAsync(tool, daily: false, progress, stop, onlyIfMissing: true).ConfigureAwait(false);
+        if (Supply is { } supply) await supply(tool, stop).ConfigureAwait(false);
+        else await UpdateAsync(tool, daily: false, progress, stop, onlyIfMissing: true).ConfigureAwait(false);
         return Program(tool) ?? throw new ToolException($"{tool} is not there after it was installed.");
     }
 

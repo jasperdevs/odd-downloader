@@ -26,6 +26,12 @@ internal sealed class JobRow : Border
     private ProgressBar? _bar;
     private Job _job;
     private bool _fileWasThere, _wasLater;
+    private long _sure;
+
+    /// <summary>X was clicked a moment ago, and is asked for once more.</summary>
+    private bool IsSure => _sure > 0 && Environment.TickCount64 - _sure < 8000;
+
+    private bool IsRecording => _job is { Live: true, Stopped: false, State: JobState.Running };
 
     /// <param name="wholeList">Shows all of the list that the link of this one is in.</param>
     public JobRow(Downloader host, Job job, Action sites, Action<string> wholeList)
@@ -43,7 +49,7 @@ internal sealed class JobRow : Border
         if (ReferenceEquals(job, _job) || job == _job)
             return;
         // Only what can be seen counts. A row that is built again loses the keyboard focus.
-        bool same = job.State == _job.State && job.Title == _job.Title && job.Failure == _job.Failure && job.Files.Count == _job.Files.Count && _host.Queue.IsLater(job) == _wasLater;
+        bool same = job.State == _job.State && job.Title == _job.Title && job.Failure == _job.Failure && job.Files.Count == _job.Files.Count && job.Stopped == _job.Stopped && _host.Queue.IsLater(job) == _wasLater;
         _job = job;
         if (!same)
             Build();
@@ -53,7 +59,7 @@ internal sealed class JobRow : Border
     {
         bool hadFocus = IsKeyboardFocusWithin;
         AutomationProperties.SetName(this, _job.Title);
-        (_status, _bar, _wasLater) = (null, null, _host.Queue.IsLater(_job));
+        (_status, _bar, _wasLater, _sure) = (null, null, _host.Queue.IsLater(_job), 0);
         var title = LinkCard.OneLine(_job.Title.Length > 0 ? _job.Title : _job.Link);
         title.ToolTip = title.Text;
         if (_job is { State: JobState.Failed, Failure: { } kind })
@@ -80,7 +86,8 @@ internal sealed class JobRow : Border
         words.Children.Add(title);
         _status = Note("");
         words.Children.Add(_status);
-        if (_job.State == JobState.Running)
+        // Nobody knows how long a stream goes on, and a bar that never fills says nothing.
+        if (_job.State == JobState.Running && !IsRecording)
             words.Children.Add(_bar = new ProgressBar { Maximum = 1, Margin = new Thickness(0, 4, 0, 4) });
         row.Children.Add(words);
         Child = row;
@@ -100,6 +107,12 @@ internal sealed class JobRow : Border
                     : Icon("\uE898", T("Download this one next"), () => _host.Queue.MoveToFront(id));
                 yield return Icon(SymbolRegular.Pause20, T("Pause"), () => _host.Queue.Pause(id));
                 break;
+            case JobState.Running when _job.Live:
+                if (!IsRecording) break;
+                var end = Do("Stop", () => _host.Queue.Finish(id));
+                end.ToolTip = T("Ends the recording and keeps it");
+                yield return end;
+                break;
             case JobState.Running:
                 yield return Icon(SymbolRegular.Pause20, T("Pause"), () => _host.Queue.Pause(id));
                 break;
@@ -115,7 +128,12 @@ internal sealed class JobRow : Border
                 break;
         }
 
-        yield return Icon("\uE711", _job.State == JobState.Done ? T("Remove from the list. The file stays.") : T("Cancel"), () => _host.Queue.Remove(id));
+        yield return Icon("\uE711", _job.State == JobState.Done ? T("Remove from the list. The file stays.") : IsRecording ? T("Throw the recording away") : T("Cancel"), () =>
+        {
+            // What is live can't be fetched again.
+            if (IsRecording && !IsSure) { _sure = Environment.TickCount64; Refresh(); }
+            else _host.Queue.Remove(id);
+        });
     }
 
     internal IEnumerable<MenuItem?> Menu()
@@ -135,9 +153,9 @@ internal sealed class JobRow : Border
             if (LinkReader.IsVideoInList(_job.Link)) yield return MenuLine("Show the whole list", () => _wholeList(_job.Link));
             yield return MenuLine("Download again", () => _host.Queue.Add([_job with
             {
-                Id = Guid.NewGuid().ToString("N"), State = JobState.Waiting, Files = [], EndedAt = null, Note = "", Source = null, StartAt = _host.StartAt, AddedAt = DateTimeOffset.UtcNow,
+                Id = Guid.NewGuid().ToString("N"), State = JobState.Waiting, Files = [], EndedAt = null, Note = "", Source = null, Stopped = false, StartAt = _host.StartAt, AddedAt = DateTimeOffset.UtcNow,
             }]));
-            if (_job is { Choice: { AudioOnly: false, OnlySubtitles: false }, Source: null }) yield return MenuLine("Get the subtitles", () => _host.Queue.Add([_job with
+            if (_job is { Choice: { AudioOnly: false, OnlySubtitles: false }, Source: null, Live: false }) yield return MenuLine("Get the subtitles", () => _host.Queue.Add([_job with
             {
                 Id = Guid.NewGuid().ToString("N"), State = JobState.Waiting, Files = [], EndedAt = null, Note = "", Height = null, Pick = null, ExpectedBytes = null, AddedAt = DateTimeOffset.UtcNow, Choice = new DownloadChoice { OnlySubtitles = true },
             }]));
@@ -163,7 +181,9 @@ internal sealed class JobRow : Border
         {
             case JobState.Running:
                 var progress = _host.Queue.Progress(_job.Id);
-                _status.Text = progress is null ? T("Starting") : Words.Say(progress);
+                _status.Text = (progress is null ? T("Starting") : Words.Say(progress)) + (IsSure ? "\n" + T("Click X once more to throw this recording away.") : "");
+                // The same song as MP3 and as FLAC, one below the other.
+                if (_host.Queue.Jobs.Any(j => j.Id != _job.Id && j.Title == _job.Title && j.State != JobState.Failed)) _status.Text = Words.Say(_job) + " · " + _status.Text;
                 if (_bar is not null)
                 {
                     _bar.IsIndeterminate = progress?.Share is null || progress.Step != Step.Loading;
@@ -175,7 +195,7 @@ internal sealed class JobRow : Border
                 _status.Text = (_job.StartAt is { } at && _wasLater ? T("Starts at {0}", Clock.Say(at)) : T("Waiting")) + " · " + About();
                 break;
             case JobState.Paused:
-                _status.Text = T("Paused") + (_host.Queue.Progress(_job.Id)?.Share is > 0 and var share ? " · " + share.ToString("P0", OddSnap.Services.LocalizationService.CurrentCulture) : "") + " · " + About();
+                _status.Text = T("Paused") + ((_host.Queue.Progress(_job.Id)?.Share ?? _job.Came) is > 0 and var share ? " · " + share.ToString("P0", OddSnap.Services.LocalizationService.CurrentCulture) : "") + " · " + About();
                 break;
             case JobState.Done when !_fileWasThere:
                 _status.Text = T("The file was moved or deleted");

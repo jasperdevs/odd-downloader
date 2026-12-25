@@ -134,8 +134,13 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
         if (job.Source is not null) return await ConvertAsync(job, work, report, stop).ConfigureAwait(false);
 
         var note = "";
-        var files = await WithCareAsync(job.Link, options, async (program, setup, ct) =>
+        List<FinishedFile> files;
+        // The rest of a recording: it was ended, or the computer went off. The stream itself has gone on, so that is all there is of it.
+        if (job.Live && Recorded(work) is { } before) files = [await KeepAsync(job, before, work, report, stop).ConfigureAwait(false)];
+        else if (job.Stopped) throw new FetchException(new Failure(FailureKind.NothingRecorded, Remedy.TryAgain, ""));
+        else files = await WithCareAsync(job.Link, options, async (program, setup, ct) =>
         {
+            using var watch = job.Live ? WatchRecording(work, report) : null;
             var finished = new List<FinishedFile>();
             var meter = new ProgressMeter(job.ExpectedBytes);
             var request = new DownloadRequest
@@ -144,6 +149,7 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
                 ListItem = job.ListItem,
                 WorkFolder = work,
                 Choice = job.Pick is { } pick ? job.Choice with { MaxHeight = pick } : job.Choice,
+                Live = job.Live,
                 EmbedDetails = options.Details,
                 EmbedChapters = options.Chapters,
                 EmbedCover = options.Cover,
@@ -153,6 +159,8 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
                 SubtitleLanguages = options.SubtitleLanguages,
                 SpeedLimit = options.SpeedLimit,
             };
+            // Nobody has written any of these for something that is happening now.
+            if (job.Live) request = request with { EmbedSubtitles = false, SubtitleFiles = false, Choice = request.Choice with { Sponsors = SponsorParts.Keep } };
             note = "";
             // They are for the whole video, and would come at the wrong moments.
             if ((request.EmbedSubtitles || request.SubtitleFiles) && request.Choice is { AudioOnly: false, OnlySubtitles: false, Part.IsEmpty: false })
@@ -162,6 +170,7 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
             {
                 if (OutputReader.TryLoad(line, out var load))
                 {
+                    if (job.Live) return;
                     meter.Add(load);
                     report?.Invoke(new JobProgress(Step.Loading, meter.Share, meter.Bytes, meter.BytesPerSecond, meter.SecondsLeft));
                 }
@@ -217,6 +226,9 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
                 else break;
                 lock (finished) finished.Clear();
             }
+            // The stream broke off. What came before is worth keeping, and trying again would only get what comes later.
+            watch?.Dispose();
+            if (job.Live && Recorded(work) is { } part) return ([await KeepAsync(job, part, work, report, ct).ConfigureAwait(false)], null);
             if (result.ExitCode == 0 && request.Choice.OnlySubtitles) return (null, new Failure(FailureKind.NoSubtitles, Remedy.None, ""));
             // The one thing that makes yt-dlp end well without a file is our filter for streams that are still running.
             if (result.ExitCode == 0) return (null, new Failure(FailureKind.LiveNow, Remedy.WaitUntilOver, "Still live."));
@@ -254,6 +266,53 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
         Forget(job);
         tools.Prove(Tool.Ffmpeg);
         return new Outcome(placed, files[0].Size, note);
+    }
+
+    // ── Streams that are live ────────────────────────────────────
+
+    /// <summary>What there is of a recording that did not come to its end, or null.</summary>
+    private static string? Recorded(string work) => new DirectoryInfo(work).EnumerateFiles()
+        .Where(f => f.Extension is ".part" or ".mp4" or ".mkv" or ".webm" or ".ts" or ".m4a" && !f.Name.StartsWith("kept.", StringComparison.Ordinal) && !f.Name.Contains(".temp.", StringComparison.Ordinal))
+        .Select(f => (f.FullName, Length: RealLength(f.FullName))).Where(f => f.Length > 0).OrderByDescending(f => f.Length).Select(f => f.FullName).FirstOrDefault();
+
+    /// <summary>The folder does not know how large a file is that is still being written.</summary>
+    private static long RealLength(string file)
+    {
+        try { using var open = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return open.Length; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return 0; }
+    }
+
+    /// <summary>FFmpeg does the recording and says little, so its file shows how far it is.</summary>
+    private static Timer WatchRecording(string work, Action<JobProgress>? report)
+    {
+        long begun = 0;
+        return new Timer(_ =>
+        {
+            try
+            {
+                var bytes = Recorded(work) is { } file ? RealLength(file) : 0;
+                if (bytes > 0 && begun == 0) begun = System.Diagnostics.Stopwatch.GetTimestamp();
+                report?.Invoke(new JobProgress(Step.Recording, null, bytes, null, null) { Recorded = begun == 0 ? null : System.Diagnostics.Stopwatch.GetElapsedTime(begun).TotalSeconds });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* The folder is gone, because it is over. */ }
+        }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    /// <summary>Makes the file that was asked for of what was recorded.</summary>
+    private async Task<FinishedFile> KeepAsync(Job job, string recorded, string work, Action<JobProgress>? report, CancellationToken stop)
+    {
+        report?.Invoke(new JobProgress(Step.Converting, null, 0, null, null));
+        var program = tools.Program(Tool.Ffmpeg)!;
+        FileParts parts;
+        try { parts = await Converter.LookAsync(runner, program, recorded, stop).ConfigureAwait(false); }
+        catch (IOException e) { throw new FetchException(new Failure(FailureKind.NothingRecorded, Remedy.TryAgain, e.Message)); }
+        var choice = job.Choice.AudioOnly || parts.Video.Length > 0 ? job.Choice : job.Choice with { AudioOnly = true, Audio = AudioKind.Original };
+        var kind = ChoiceMaker.Extension(choice) is { Length: > 0 } known ? known : parts.Audio switch { "aac" => ".m4a", "mp3" => ".mp3", "opus" => ".opus", _ => ".mka" };
+        var made = Path.Combine(work, "kept" + kind);
+        try { parts = await Converter.RunAsync(runner, program, recorded, made, choice, everywhere: false, share => report?.Invoke(new JobProgress(Step.Converting, share, 0, null, null)), stop).ConfigureAwait(false); }
+        catch (IOException e) when (IsDiskFull(e) || e.Message.Contains("No space left", StringComparison.OrdinalIgnoreCase)) { throw new FetchException(new Failure(FailureKind.DiskFull, Remedy.FreeSpace, e.Message)); }
+        catch (IOException e) { throw new FetchException(new Failure(FailureKind.CannotConvert, Remedy.TryAgain, e.Message)); }
+        return new FinishedFile(made, job.Title, "", null, null, job.MediaId, null) { Site = job.Site, Size = parts.Size, Date = DateTime.Now.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture) };
     }
 
     /// <summary>Options that say what kind of file it becomes.</summary>

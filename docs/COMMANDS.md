@@ -516,7 +516,7 @@ odddownloader completions fish > ~/.config/fish/completions/odddownloader.fish
 |---|---|---|
 | `kind` | Video or audio | video or audio |
 | `quality` | Quality | plays-everywhere, best, or a height such as 1080 |
-| `format` | Format | mp4, mkv, webm |
+| `format` | Format | mp4, mkv, webm, or subtitles for nothing else |
 | `audio-quality` | Quality | best, or kilobits per second from 32 to 512 |
 | `audio-format` | Format | mp3, m4a, original, opus, flac, wav |
 | `auto` | Auto | on or off |
@@ -665,7 +665,8 @@ With `--json` every result is one object on a line of its own. These names stay 
 | `cannot-write` | The file could not be saved |
 | `helper-missing` | A part could not be downloaded |
 | `helper-broken` | The file could not be finished |
-| `live-now` | This is still live |
+| `live-now` | This is live now |
+| `nothing-recorded` | Nothing was recorded |
 | `not-started` | This has not started yet |
 | `format-gone` | This quality is gone |
 | `browser-locked` | Your browser keeps its sign-in locked |

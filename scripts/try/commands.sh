@@ -61,4 +61,21 @@ echo "== Ctrl+C leaves nothing half-made"
 set +m
 sleep 6; if [ "${OS:-}" = Windows_NT ]; then kill -INT $slow 2>/dev/null || true; else kill -INT -- -$slow; fi
 if [ "${OS:-}" != Windows_NT ]; then got=0; wait $slow || got=$?; [ "$got" = 130 ] || { echo "It ended with $got" >&2; exit 1; }; [ -z "$(ls -A "$files/stopped" 2>/dev/null)" ]; else kill -9 $slow 2>/dev/null || true; wait $slow 2>/dev/null || true; fi
+echo "== A stream that is live"
+# Its pieces are 2 seconds of sound each. Ctrl+C ends and keeps a recording, also when the terminal sends it to yt-dlp and FFmpeg too.
+if python=$(command -v python3 || command -v python); then
+    code 0 "$video" -o "$files/piece.mp3" --from 0:10 --to 0:12 --plain
+    "$python" "$(dirname "$0")/server.py" "$files/piece.mp3" 8791 > /dev/null 2>&1 & server=$!
+    trap 'kill $server 2>/dev/null || true' EXIT; sleep 2
+    code 0 http://127.0.0.1:8791/stream/short.m3u8 --audio mp3 -o "$files/live"; has '\.mp3' "$files/out.txt"; has 'This is live' "$files/err.txt"
+    [ "$(wc -c < "$(tr -d '\r' < "$files/out.txt")")" -gt 20000 ]
+    if [ "${OS:-}" != Windows_NT ]; then
+        set -m
+        "$odd" http://127.0.0.1:8791/stream/on.m3u8 --audio mp3 -o "$files/kept" > "$files/out.txt" 2> "$files/err.txt" < /dev/null & recording=$!
+        set +m
+        sleep 15; kill -INT -- -$recording; got=0; wait $recording || got=$?
+        [ "$got" = 130 ] || { echo "The recording ended with $got" >&2; exit 1; }
+        [ "$(wc -c < "$(cat "$files/out.txt")")" -gt 20000 ]
+    fi
+else echo "There is no Python here, so no stream."; fi
 echo "Every command works."

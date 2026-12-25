@@ -77,6 +77,8 @@ public class NewPartsTests
         Assert.Equal(12.5, parts.Seconds);
         var args = Converter.Arguments(from, "b" + to, parts, new DownloadChoice { Video = Enum.Parse<VideoKind>(to[1..], true) }, everywhere: true);
         Assert.Equal(slow, Converter.IsSlow(args));
+        // Windows on ARM has no VP9 to write.
+        Assert.DoesNotContain(Converter.HasVp9 ? "libsvtav1" : "libvpx-vp9", args);
         Assert.Equal("b" + to, args[^1]);
     }
 

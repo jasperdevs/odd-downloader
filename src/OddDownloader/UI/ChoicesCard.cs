@@ -53,14 +53,15 @@ internal sealed class ChoicesCard : Border
         top.Children.Add(_line);
         top.Children.Add(_moreButton);
         BuildMore();
-        Child = new StackPanel { Children = { top, _more } };
+        // The time stays in sight when the rest is closed: a download that waits has to have a reason.
+        Child = new StackPanel { Children = { top, _more, _startNote } };
         Refresh();
     }
 
     /// <summary>From the settings, which can also be changed on the command line.</summary>
     public void Refresh()
     {
-        var now = (_settings.AudioOnly, _settings.MaxHeight, _settings.AnyCodec, _settings.Video, _settings.Audio, _settings.AudioRate, _settings.Sponsors, _settings.YtDlpOptions, _settings.Folder, _settings.Presets);
+        var now = (_settings.AudioOnly, _settings.MaxHeight, _settings.AnyCodec, _settings.Video, _settings.Audio, _settings.AudioRate, _settings.Sponsors, _settings.YtDlpOptions, _settings.Folder, _settings.Presets, _settings.OnlySubtitles);
         if (now.Equals(_shown)) return;
         _shown = now;
         _filling = true;
@@ -80,7 +81,7 @@ internal sealed class ChoicesCard : Border
         {
             var rated = ChoiceMaker.HasRate(_settings.Audio);
             if (rated) Fill(_quality, _settings.AudioRate, Words.Rates(_settings.AudioRate));
-            else Fill(_quality, 0, [(T("All of it"), 0)]);
+            else Fill(_quality, 0, [(T("As it is"), 0)]);
             _quality.IsEnabled = rated;
             _quality.ToolTip = rated ? null : T("This keeps all the sound that the site has. It can't add what isn't there.");
             Fill(_format, _settings.Audio, [.. new[] { AudioKind.Mp3, AudioKind.M4a, AudioKind.Opus, AudioKind.Flac, AudioKind.Wav, AudioKind.Original }.Select(k => (Words.Say(k), k))]);
@@ -88,10 +89,11 @@ internal sealed class ChoicesCard : Border
         else
         {
             var choice = _settings.ToChoice();
-            Fill(_quality, (choice.MaxHeight, choice.AnyCodec), Words.Qualities(choice.Video, choice.MaxHeight));
-            _quality.IsEnabled = true;
-            _quality.ToolTip = null;
-            Fill(_format, _settings.Video, [.. Enum.GetValues<VideoKind>().Select(k => (Words.Say(k), k))]);
+            if (choice.OnlySubtitles) Fill(_quality, 0, [("SRT", 0)]);
+            else Fill(_quality, (choice.MaxHeight, choice.AnyCodec), Words.Qualities(choice.Video, choice.MaxHeight));
+            _quality.IsEnabled = !choice.OnlySubtitles;
+            _quality.ToolTip = choice.OnlySubtitles ? T("Files with the words and their times. Settings has the languages.") : null;
+            Fill<VideoKind?>(_format, choice.OnlySubtitles ? null : _settings.Video, [.. Enum.GetValues<VideoKind>().Select(k => (Words.Say(k), (VideoKind?)k)), (T("Only subtitles"), null)]);
         }
 
         var current = _settings.Presets.FirstOrDefault(p => Preset.Of(_settings, p.Name) == p)?.Name ?? "";
@@ -120,7 +122,11 @@ internal sealed class ChoicesCard : Border
         if (_filling || _format.SelectedIndex < 0) return;
         var name = (_format.SelectedItem as ComboBoxItem)?.Content as string;
         if (_settings.AudioOnly) Change(s => s.Audio = Enum.GetValues<AudioKind>().First(k => Words.Say(k) == name));
-        else Change(s => s.Video = Enum.GetValues<VideoKind>().First(k => Words.Say(k) == name));
+        else Change(s =>
+        {
+            s.OnlySubtitles = !Enum.GetValues<VideoKind>().Any(k => Words.Say(k) == name);
+            if (!s.OnlySubtitles) s.Video = Enum.GetValues<VideoKind>().First(k => Words.Say(k) == name);
+        });
     }
 
     // ── Presets, and when to start ───────────────────────────────
@@ -192,7 +198,11 @@ internal sealed class ChoicesCard : Border
         _startNote.Margin = _presetNote.Margin = new Thickness(0, 0, 0, 8);
         _startNote.Visibility = Visibility.Collapsed;
         Announce(_startNote);
-        _more.Children.Add(_startNote);
+        if (_host.StartAt is { } before)
+        {
+            (_lastTime, _time.Text) = (Clock.Say(before), Clock.Say(before));
+            _start.SelectedIndex = 1;
+        }
     }
 
     private string _lastTime = Clock.Late;
@@ -204,7 +214,7 @@ internal sealed class ChoicesCard : Border
         if (good) _lastTime = _time.Text;
         // While something else is written, the last good time goes on counting.
         _host.StartAt = later ? Clock.Next(_lastTime) : null;
-        _startNote.Text = !later || _host.StartAt is not { } at ? "" : good ? T("New downloads wait until {0}. OddDownloader has to be open then.", Clock.Say(at))
+        _startNote.Text = !later || _host.StartAt is not { } at ? "" : good ? T("New downloads wait until {0}. Leave OddDownloader running until then.", Clock.Say(at))
             : T("Write a time, such as {0}. Until then, new downloads wait until {1}.", Clock.Late, Clock.Say(at));
         _startNote.Visibility = later ? Visibility.Visible : Visibility.Collapsed;
     }

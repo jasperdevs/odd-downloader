@@ -40,9 +40,11 @@
 
   <!-- The windows are the same .xaml files as on Windows. -->
   <ItemGroup>
-    <Xaml Include="$(Shared)App.xaml;$(Shared)UI\Controls\OddSnapTitleBar.xaml;$(Own)UI\**\*.xaml" />
+    <Xaml Include="$(Shared)App.xaml;$(Shared)UI\Controls\OddSnapTitleBar.xaml;$(Own)UI\**\*.xaml" Exclude="$(Own)UI\Styles.xaml" />
     <AdditionalFiles Include="@(Xaml)" />
     <EmbeddedResource Include="@(Xaml)" LogicalName="Xaml/%(Filename)%(Extension)" />
+    <!-- By the address that the windows ask for on Windows too. -->
+    <EmbeddedResource Include="$(Own)UI\Styles.xaml" Link="UI\Styles.xaml" LogicalName="UI/Styles.xaml" />
     <ProjectReference Include="$(OddSnap)OddSnap.Generator\OddSnap.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 

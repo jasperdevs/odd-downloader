@@ -19,6 +19,7 @@ Read on 2026-12-25 from the pages, the sources, and the reports of [4K Video Dow
 | Subtitles in the video, or beside it, also automatic ones | Yes | Yes | Yes | Yes |
 | Only the subtitles | Not found | No | Yes | Yes |
 | Only a part, by time or by chapter | Not found | By time | Yes | Yes |
+| Record a stream while it is live | Not found | Not found | Yes, by [its issue 500](https://github.com/aandrew-me/ytDownloader/issues/500) | Yes. Ending it, a lost connection, or a restart keeps what is there |
 | Leave out sponsor parts | Not found | Yes, one kind | Not found | Yes, two kinds, or as chapters |
 | A file that plays on every device | By device | By codec | A switch | Yes, from the start |
 | Convert a finished file | Not found | While downloading | Yes, also to a size | Yes |
@@ -44,6 +45,10 @@ Read on 2026-12-25 from the pages, the sources, and the reports of [4K Video Dow
 | The whole channel, starting from one video | 4K | Pasting the address of the channel does it |
 | Log in to a site inside the app | 4K | We never see passwords. The sign-in of the browser can be used |
 | A light or dark of its own | Parabolic, ytDownloader | It goes by the system, as everything in OddSuite does |
+| Sort the list, or choose several rows | 4K | The newest is on top, "Find in the list" finds the rest, and it can clear or show only what it found |
+| One speed limit for all downloads together | Asked for by a tester | yt-dlp can only hold back one download at a time. "Downloads at the same time" and the limit for each make the sum |
+| UI scale above 140 % | Asked for by a tester | The scale of Windows, Mac, or Linux comes on top of it, and the window is tested up to 200 % there |
+| A length for a recording, or its start from the past | yt-dlp, for YouTube only | It ends with the stream or with "Stop" |
 | Other languages than English | All three | The texts are ready to be translated. A machine's words that nobody here can check would be worse than plain English |
 
 ## Where they are still better

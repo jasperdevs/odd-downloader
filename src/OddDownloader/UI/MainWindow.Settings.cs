@@ -22,6 +22,23 @@ public partial class MainWindow
 {
     private Preferences Settings => _host.Settings;
 
+    /// <summary>The groups of the page, to go to one of them from elsewhere.</summary>
+    private readonly Dictionary<string, FrameworkElement> _groups = [];
+
+    private StackPanel BuildSettings()
+    {
+        var page = new StackPanel();
+        foreach (var (name, group) in ((string, StackPanel)[])[("General", BuildGeneral()), ("Files", BuildFiles()), ("Sites", BuildSites())])
+        {
+            var title = Text(T(name));
+            (title.FontSize, title.FontWeight, title.Margin) = (Sizes.Subtitle, FontWeights.SemiBold, new Thickness(0, page.Children.Count == 0 ? 0 : 36, 0, 12));
+            AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
+            page.Children.Add(_groups[name] = title);
+            page.Children.Add(group);
+        }
+        return page;
+    }
+
     // ── General ──────────────────────────────────────────────────
 
     private StackPanel BuildGeneral()
@@ -52,7 +69,7 @@ public partial class MainWindow
             Switch(Settings.TellWhenDone, on => Settings.Change(s => s.TellWhenDone = on))));
 
         Button? forget = null;
-        forget = Do("Forget all", () =>
+        forget = DoTwice("Forget all", () => T("Forget everything?"), () =>
         {
             _host.ForgetDone();
             forget!.IsEnabled = false;
@@ -120,8 +137,17 @@ public partial class MainWindow
 
         page.Children.Add(Heading("Subtitles"));
         var languages = new Wpf.Ui.Controls.TextBox { Text = Settings.SubtitleLanguages, Width = 160, Height = Sizes.ControlHeight, ClearButtonEnabled = false, MaxLength = 60 };
-        languages.TextChanged += (_, _) => Settings.Change(s => s.SubtitleLanguages = languages.Text);
-        var languageCard = Setting("\uE8C1", "Languages", "Short codes with commas between them, such as en, de, pt-BR.", languages);
+        var wrong = Note("");
+        Announce(wrong);
+        languages.TextChanged += (_, _) =>
+        {
+            var good = SettingNames.Codes(languages.Text) is not null;
+            if (good) Settings.Change(s => s.SubtitleLanguages = languages.Text);
+            Complain(wrong, good ? "" : T("Codes have 2 letters or more. Until then, {0} is used.", string.Join(", ", Preferences.Languages(Settings.SubtitleLanguages))));
+            wrong.Visibility = good ? Visibility.Collapsed : Visibility.Visible;
+        };
+        wrong.Visibility = Visibility.Collapsed;
+        var languageCard = Setting("\uE8C1", "Languages", "Short codes with commas between them, such as en, de, pt-BR.", languages, below: wrong);
         var automatic = Setting("\uE945", "Also automatic ones", "What a computer has heard or translated. Used where nobody has written any.", Switch(Settings.AutoSubtitles, on => Settings.Change(s => s.AutoSubtitles = on)));
         void ShowMore() => automatic.Visibility = Settings.Subtitles || Settings.SubtitleFiles ? Visibility.Visible : Visibility.Collapsed;
         page.Children.Add(Setting("\uE7F0", "Subtitles", "Put them into the video when the site has them. You can turn them on in your player.", Switch(Settings.Subtitles, on => { Settings.Change(s => s.Subtitles = on); ShowMore(); })));
@@ -153,7 +179,8 @@ public partial class MainWindow
         {
             var problem = NamePattern.Check(own.Text);
             var (folders, name) = problem is null ? NamePattern.Make(own.Text, new NameParts { Title = "Elephants Dream", Author = "Blender Studio", Date = "20060324", Site = "YouTube", Id = "TLkA0RELQ1g", Quality = "1080p", Playlist = "Open films", Number = "03" }) : ([], "");
-            example.Text = problem is null ? T("Example: {0}", string.Join(System.IO.Path.DirectorySeparatorChar, [.. folders, name]) + ".mp4") : T(problem);
+            Complain(example, problem is null ? "" : T(problem) + " " + T("Until then, the last pattern that worked is used."));
+            if (problem is null) example.Text = T("Example: {0}", string.Join(System.IO.Path.DirectorySeparatorChar, [.. folders, name]) + ".mp4");
         }
         System.Windows.Controls.ComboBox? box = null;
         own.TextChanged += (_, _) =>
@@ -215,7 +242,7 @@ public partial class MainWindow
             : "New videos can come by themselves. Paste the link of a playlist or a channel, and tick the box below its videos.", now, below: state));
         foreach (var one in all)
         {
-            var about = Note((one.Choice.AudioOnly ? Words.Say(one.Choice.Audio) : Words.Say(one.Choice.Video)) + " · " + one.Folder
+            var about = Note((one.Choice.OnlySubtitles ? T("Subtitles") : one.Choice.AudioOnly ? Words.Say(one.Choice.Audio) : Words.Say(one.Choice.Video)) + " · " + one.Folder
                 + (one.Problem is { } why ? "\n" + T(FailureWords.Say(why).Title) : one.LookedAt is { } at ? " · " + T("looked at {0}", at.LocalDateTime.ToString("g", OddSnap.Services.LocalizationService.CurrentCulture)) : ""));
             var name = LinkCard.OneLine(one.Title);
             var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(44, 0, 16, 0), Children = { name, about } };
@@ -233,14 +260,14 @@ public partial class MainWindow
         var note = Note("");
         note.Visibility = Visibility.Collapsed;
         Announce(note);
-        var box = new Wpf.Ui.Controls.TextBox { Text = Settings.YtDlpOptions, Height = Sizes.ControlHeight, ClearButtonEnabled = false, MaxLength = 500, PlaceholderText = "-N 8 --retries 20", Margin = new Thickness(0, 8, 0, 0) };
+        var box = new Wpf.Ui.Controls.TextBox { Text = Settings.YtDlpOptions, Height = Sizes.ControlHeight, ClearButtonEnabled = false, MaxLength = 500, PlaceholderText = T("For example: {0}", "-N 8 --retries 20"), Margin = new Thickness(0, 8, 0, 0) };
         AutomationProperties.SetName(box, T("Options for yt-dlp"));
         OddSnap.Services.LocalizationService.SetIsLeftToRight(box, true);
         box.TextChanged += (_, _) =>
         {
             var good = PassedOn.TryRead(box.Text, out _, out var problem);
             if (good) Settings.Change(s => s.YtDlpOptions = box.Text.Trim());
-            note.Text = good ? "" : problem;
+            Complain(note, good ? "" : problem);
             note.Visibility = good ? Visibility.Collapsed : Visibility.Visible;
         };
         return Setting("\uE943", "Options for yt-dlp", "They are added to every download, as in a terminal. Those that run programs, read other files, or hide who you are don't work here.", null, below: new StackPanel { Children = { box, note } });
@@ -321,7 +348,8 @@ public partial class MainWindow
         {
             var state = _host.Tools.State(tool);
             about.Text = _host.Tools.IsReady(tool)
-                ? T("Version {0}", state.Current) + (state.InstalledAt is { } at ? " · " + T("since {0}", at.LocalDateTime.ToString("d", OddSnap.Services.LocalizationService.CurrentCulture)) : "")
+                // Some builds have no number, only the mark of a change in their source.
+                ? (state.Current?.Contains('.') == false && state.Current.Length > 6 ? T("The newest build") : T("Version {0}", state.Current)) + (state.InstalledAt is { } at ? " · " + T("since {0}", at.LocalDateTime.ToString("d", OddSnap.Services.LocalizationService.CurrentCulture)) : "")
                 : T("Comes with the first download that needs it");
             back.Visibility = _host.Tools.CanGoBack(tool) ? Visibility.Visible : Visibility.Collapsed;
         }

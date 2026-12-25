@@ -72,7 +72,15 @@ public partial class MainWindow : Window
 
     partial void PutSidebarOnGlass(bool narrow);
 
-    private void ScaleChanged(double scale) => ApplyLook();
+    /// <summary>What is in the window grows, and the window stays as large as somebody made it. It only grows when it would be too small.</summary>
+    private void ScaleChanged(double scale)
+    {
+        var (width, height, left, top, isNormal) = (ActualWidth, ActualHeight, Left, Top, WindowState == WindowState.Normal);
+        ApplyLook();
+        if (!isNormal || width <= 0 || height <= 0) return;
+        (Width, Height) = (Math.Max(width, MinWidth), Math.Max(height, MinHeight));
+        if (width >= MinWidth && height >= MinHeight) (Left, Top) = (left, top);
+    }
 
     private void ApplyLook()
     {
@@ -111,10 +119,9 @@ public partial class MainWindow : Window
         (_currentTab, _shownIndex) = (tab, index);
         FitPagesToWidth();
         MenuChanged();
-        if (tab == SitesTab)
-            ShowHelpers();
-        if (tab == FilesTab && !_lookingForNew)
-            ShowFollowed();
+        if (tab != SettingsTab) return;
+        ShowHelpers();
+        if (!_lookingForNew) ShowFollowed();
     }
 
     /// <summary>On Windows the scroll bar stands beside the page. Elsewhere it lies over it.</summary>
@@ -154,31 +161,44 @@ public partial class MainWindow : Window
     }
 
     private StackPanel Build(RadioButton tab) =>
-        tab == DownloadsTab ? BuildDownloads() : tab == GeneralTab ? BuildGeneral() : tab == FilesTab ? BuildFiles() : tab == SitesTab ? BuildSites() : BuildAbout();
+        tab == DownloadsTab ? BuildDownloads() : tab == SettingsTab ? BuildSettings() : BuildAbout();
 
+    /// <param name="page">Downloads, Settings, About, or one of the groups of the settings.</param>
     internal void Open(string page)
     {
-        var tab = NavItems.Children.OfType<RadioButton>().First(item => item.Name == page + "Tab");
+        var tab = NavItems.Children.OfType<RadioButton>().FirstOrDefault(item => item.Name == page + "Tab") ?? SettingsTab;
         if (tab.IsChecked != true)
             tab.IsChecked = true;
         if (!IsLoaded)
             ShowPage(tab, animate: false);
+        if (tab == SettingsTab && _groups.TryGetValue(page, out var group))
+        {
+            var settings = PageOf(tab);
+            settings.UpdateLayout();
+            settings.ScrollToVerticalOffset(group.TranslatePoint(default, (UIElement)settings.Content).Y);
+        }
     }
 
     /// <summary>The page under this name was changed from elsewhere, so it is built again when it is opened.</summary>
     private void Forget(RadioButton tab)
     {
+        double at = 0;
         if (_pages.Remove(tab, out var page))
+        {
+            at = page.VerticalOffset;
             PageHost.Children.Remove(page);
-        if (_currentTab == tab)
-            ShowPage(tab, animate: false);
+        }
+        if (_currentTab != tab) return;
+        ShowPage(tab, animate: false);
+        PageOf(tab).UpdateLayout();
+        PageOf(tab).ScrollToVerticalOffset(at);
     }
 
     /// <summary>The settings were changed on the command line.</summary>
     internal void SettingsChanged()
     {
         ListenToClipboard();
-        foreach (var tab in new[] { GeneralTab, FilesTab, SitesTab, AboutTab })
+        foreach (var tab in new[] { SettingsTab, AboutTab })
             Forget(tab);
     }
 
@@ -228,6 +248,32 @@ public partial class MainWindow : Window
         SidebarPane.Visibility = Look.SystemMenuWidth > 0 ? Visibility.Hidden : open || _narrow == false ? Visibility.Visible : Visibility.Collapsed;
         MenuDismissArea.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         SidebarOffset.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, slide ? Motion.FromTo(-SidebarPane.Width, 0, 200, Motion.SmoothOut) : null);
+    }
+
+    // ── Search ───────────────────────────────────────────────────
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_choices is null) return;
+        if (SearchBox.Text.Length > 0 && _currentTab != DownloadsTab)
+        {
+            var open = _menuOpen;
+            Open("Downloads");
+            if (open) SetMenuOpen(true);
+            SearchBox.Focus();
+        }
+        Sync();
+        ToTop();
+        MenuChanged();
+    }
+
+    private void SearchBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && SearchBox.Text.Length > 0) SearchBox.Text = "";
+        // In a narrow window the menu lies over what was found.
+        else if (e.Key is Key.Enter or Key.Down) { SetMenuOpen(false); FocusFirst(); }
+        else return;
+        e.Handled = true;
     }
 
     private void MenuButton_Click(object sender, RoutedEventArgs e)

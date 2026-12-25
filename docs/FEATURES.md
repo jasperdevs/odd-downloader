@@ -21,7 +21,8 @@ Whatever the window can do, a script can do too. A test reads the source of the 
 | Whole chapters | `odddownloader LINK --chapter "Credits"` |
 | Pick from a playlist: "All", "None", numbers, "Show {0} more" | `odddownloader LINK --items 1-5,8` |
 | "Show the whole list" of a video that is in one | `odddownloader LINK --playlist` |
-| "Only the subtitles", "Get the subtitles" | `odddownloader LINK --only-subtitles` |
+| "Only subtitles", "Only the subtitles", "Get the subtitles" | `odddownloader LINK --only-subtitles`, `odddownloader settings format subtitles` |
+| "Record" a stream that is live, and "Stop" to end and keep it | `odddownloader LINK`, and Ctrl+C to end and keep it. In the list, `odddownloader pause 2` |
 | Follow a playlist or a channel | `odddownloader follow LINK` |
 | "Download again" | `odddownloader LINK --again` |
 | "Show details" and "Copy details" of a problem, "Copy these links" | Every error says them, and with `--json` they are in `detail` |
@@ -31,13 +32,13 @@ Whatever the window can do, a script can do too. A test reads the source of the 
 
 | In the window | In the terminal |
 |---|---|
-| "Downloading", "Did not work", and "Finished", "Find in the list" | `odddownloader queue` |
+| "Downloading", "Did not work", and "Finished", "Find a download" | `odddownloader queue` |
 | Add something to the list | `odddownloader add LINK...` |
 | "Pause", "Pause all" | `odddownloader pause 2`, `odddownloader pause` |
 | "Resume", "Resume all", "Try again", "Try all again" | `odddownloader resume 2`, `odddownloader resume` |
 | "Download this one next", "Start now" | `odddownloader first 4` |
-| "Cancel", "Remove" | `odddownloader remove 3` |
-| "Clear the list", "Clear" what did not work | `odddownloader clear`, `odddownloader clear --failed` |
+| "Cancel", "Remove", "Throw the recording away" | `odddownloader remove 3` |
+| "Clear the list", "Clear" what did not work, "Close all that did not work" | `odddownloader clear`, `odddownloader clear --failed` |
 | "Convert to" | `odddownloader convert film.mkv --to mp4` |
 | "Open", "Show in folder", "Move the file to the Recycle Bin", "Open the page", "Copy the link" | Not needed: the command writes the whole path of every file, and `odddownloader queue --json` the link |
 
@@ -78,7 +79,7 @@ Whatever the window can do, a script can do too. A test reads the source of the 
 | In the window | In the terminal |
 |---|---|
 | "OddDownloader": "Check now" and update | `odddownloader update --check`, `odddownloader update` |
-| "Look for newer ones", with "Update now", and "Get them now" at the first start | `odddownloader update` |
+| "Look for newer ones", with "Update now", and "Download" beside "Helpers" at the first start | `odddownloader update` |
 | The versions of yt-dlp, FFmpeg, and Deno | `odddownloader helpers` |
 | "Go back" to the version before | `odddownloader go-back ffmpeg` |
 | "Log", with "Show" | `odddownloader log` |

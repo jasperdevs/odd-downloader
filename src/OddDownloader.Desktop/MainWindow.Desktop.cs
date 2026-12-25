@@ -41,7 +41,7 @@ public partial class MainWindow : IWindowMenuOwner
         OddSnap.Toolkit.Desktop.Current.SetMenu(window, new WindowMenu(this, items)
         {
             Chosen = open, Title = PageTitleText.Text, AppName = "OddDownloader", AppVersion = SidebarVersionText.Text, AppPicture = Png(AppLogo.Picture),
-            Search = "", SearchHint = Parts.T("Find a page"), CanGoBack = _visit > 0, CanGoForward = _visit < _visited.Count - 1, IsDark = Theme.IsDark,
+            Search = SearchBox.Text, SearchHint = SearchBox.PlaceholderText, CanGoBack = _visit > 0, CanGoForward = _visit < _visited.Count - 1, IsDark = Theme.IsDark,
         });
     }
 
@@ -70,15 +70,12 @@ public partial class MainWindow : IWindowMenuOwner
         MenuPages[_visited[visit]].IsChecked = true;
     }
 
-    private string _search = "";
-
-    void IWindowMenuOwner.Search(string text) => _search = text.Trim();
+    void IWindowMenuOwner.Search(string text) => SearchBox.Text = text;
 
     bool IWindowMenuOwner.SearchKey(MenuKey key)
     {
-        if (key != MenuKey.Enter || _search.Length == 0 || MenuPages.Find(page => (page.Content as string ?? "").Contains(_search, StringComparison.CurrentCultureIgnoreCase)) is not { } found)
-            return false;
-        found.IsChecked = true;
+        if (key == MenuKey.Escape) return false; // the box empties itself
+        FocusFirst();
         return true;
     }
 
@@ -115,6 +112,13 @@ public partial class MainWindow : IWindowMenuOwner
         Grid.SetRow(SidebarPane, narrow ? 1 : 0);
         Grid.SetRowSpan(SidebarPane, narrow ? 1 : 2);
         SidebarPane.Padding = new Thickness(10, narrow || !SystemLook.IsMac ? 10 : panel ? 46 : glass == GlassKind.Liquid ? 52 : 40, 10, 0);
+        // There the search is the first thing, under the buttons of the window.
+        if (SystemLook.IsMac)
+        {
+            (SearchBox.Height, SearchBox.Margin) = (28, new Thickness(0, 0, 0, 14));
+            Grid.SetRow(SearchBox, 0);
+            Grid.SetRow(SidebarName, 1);
+        }
         ((Grid)TitleStrip.Parent!).RowDefinitions[0].Height = new GridLength(narrow ? OddSnapWindowChrome.TitleBarHeight : 14);
         System.Windows.Controls.Panel.SetZIndex(TitleStrip, 22);
         TitleText.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;

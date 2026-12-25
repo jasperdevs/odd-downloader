@@ -23,6 +23,7 @@ public sealed record Preset
     public int? MaxHeight { get; init; }
     public bool AnyCodec { get; init; }
     public VideoKind Video { get; init; }
+    public bool OnlySubtitles { get; init; }
     public AudioKind Audio { get; init; }
     public int? AudioRate { get; init; }
     public SponsorParts Sponsors { get; init; }
@@ -34,10 +35,10 @@ public sealed record Preset
     public static Preset Of(Preferences s, string name) => new()
     {
         Name = name, AudioOnly = s.AudioOnly, MaxHeight = s.MaxHeight, AnyCodec = s.AnyCodec, Video = s.Video, Audio = s.Audio, AudioRate = s.AudioRate,
-        Sponsors = s.Sponsors, YtDlpOptions = s.YtDlpOptions, Folder = s.Folder,
+        Sponsors = s.Sponsors, YtDlpOptions = s.YtDlpOptions, Folder = s.Folder, OnlySubtitles = s.OnlySubtitles,
     };
 
     public void PutInto(Preferences s) =>
-        (s.AudioOnly, s.MaxHeight, s.AnyCodec, s.Video, s.Audio, s.AudioRate, s.Sponsors, s.YtDlpOptions, s.Folder) =
-        (AudioOnly, MaxHeight, AnyCodec, Video, Audio, AudioRate, Sponsors, YtDlpOptions, Folder);
+        (s.AudioOnly, s.MaxHeight, s.AnyCodec, s.Video, s.Audio, s.AudioRate, s.Sponsors, s.YtDlpOptions, s.Folder, s.OnlySubtitles) =
+        (AudioOnly, MaxHeight, AnyCodec, Video, Audio, AudioRate, Sponsors, YtDlpOptions, Folder, OnlySubtitles);
 }

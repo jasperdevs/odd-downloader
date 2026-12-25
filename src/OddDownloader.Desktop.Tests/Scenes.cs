@@ -16,13 +16,13 @@ namespace OddDownloader.Looks;
 internal sealed class Scenes : IDisposable
 {
     public static readonly string[] Names =
-        ["Start", "Empty", "Smallest", "More", "Search", "Video", "Audio", "Part", "List", "Many", "Failed", "Downloads", "General", "Files", "Sites", "About", "Narrow", "NarrowMenu", "Toast", "News"];
+        ["Start", "Helpers", "Found", "NotFound", "Empty", "Smallest", "More", "Search", "Video", "Audio", "Part", "List", "Many", "Failed", "Live", "Later", "Downloads", "General", "Files", "Sites", "About", "Narrow", "NarrowMenu", "Toast", "News"];
 
     /// <summary>For a quick look at some of them: "mac-dark-Empty,Video". Without it, all are drawn.</summary>
     public static bool IsWanted(string picture) => Environment.GetEnvironmentVariable("ODDDOWNLOADER_LOOKS") is not { Length: > 0 } wanted
         || wanted.Split(',').Any(w => picture.EndsWith("-" + w, StringComparison.Ordinal) || picture == w || w.EndsWith('-') && picture.StartsWith(w, StringComparison.Ordinal));
 
-    internal const string Elephants = "https://videos.example/elephants-dream", Films = "https://videos.example/open-films", Gone = "https://videos.example/gone";
+    internal const string Elephants = "https://videos.example/elephants-dream", Films = "https://videos.example/open-films", Gone = "https://videos.example/gone", Live = "https://videos.example/live";
     private readonly string _folder;
     private readonly Downloader _host;
 
@@ -76,7 +76,13 @@ internal sealed class Scenes : IDisposable
                 ("cosmos-laundromat", "Cosmos Laundromat: First Cycle", 730, "cosmos"), ("machine", "The making of Elephants Dream", 1712, "elephants"),
             }.Select(v => new { _type = "url", ie_key = "Example", id = v.Item1, url = "https://videos.example/" + v.Item1, title = v.Item2, duration = v.Item3, thumbnail = Picture(v.Item4) }).ToArray(),
         }
-        : new
+        : link == Live
+        ? new
+        {
+            _type = "video", id = "live", title = "Big Buck Bunny, all night", uploader = "Blender Studio", live_status = "is_live", extractor_key = "Example", webpage_url = link, thumbnail = Picture("dillama"),
+            formats = new[] { new { format_id = "720", ext = "mp4", height = 720, width = 1280, vcodec = "avc1.64001f", acodec = "mp4a.40.2", fps = 30, protocol = "m3u8_native" } },
+        }
+        : (object)new
         {
             _type = "video", id = link[(link.LastIndexOf('/') + 1)..], title = "Elephants Dream", uploader = "Blender Studio", duration = 654, extractor_key = "Example", webpage_url = link, thumbnail = Picture("machine"),
             chapters = new[] { new { title = "The machine", start_time = 0, end_time = 131 }, new { title = "The telephone room", start_time = 131, end_time = 325 }, new { title = "The dancing birds", start_time = 325, end_time = 512 }, new { title = "Credits", start_time = 512, end_time = 654 } },
@@ -97,7 +103,12 @@ internal sealed class Scenes : IDisposable
     private static async Task<RunResult> AnswerAsync(string program, IReadOnlyList<string> args, Action<string>? say, CancellationToken stop)
     {
         if (!args.Contains("--paths"))
-            return args[^1] == Gone ? FakeRunner.Bad("ERROR: [example] gone: Video unavailable. This video has been removed by the uploader") : FakeRunner.Good(Json(args[^1]));
+            return args[^1].StartsWith(Gone, StringComparison.Ordinal) ? FakeRunner.Bad("ERROR: [example] gone: Video unavailable. This video has been removed by the uploader") : FakeRunner.Good(Json(args[^1]));
+        if (args.Contains("--downloader-args"))
+        {
+            using (var part = File.Create(Path.Combine(args[args.ToList().IndexOf("--paths") + 1], "00001-0-live.mp4.part"))) part.SetLength(45_300_000);
+            await Task.Delay(Timeout.Infinite, stop);
+        }
         if (args[^1].Contains("machine"))
             return FakeRunner.Bad("ERROR: [example] machine: Sign in to confirm your age. This video may be inappropriate for some users.");
         say?.Invoke("ODD-LOAD\tdownloading\t61800000\t148000000\tNA\t9400000\t9\tNA\tNA");
@@ -129,9 +140,12 @@ internal sealed class Scenes : IDisposable
     {
         switch (name)
         {
-            case "Start":
+            case "Start" or "Helpers":
                 foreach (var folder in Directory.GetDirectories(Path.Combine(_folder, "tools"))) Directory.Delete(folder, recursive: true);
-                break;
+                if (name is "Helpers") break;
+                var start = new StartWindow(_host) { ShowActivated = false };
+                start.Show();
+                return start;
             case "Toast":
                 FillQueue();
                 return DoneToast.Tell(_host, _host.Queue.Jobs.First(j => j.Id == "done"), () => { });
@@ -141,12 +155,20 @@ internal sealed class Scenes : IDisposable
                 return news;
         }
 
-        if (name is "Video" or "Audio" or "Part" or "Failed")
+        if (name is "Video" or "Audio" or "Part" or "Failed" or "Live")
             _host.Settings.Change(s => s.Auto = false);
         if (name is "Many")
             _host.Settings.Change(s => (s.Auto, s.ManyLinks) = (false, true));
-        if (name is "Downloads" or "Narrow" or "NarrowMenu")
+        if (name is "Downloads" or "Found" or "NotFound" or "Narrow" or "NarrowMenu")
             FillQueue();
+        if (name is "Live")
+        {
+            var stream = _host.Fetcher.LookUpAsync(Live, false, _host.Queue.Options, CancellationToken.None).GetAwaiter().GetResult();
+            _host.Add([_host.Queue.MakeJob(stream, new DownloadChoice { MaxHeight = 1080 }, null)]);
+            for (var i = 0; i < 100 && !(_host.Queue.Jobs[0].Id is var id && _host.Queue.Progress(id)?.Bytes > 0); i++) Thread.Sleep(50);
+        }
+        if (name is "Later")
+            _host.Settings.Change(s => (s.OnlySubtitles, s.StartAt) = (true, DateTimeOffset.Now.Date.AddDays(1).AddHours(7)));
         // Not in front: nobody should lose the keyboard to a test.
         var window = new MainWindow(_host) { ShowActivated = false };
         if (name is "Narrow" or "NarrowMenu")
@@ -173,9 +195,12 @@ internal sealed class Scenes : IDisposable
                 window.SettingsChanged();
                 Find<ChoicesCard>(window).First().ShowMore(open: true);
                 break;
+            case "Helpers": window.AddText(Elephants, typed: false); break;
+            case "Found" or "NotFound": ((System.Windows.Controls.TextBox)window.FindName("SearchBox")).Text = name is "Found" ? "caminandes" : "sintel"; break;
             case "Search": window.Search("open film"); break;
             case "Many": window.AddText(string.Join('\n', Enumerable.Range(1, 12).Select(n => "https://videos.example/" + n)), typed: false); break;
-            case "Failed": window.AddText(Gone, typed: false); break;
+            case "Failed": window.AddText(Gone, typed: false); window.AddText(Gone + "-too", typed: false); break;
+            case "Live": window.AddText(Live, typed: false); break;
             case "NarrowMenu": Press((System.Windows.Controls.Primitives.ButtonBase)window.FindName("MenuButton")); break;
             case "General" or "Files" or "Sites" or "About": window.Open(name); break;
         }

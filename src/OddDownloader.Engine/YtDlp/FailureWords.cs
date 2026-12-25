@@ -29,8 +29,9 @@ public static class FailureWords
         FailureKind.DiskFull => ("Not enough space", "Free some space or choose another folder. It goes on where it stopped."),
         FailureKind.CannotWrite => ("The file could not be saved", "Choose another folder, or check that this one is not write-protected."),
         FailureKind.HelperMissing => ("A part could not be downloaded", "OddDownloader needs yt-dlp and FFmpeg. Check your connection, then try again."),
-        FailureKind.HelperBroken => ("The file could not be finished", "Try again. If it keeps happening, choose another quality."),
-        FailureKind.LiveNow => ("This is still live", "You can download it when the stream is over."),
+        FailureKind.HelperBroken => ("The file could not be finished", "Try again. If it keeps happening, paste the link once more, with another quality."),
+        FailureKind.LiveNow => ("This is live now", "Paste its own link to record it, or wait until the stream is over."),
+        FailureKind.NothingRecorded => ("Nothing was recorded", "The stream had not begun to come in. Try again."),
         FailureKind.NotStarted => ("This has not started yet", "You can download it when it is over."),
         FailureKind.FormatGone => ("This quality is gone", "Add the link again to see what there is now."),
         FailureKind.BrowserLocked => ("Your browser keeps its sign-in locked", "Close the browser completely and try again. On Windows, only Firefox works for sure."),
@@ -38,7 +39,7 @@ public static class FailureWords
         FailureKind.Stopped => ("Stopped", ""),
         FailureKind.FileGone => ("The file is gone", "It was moved or deleted before it could be converted."),
         FailureKind.CannotConvert => ("The file could not be converted", "Choose another format. The file itself stays as it is."),
-        FailureKind.NoSubtitles => ("No subtitles in your languages", "Which languages to look for is in the settings for files."),
+        FailureKind.NoSubtitles => ("No subtitles in your languages", "Settings has the languages to look for."),
         _ => ("This did not work", "Try again. The details say what the downloader reported."),
     };
 }

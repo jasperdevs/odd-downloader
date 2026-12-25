@@ -30,4 +30,13 @@ internal static partial class Parts
         text.Loaded += (sender, e) => { property.RemoveValueChanged(text, Say); property.AddValueChanged(text, Say); Say(sender, e); };
         text.Unloaded += (_, _) => property.RemoveValueChanged(text, Say);
     }
+
+    static partial void HideName(System.Windows.Window window, System.Windows.FrameworkElement layout)
+    {
+        layout.Margin = new System.Windows.Thickness(0, 28 - OddSnap.UI.OddSnapWindowChrome.TitleBarHeight, 0, 0);
+        window.Loaded += (_, _) =>
+        {
+            if (window.Template.FindName("TitleText", window) is System.Windows.UIElement title) title.Visibility = System.Windows.Visibility.Hidden;
+        };
+    }
 }

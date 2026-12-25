@@ -25,7 +25,9 @@ internal static class SettingNames
         new("kind", "Video or audio", "video or audio", s => s.AudioOnly ? "audio" : "video", v => v.ToLowerInvariant() is "video" or "audio" ? v.ToLowerInvariant() : null, (s, v) => s.AudioOnly = v == "audio"),
         new("quality", "Quality", "plays-everywhere, best, or a height such as 1080", s => s.MaxHeight is { } h ? Text(h) : s.AnyCodec ? "best" : "plays-everywhere",
             v => v.ToLowerInvariant() is "best" or "plays-everywhere" ? v.ToLowerInvariant() : Whole(v.TrimEnd('p', 'P'), 100, 9999), (s, v) => (s.MaxHeight, s.AnyCodec) = (char.IsAsciiDigit(v[0]) ? Number(v) : null, v == "best")),
-        One("format", "Format", s => s.Video, (s, v) => s.Video = v),
+        new("format", "Format", string.Join(", ", Enum.GetNames<VideoKind>().Select(n => n.ToLowerInvariant())) + ", or subtitles for nothing else", s => s.OnlySubtitles ? "subtitles" : s.Video.ToString().ToLowerInvariant(),
+            v => v.ToLowerInvariant() is var kind && kind == "subtitles" || Enum.GetNames<VideoKind>().Contains(v, StringComparer.OrdinalIgnoreCase) ? v.ToLowerInvariant() : null,
+            (s, v) => { s.OnlySubtitles = v == "subtitles"; if (!s.OnlySubtitles) s.Video = Enum.Parse<VideoKind>(v, true); }),
         new("audio-quality", "Quality", "best, or kilobits per second from 32 to 512", s => s.AudioRate is { } rate ? Text(rate) : "best", v => v == "best" ? v : Whole(v, 32, 512), (s, v) => s.AudioRate = v == "best" ? null : Number(v)),
         One("audio-format", "Format", s => s.Audio, (s, v) => s.Audio = v),
         Switch("auto", "Auto", s => s.Auto, (s, on) => s.Auto = on),
@@ -85,7 +87,7 @@ internal static class SettingNames
             ? ((long)(number * times)).ToString(CultureInfo.InvariantCulture) : null;
     }
 
-    private static string? Codes(string text)
+    internal static string? Codes(string text)
     {
         var parts = text.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var codes = Preferences.Languages(text);

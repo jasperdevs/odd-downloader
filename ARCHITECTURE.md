@@ -46,7 +46,7 @@ With Auto, a `LinkCard` keeps the choices from the moment the link came in, goes
 
 ## Helpers
 
-yt-dlp, FFmpeg, and Deno are in `tools/` in the data folder, one folder for each version. `ToolStore` fetches them over HTTPS from their makers when they are first needed, and checks the SHA-256 before anything is unpacked. For yt-dlp it also checks the signature of the list of checksums, with the key in `Tools/Keys`. A new version is started once before it is used, the last good one is kept, and OddDownloader goes back to it when the new one fails.
+yt-dlp, FFmpeg, and Deno are in `tools/` in the data folder, one folder for each version. In the window nothing is fetched before somebody presses "Download", in the first start (`StartWindow`) or beside the downloads (`HelperRow`). Until then, links wait (`Services/Helpers.cs`). The command line fetches them when they are first needed. `ToolStore` gets them over HTTPS from their makers, and checks the SHA-256 before anything is unpacked. For yt-dlp it also checks the signature of the list of checksums, with the key in `Tools/Keys`. A new version is started once before it is used, the last good one is kept, and OddDownloader goes back to it when the new one fails.
 
 ## Data
 
@@ -57,6 +57,8 @@ yt-dlp, FFmpeg, and Deno are in `tools/` in the data folder, one folder for each
 | Linux | `~/.local/share/OddDownloader` |
 
 `settings.json`, `queue.json` (the list), `links.json` (links that were not looked at yet when the window closed), `tools/`, `work/` (half-done downloads), `pictures/` (small pictures of videos), `log.txt`, `command-line/` (the lists of the command line). Uninstalling on Windows removes the helpers, the pictures and what was half done. `ODDDOWNLOADER_DATA` moves all of it.
+
+A stream that is live is recorded by FFmpeg, started by yt-dlp. It writes MPEG-TS, which can be cut off anywhere. "Stop", a lost connection, and a computer that went off all end the same way: `Fetcher.KeepAsync` makes the file of what is in `work/`.
 
 ## Packages
 

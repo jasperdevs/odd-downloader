@@ -20,6 +20,9 @@ public enum FailureKind
     HelperMissing,
     HelperBroken,
     LiveNow,
+
+    /// <summary>A recording was ended before anything of the stream had come in.</summary>
+    NothingRecorded,
     NotStarted,
     FormatGone,
     BrowserLocked,

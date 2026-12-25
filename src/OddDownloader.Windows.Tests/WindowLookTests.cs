@@ -96,7 +96,7 @@ public class WindowLookTests
         UseLook(true);
         using var scenes = new Scenes(Data, Path.Combine(AppContext.BaseDirectory, "Pictures"));
         var window = scenes.Open("Downloads", Wait);
-        var pages = new[] { "GeneralTab", "FilesTab", "SitesTab", "AboutTab", "DownloadsTab" };
+        var pages = new[] { "SettingsTab", "AboutTab", "DownloadsTab" };
         var rounds = new List<double[]>();
         for (var round = 0; round < 6; round++)
         {
@@ -117,7 +117,7 @@ public class WindowLookTests
         foreach (var round in rounds) TestContext.Current.SendDiagnosticMessage(string.Join(", ", round.Select(t => t.ToString("0"))) + " ms");
         if (Environment.GetEnvironmentVariable("ODDDOWNLOADER_TEST_PICTURES") is { Length: > 0 } folder)
             File.WriteAllLines(Path.Combine(Directory.CreateDirectory(folder).FullName, "clicks.txt"), rounds.Select(round => string.Join(", ", round.Select(t => t.ToString("0", System.Globalization.CultureInfo.InvariantCulture)))));
-        Assert.InRange(rounds.SelectMany(r => r).Order().ElementAt(15), 0, 400);
+        Assert.InRange(rounds.SelectMany(r => r).Order().ElementAt(9), 0, 400);
     });
 
     /// <summary>With the colors of a Windows contrast theme ("Aquatic"), and with everything as large as it gets.</summary>

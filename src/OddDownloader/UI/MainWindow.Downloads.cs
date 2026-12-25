@@ -9,7 +9,6 @@ using OddDownloader.Engine.Tools;
 using OddDownloader.Services;
 using static OddDownloader.UI.Parts;
 using Button = Wpf.Ui.Controls.Button;
-using ProgressBar = System.Windows.Controls.ProgressBar;
 using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace OddDownloader.UI;
@@ -25,27 +24,26 @@ public partial class MainWindow
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private ChoicesCard? _choices;
     private Button? _paste, _folder, _getMany;
-    private Wpf.Ui.Controls.TextBox? _linkBox, _manyBox, _filter;
+    private Wpf.Ui.Controls.TextBox? _linkBox, _manyBox;
     private FrameworkElement? _modes;
     private Wpf.Ui.Controls.ToggleSwitch? _auto;
     private StackPanel? _oneLink, _manyLinks;
-    private TextBlock? _notice, _helperText, _folderText, _pasteText;
-    private StackPanel? _helper, _empty;
-    private Border? _start;
-    private ProgressBar? _helperBar;
+    private TextBlock? _notice, _emptyTitle, _emptyHow, _folderText, _pasteText;
+    private StackPanel? _empty, _top;
+    private HelperRow? _helpers;
     private DockPanel? _activeHead, _failedHead, _endedHead;
     private Button? _pauseAll, _downloadAll;
     private int _syncAsked;
     private int _rowsShown = RowsAtOnce;
     private int _typedBefore;
-    private ToolProgress? _loading;
 
     /// <summary>For tests, which leave the clipboard of the person alone.</summary>
     internal Func<string> Clipboard { get; set; } = AppSystem.ClipboardText;
 
     private StackPanel BuildDownloads()
     {
-        var page = new StackPanel();
+        // While something is looked for, only what was found is on the page.
+        var page = _top = new StackPanel();
         page.Children.Add(MakeTopRow());
 
         // The main thing: one click
@@ -76,14 +74,10 @@ public partial class MainWindow
 
         page.Children.Add(_choices = new ChoicesCard(_host));
 
-        // The first time, and when there is a newer one
-        _helperText = Note("");
-        _helperBar = new ProgressBar { Margin = new Thickness(0, 8, 0, 0) };
-        _helper = new StackPanel { Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed, Children = { _helperText, _helperBar } };
-        page.Children.Add(_helper);
-        _start = MakeStart();
+        page = new StackPanel { Children = { _top } };
+        _helpers = new HelperRow(_host, stays: false);
         // Apart from the choices: Linux and the Mac join cards that touch.
-        page.Children.Add(new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { _start } });
+        page.Children.Add(new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { _helpers.View } });
 
         _cards.Margin = new Thickness(0, 4, 0, 0);
         page.Children.Add(_cards);
@@ -92,35 +86,33 @@ public partial class MainWindow
             foreach (var card in _cards.Children.OfType<LinkCard>().ToList())
                 card.Download();
         });
-        _downloadAll.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
-        _downloadAll.Margin = new Thickness(0, 4, 0, 0);
-        _downloadAll.Visibility = Visibility.Collapsed;
-        page.Children.Add(_downloadAll);
+        _closeBad = Do("Close all that did not work", () => { foreach (var card in _cards.Children.OfType<LinkCard>().Where(c => c.DidNotWork).ToList()) card.Close(); });
+        _closeBad.Margin = new Thickness(0, 0, 8, 0);
+        _downloadAll.Visibility = _closeBad.Visibility = Visibility.Collapsed;
+        page.Children.Add(new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Right, Margin = new Thickness(0, 4, 0, 0), Children = { _closeBad, _downloadAll } });
 
         _pauseAll = Do("Pause all", () =>
         {
-            if (_host.Queue.Jobs.Any(j => j.State is JobState.Running or JobState.Waiting)) _host.Queue.PauseAll();
+            if (_host.Queue.CanPauseAll == true) _host.Queue.PauseAll();
             else _host.Queue.ResumeAll();
         });
         page.Children.Add(_activeHead = Head("Downloading", _pauseAll));
         page.Children.Add(_active);
 
-        var again = Do("Try all again", () => { foreach (var job in _host.Queue.Jobs.Where(j => j.State == JobState.Failed)) _host.Queue.Resume(job.Id); });
+        var again = Do("Try all again", () => { foreach (var id in _bad.ToList()) _host.Queue.Resume(id); });
         again.Margin = new Thickness(0, 0, 8, 0);
-        page.Children.Add(_failedHead = Head("Did not work", again, Do("Clear", () => _host.Queue.ClearEnded(failed: true))));
+        page.Children.Add(_failedHead = Head("Did not work", again, Do("Clear", () => _host.Queue.ClearEnded(failed: true, only: _bad.ToHashSet()))));
         page.Children.Add(_failed);
 
-        _filter = new Wpf.Ui.Controls.TextBox { Width = 160, Height = Sizes.ControlHeight, PlaceholderText = T("Find in the list"), ClearButtonEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
-        AutomationProperties.SetName(_filter, T("Find in the list"));
-        _filter.TextChanged += (_, _) => Sync();
-        page.Children.Add(_endedHead = Head("Finished", _filter, Do("Clear the list", () => _host.Queue.ClearEnded())));
+        // Only what can be seen goes. Those that a word has hidden stay.
+        page.Children.Add(_endedHead = Head("Finished", DoTwice("Clear the list", () => IsSearching ? T("Clear these {0}?", _found.Count) : T("Clear all {0}?", _found.Count),
+            () => _host.Queue.ClearEnded(only: _found.ToHashSet()))));
         page.Children.Add(_ended);
         page.Children.Add(_empty = MakeEmpty());
 
         page.AllowDrop = true;
         Drop += OnDrop;
         _host.Settings.Changed += ChoicesChanged;
-        ShowStart();
         Sync();
         return page;
     }
@@ -217,6 +209,13 @@ public partial class MainWindow
     /// <summary>One word with a dot in it is a link that is not whole, and not a search.</summary>
     private static bool LooksLikeLink(string text) => text.Contains("://") || !text.Trim().Contains(' ') && text.Trim().TrimEnd('.').Contains('.');
 
+    private Button? _closeBad;
+
+    /// <summary>The finished ones and those that did not work, as far as the list shows them.</summary>
+    private List<string> _found = [], _bad = [];
+
+    private bool IsSearching => SearchBox.Text.Trim().Length > 0;
+
     private StackPanel MakeManyLinks()
     {
         _manyBox = new Wpf.Ui.Controls.TextBox { PlaceholderText = T("One link on each line"), Height = 112, FontSize = Sizes.Text, ClearButtonEnabled = false, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, VerticalContentAlignment = VerticalAlignment.Top, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(12, 8, 12, 8) };
@@ -270,63 +269,21 @@ public partial class MainWindow
         foreach (var card in _cards.Children.OfType<LinkCard>()) card.Refresh();
     }
 
-    private static StackPanel MakeEmpty()
+    private StackPanel MakeEmpty()
     {
-        var icon = Text("\uE896", "SettingIconGlyph");
-        icon.FontSize = 24;
-        icon.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-        var circle = new Border { Child = icon, Width = 64, Height = 64, CornerRadius = new CornerRadius(32), HorizontalAlignment = System.Windows.HorizontalAlignment.Center };
-        circle.SetResourceReference(Border.BackgroundProperty, "ControlFillColorSecondaryBrush");
-        var none = Text(T("No downloads yet"));
-        (none.FontWeight, none.TextAlignment, none.Margin) = (FontWeights.SemiBold, TextAlignment.Center, new Thickness(0, 12, 0, 0));
-        var how = Note(T("Copy the address of a video, a song, or a playlist, and paste it here."));
-        (how.TextAlignment, how.Margin) = (TextAlignment.Center, new Thickness(0, 4, 0, 0));
-        return new StackPanel { Margin = new Thickness(0, 32, 0, 0), MaxWidth = 420, Children = { circle, none, how } };
+        _emptyTitle = Text("");
+        (_emptyTitle.FontSize, _emptyTitle.FontWeight, _emptyTitle.TextAlignment) = (Sizes.Subtitle, FontWeights.SemiBold, TextAlignment.Center);
+        Announce(_emptyTitle);
+        _emptyHow = Quiet(T("Copy the address of a video, a song, or a playlist, and paste it above."));
+        (_emptyHow.TextAlignment, _emptyHow.MaxWidth, _emptyHow.Margin) = (TextAlignment.Center, 360, new Thickness(0, 4, 0, 0));
+        return new StackPanel { Margin = new Thickness(0, 56, 0, 0), Children = { _emptyTitle, _emptyHow } };
     }
 
-    // ── The first start ──────────────────────────────────────────
-
-    private TextBlock? _startText;
-    private Button? _getHelpers;
-
-    /// <summary>Nothing has to be done before the first link. It only says what is about to happen.</summary>
-    private Border MakeStart()
+    /// <summary>The first button of the first thing that was found.</summary>
+    private void FocusFirst()
     {
-        _startText = Note(T("OddDownloader needs three free helpers: yt-dlp, FFmpeg, and Deno. They come from their makers with the first download, up to 170 MB. Only download what you have the right to."));
-        _startText.Margin = new Thickness(0, 4, 16, 4);
-        _startText.VerticalAlignment = VerticalAlignment.Center;
-        Announce(_startText);
-        _getHelpers = Do("Get them now", () => _ = GetHelpersAsync());
-        var line = new DockPanel();
-        DockPanel.SetDock(_getHelpers, Dock.Right);
-        line.Children.Add(_getHelpers);
-        line.Children.Add(_startText);
-        return Card(line);
-    }
-
-    private void ShowStart()
-    {
-        if (_start is null) return;
-        _start.Visibility = _loading is null && !(_host.Tools.IsReady(Tool.YtDlp) && _host.Tools.IsReady(Tool.Ffmpeg)) ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private async Task GetHelpersAsync()
-    {
-        _getHelpers!.IsEnabled = false;
-        try
-        {
-            foreach (var tool in Enum.GetValues<Tool>())
-                await _host.Tools.NeedAsync(tool, HelperLoading, CancellationToken.None);
-        }
-        catch (Exception e) when (e is ToolException or System.Net.Http.HttpRequestException or System.IO.IOException or UnauthorizedAccessException or OperationCanceledException)
-        {
-            Log.Write("WARN", "helpers", "One could not be had.", e);
-            _loading = null;
-            _startText!.Text = T("This did not work. Check your connection and that there is enough space, then try again.");
-            _getHelpers.Content = T("Try again");
-            _getHelpers.IsEnabled = true;
-            ShowHelperProgress();
-        }
+        if (new[] { _active, _failed, _ended }.SelectMany(p => p.Children.OfType<JobRow>()).FirstOrDefault() is { } row)
+            row.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }
 
     private static DockPanel Head(string text, params FrameworkElement[] actions)
@@ -370,6 +327,7 @@ public partial class MainWindow
 
         if (_linkBox is not null)
             _linkBox.Text = "";
+        SearchBox.Text = "";
         var auto = _host.Settings.Auto;
         // Without Auto, many are looked over in the box first.
         if (!auto && (links.Count > MostCards || _host.Settings.ManyLinks))
@@ -449,8 +407,8 @@ public partial class MainWindow
 
     private bool _broughtBack;
 
-    /// <summary>Links are looked at whose videos are downloaded without another click.</summary>
-    public bool IsLooking => _cards.Children.OfType<LinkCard>().Any(c => c.IsOnItsWay) || _cards.Children.OfType<ManyCard>().Any(c => c.IsOnItsWay);
+    /// <summary>Links are looked at whose videos are downloaded without another click. Those that wait for an answer do not count.</summary>
+    public bool IsLooking => !_host.Helpers.IsAsking && (_cards.Children.OfType<LinkCard>().Any(c => c.IsOnItsWay) || _cards.Children.OfType<ManyCard>().Any(c => c.IsOnItsWay));
 
     /// <summary>One of those links is known now, or did not work.</summary>
     public event Action? Looked;
@@ -462,6 +420,7 @@ public partial class MainWindow
         if (_broughtBack)
             _host.OpenLinks.Save(_cards.Children.OfType<UIElement>().SelectMany(c => c switch { LinkCard { Open: { } one } => [one], ManyCard many => many.Open, _ => Enumerable.Empty<OpenLink>() }));
         if (!IsLooking) Looked?.Invoke();
+        _closeBad!.Visibility = _cards.Children.OfType<LinkCard>().Count(c => c.DidNotWork) > 1 ? Visibility.Visible : Visibility.Collapsed;
         _downloadAll!.Visibility = _cards.Children.OfType<LinkCard>().Count(c => c.CanDownload) > 1 ? Visibility.Visible : Visibility.Collapsed;
         Sync();
     }
@@ -481,7 +440,7 @@ public partial class MainWindow
         _noticing.Tick += (_, _) => Notice();
         _host.Queue.Changed += AskSync;
         _host.Following.Changed += FollowedChanged;
-        _host.Fetcher.ToolLoading += HelperLoading;
+        _host.Helpers.Changed += AskSync;
         _host.Tools.Changed += HelperChanged;
         _tick.Tick += (_, _) => Tick();
     }
@@ -524,7 +483,8 @@ public partial class MainWindow
         _tick.Stop();
         _host.Queue.Changed -= AskSync;
         _host.Following.Changed -= FollowedChanged;
-        _host.Fetcher.ToolLoading -= HelperLoading;
+        _host.Helpers.Changed -= AskSync;
+        _helpers?.Close();
         _host.Tools.Changed -= HelperChanged;
     }
 
@@ -544,32 +504,39 @@ public partial class MainWindow
     {
         if (_activeHead is null || _endedHead is null)
             return;
-        var jobs = _host.Queue.Jobs;
+        // "uber" finds "Über" too.
+        var wanted = SearchBox.Text.Trim();
+        bool Has(string text) => System.Globalization.CultureInfo.CurrentCulture.CompareInfo.IndexOf(text, wanted, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0;
+        var all = _host.Queue.Jobs;
+        var jobs = wanted.Length == 0 ? all : [.. all.Where(j => Has(j.Title) || Has(j.Site))];
         var going = jobs.Where(j => j.State is not (JobState.Done or JobState.Failed)).OrderByDescending(j => j.State == JobState.Running).ToList();
         var failed = jobs.Where(j => j.State == JobState.Failed).OrderByDescending(j => j.EndedAt).ToList();
         var over = jobs.Where(j => j.State == JobState.Done).OrderByDescending(j => j.EndedAt).ToList();
-        var known = jobs.Select(j => j.Id).ToHashSet();
+        var known = all.Select(j => j.Id).ToHashSet();
         foreach (var gone in _rows.Keys.Where(id => !known.Contains(id)).ToList())
             _rows.Remove(gone);
-        // Only when there is something to look for in.
-        _filter!.Visibility = over.Count > 8 || _filter.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        var wanted = _filter.Text.Trim();
-        var shown = wanted.Length == 0 ? over : over.Where(j => j.Title.Contains(wanted, StringComparison.CurrentCultureIgnoreCase) || j.Site.Contains(wanted, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        (_found, _bad) = ([.. over.Select(j => j.Id)], [.. failed.Select(j => j.Id)]);
         Arrange(_active, going);
         Arrange(_failed, failed);
-        Arrange(_ended, shown);
-        if (over.Count > 0 && shown.Count == 0) _ended.Children.Add(Note(T("Nothing found")));
+        Arrange(_ended, over);
+        var asking = _host.Helpers.IsAsking;
+        foreach (var card in _cards.Children.OfType<LinkCard>()) card.WaitForHelpers(asking);
 
-        bool busy = going.Any(j => j.State is JobState.Running or JobState.Waiting);
-        _pauseAll!.Content = T(busy ? "Pause all" : "Resume all");
+        _top!.Visibility = _cards.Visibility = wanted.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var pause = _host.Queue.CanPauseAll;
+        _pauseAll!.Visibility = pause is null || wanted.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
+        _pauseAll.Content = T(pause == false ? "Resume all" : "Pause all");
         // Nothing is on its way when all of them wait for a time or are paused.
         ((TextBlock)_activeHead.Children[1]).Text = T(going.Any(j => j.State == JobState.Running || j.State == JobState.Waiting && !_host.Queue.IsLater(j)) ? "Downloading" : "Waiting");
         _activeHead.Visibility = going.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _failedHead!.Visibility = failed.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _endedHead.Visibility = over.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _empty!.Visibility = jobs.Count == 0 && _cards.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _empty!.Visibility = jobs.Count == 0 && (wanted.Length > 0 || _cards.Children.Count == 0) ? Visibility.Visible : Visibility.Collapsed;
+        var none = T(all.Count > 0 && wanted.Length > 0 ? "No downloads match your search" : "No downloads yet");
+        if (_emptyTitle!.Text != none) _emptyTitle.Text = none;
+        _emptyHow!.Visibility = wanted.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
         if (going.Any(j => j.State == JobState.Running)) _tick.Start();
-        else if (_loading is null) _tick.Stop();
+        else _tick.Stop();
     }
 
     /// <summary>Puts the rows into this order, and leaves those alone that are already in their place.</summary>
@@ -600,47 +567,13 @@ public partial class MainWindow
             return;
         foreach (var row in _active.Children.OfType<JobRow>())
             row.Refresh();
-        ShowHelperProgress();
         _choices?.Tick();
     }
 
     // ── Helpers that are being fetched ───────────────────────────
 
-    private void HelperLoading(ToolProgress progress)
+    private void HelperChanged(Tool tool) => Dispatcher.BeginInvoke(() =>
     {
-        bool first = _loading is null;
-        _loading = progress;
-        if (first)
-            Dispatcher.BeginInvoke(() => { _tick.Start(); ShowHelperProgress(); });
-    }
-
-    private void HelperChanged(Tool tool)
-    {
-        _loading = null;
-        Dispatcher.BeginInvoke(() =>
-        {
-            if (_isClosed)
-                return;
-            ShowHelperProgress();
-            Sync();
-            if (_currentTab == SitesTab)
-                ShowHelpers();
-        });
-    }
-
-    private void ShowHelperProgress()
-    {
-        if (_helper is null)
-            return;
-        ShowStart();
-        _helper.Visibility = _loading is null ? Visibility.Collapsed : Visibility.Visible;
-        if (_loading is not { } now)
-            return;
-        _helperText!.Text = now.Unpacking ? T("Unpacking {0}", Downloader.Name(now.Tool))
-            : now.Total is > 0 and var total ? T("Getting {0}, {1} of {2}. This is only needed once.", Downloader.Name(now.Tool), Words.Size(now.Bytes), Words.Size(total))
-            : T("Getting {0}. This is only needed once.", Downloader.Name(now.Tool));
-        _helperBar!.IsIndeterminate = now.Unpacking || now.Total is not > 0;
-        _helperBar.Maximum = 1;
-        _helperBar.Value = now.Total is > 0 and var all ? (double)now.Bytes / all : 0;
-    }
+        if (!_isClosed && _currentTab == SettingsTab) ShowHelpers();
+    });
 }

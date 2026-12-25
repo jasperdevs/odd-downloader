@@ -135,7 +135,7 @@ internal sealed class Getting : IDisposable
         if (chapters.Count > 0 && (from ?? to) is not null) throw new Mistake("Use either times or chapters, not both.");
         if (to is not null && to <= (from ?? 0)) throw new Mistake("--to has to be later than --from.");
         var part = new PartChoice { Start = from, End = to, Chapters = chapters };
-        if (Has("--only-subtitles")) return new DownloadChoice { OnlySubtitles = true };
+        if (Has("--only-subtitles") || _preset is { OnlySubtitles: true, AudioOnly: false } && audio is null && Value("--quality") is null && Value("--format") is null) return new DownloadChoice { OnlySubtitles = true };
         return new DownloadChoice { AudioOnly = audio is not null, Audio = audio ?? AudioKind.Mp3, AudioRate = audio is null ? null : rate, Video = video ?? _preset?.Video ?? VideoKind.Mp4, MaxHeight = height, AnyCodec = quality == "best", Part = part.IsEmpty ? null : part };
     }
 
@@ -168,7 +168,7 @@ internal sealed class Getting : IDisposable
         {
             _run.Progress(0, 0, "Looking at " + link);
             var info = await _fetcher.LookUpAsync(link, Has("--playlist"), _options, _run.Stop);
-            if (info.Live == LiveState.LiveNow) throw new FetchException(new Failure(FailureKind.LiveNow, Remedy.WaitUntilOver, ""));
+            if (info is { IsList: false, Live: LiveState.LiveNow } && !Has(Option.DryRun.Name)) _run.Note("This is live. It is recorded until the stream is over, or until you press Ctrl+C.");
             if (info.IsList)
             {
                 List<MediaEntry> chosen = [.. info.Entries.Where(e => _items is null || _items.Contains(e.Number))];
@@ -313,6 +313,17 @@ internal sealed class Getting : IDisposable
             }
             for (var i = 0; i < count; i++) await free.WaitAsync(_run.Stop);
         }
+        catch (OperationCanceledException) when (queue.Jobs.Any(j => j is { Live: true, State: JobState.Running }))
+        {
+            // This is how a recording ends. The file is made of what there is, and the rest is dropped.
+            foreach (var job in queue.Jobs)
+                if (job is { Live: true, State: JobState.Running }) queue.Finish(job.Id);
+                else if (job.State != JobState.Done) queue.Remove(job.Id);
+            while (queue.Jobs.Any(j => j.State is JobState.Running or JobState.Waiting)) await free.WaitAsync(TimeSpan.FromMilliseconds(200));
+            var wereAllLive = queue.Jobs.All(j => j.Live);
+            await queue.CloseAsync();
+            if (!wereAllLive) throw;
+        }
         catch
         {
             await queue.CloseAsync();
@@ -359,6 +370,7 @@ internal sealed class Getting : IDisposable
         Step.Cutting => "Cutting",
         Step.Converting => "Converting",
         Step.Finishing => "Finishing",
+        Step.Recording => progress.Bytes == 0 ? "Waiting for the stream" : $"Recording  {Times.Say(Math.Floor(progress.Recorded ?? 0))}  {Engine.Media.Sizes.Say(progress.Bytes)}",
         _ => progress.Bytes > 0 ? Engine.Media.Sizes.Say(progress.Bytes) : "Starting",
     };
 

@@ -35,6 +35,9 @@ public sealed record DownloadRequest
     /// <summary>What yt-dlp said about this link a moment ago, or null to ask the site.</summary>
     public string? AnswerFile { get; init; }
 
+    /// <summary>A stream that is still running is recorded. Otherwise it is left alone, because it has no end to download to.</summary>
+    public bool Live { get; init; }
+
     /// <summary>The place in a list, when the link is the list itself (a post with several videos).</summary>
     public int? ListItem { get; init; }
 
@@ -127,8 +130,9 @@ public static class YtDlpArgs
 
         args.AddRange(["--retries", "10", "--fragment-retries", "10", "--retry-sleep", "exp=1:5", "--concurrent-fragments", "4"]);
 
-        // A stream that is still running has no end to download to.
-        args.AddRange(["--match-filters", "!is_live"]);
+        // FFmpeg writes a stream in a form that can be cut off at any time. It would keep 256 KB for itself first, which is half a minute of sound.
+        if (request.Live) args.AddRange(["--downloader-args", "ffmpeg:-nostats -flush_packets 1"]);
+        else args.AddRange(["--match-filters", "!is_live"]);
 
         if (request.ListItem is { } item and > 0)
             args.AddRange(["--yes-playlist", "--playlist-items", item.ToString(CultureInfo.InvariantCulture)]);

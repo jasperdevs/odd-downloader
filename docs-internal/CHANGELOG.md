@@ -4,7 +4,8 @@
 - **Lists:** playlists, channels, and posts with several videos. Choose the ones you want.
 - **Only a part:** by time or by chapter.
 - **Only the sound:** as MP3, M4A, Opus, FLAC, WAV, or as it is.
-- **Search:** look for a video by words, on YouTube or SoundCloud.
+- **Search:** look for a video by words, on YouTube or SoundCloud. The search in the sidebar finds what you have.
+- **Live streams:** record one until it is over, or until you stop it.
 - **Follow:** new videos of a playlist or a channel come by themselves.
 - **Copied links:** turn it on, and links you copy anywhere come in by themselves.
 - **Convert:** make another format from a finished file.

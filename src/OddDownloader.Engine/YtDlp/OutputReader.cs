@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace OddDownloader.Engine.YtDlp;
 
-public enum Step { Loading, Joining, MakingAudio, WritingDetails, Cutting, Converting, Finishing }
+public enum Step { Loading, Joining, MakingAudio, WritingDetails, Cutting, Converting, Finishing, Recording }
 
 /// <summary>One line of progress from yt-dlp.</summary>
 public readonly record struct LoadLine(bool Finished, long Bytes, long? Total, double? BytesPerSecond, double? SecondsLeft, int? Piece, int? Pieces);

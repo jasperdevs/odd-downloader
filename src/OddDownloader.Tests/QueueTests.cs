@@ -429,6 +429,102 @@ public sealed class QueueTests : IDisposable
         Assert.Empty(queue.Jobs);
     }
 
+    /// <summary>yt-dlp and FFmpeg for a stream that never ends. FFmpeg gives back what it gets, with its kind in front.</summary>
+    private static FakeRunner Stream(Action? asked = null, bool breaks = false) => new(async (program, args, _, stop) =>
+    {
+        if (Path.GetFileName(program).StartsWith("ffprobe", StringComparison.Ordinal))
+            return File.ReadAllText(args[^1]).StartsWith("stream", StringComparison.Ordinal) ? FakeRunner.Good("""{"streams":[{"codec_type":"video","codec_name":"h264","width":1280,"height":720},{"codec_type":"audio","codec_name":"aac"}]}""") : FakeRunner.Bad("Invalid data");
+        if (Path.GetFileName(program).StartsWith("ffmpeg", StringComparison.Ordinal))
+        {
+            File.WriteAllText(args[^1], Path.GetExtension(args[^1]) + " of " + File.ReadAllText(args[args.ToList().IndexOf("-i") + 1]));
+            return FakeRunner.Good();
+        }
+        asked?.Invoke();
+        Assert.DoesNotContain("!is_live", args);
+        File.WriteAllText(Path.Combine(Work(args), "00001-0-x.mp4.part"), "stream");
+        if (breaks) return FakeRunner.Bad("ERROR: unable to download video data: HTTP Error 404: Not Found");
+        await Task.Delay(Timeout.Infinite, stop);
+        return FakeRunner.Good();
+    }) { SeesProbes = true };
+
+    private static MediaInfo Live => Video() with { Live = LiveState.LiveNow };
+
+    [Theory]
+    [InlineData(false, ".mp4")]
+    [InlineData(true, ".mp3")]
+    public async Task ARecordingThatIsEndedIsKept(bool audio, string kind)
+    {
+        var (asked, queue) = (0, (DownloadQueue?)null);
+        queue = Queue(Stream(() => asked++), atOnce: 1);
+        var job = queue.MakeJob(Live, new DownloadChoice { AudioOnly = audio }, null);
+        var ended = await UntilEnded(queue, 1, () =>
+        {
+            queue.Add([job]);
+            Until(() => asked == 1 && Directory.Exists(Path.Combine(Data, "work", job.Id)) && Directory.GetFiles(Path.Combine(Data, "work", job.Id), "*.part").Length == 1).GetAwaiter().GetResult();
+            // Others can be paused, and what is live can't.
+            Assert.Null(queue.CanPauseAll);
+            queue.PauseAll();
+            Assert.Equal(JobState.Running, queue.Jobs[0].State);
+            queue.Pause(job.Id);
+        });
+        Assert.Equal(1, asked);
+        var file = Assert.Single(ended[0].Files);
+        Assert.Equal(Path.Combine(Out, "Film 1" + kind), file);
+        Assert.Equal(kind + " of stream", File.ReadAllText(file));
+        Assert.False(Directory.Exists(Path.Combine(Data, "work", job.Id)));
+        // An hour later it is another one.
+        Assert.Null(queue.AlreadyThere(job.Key));
+    }
+
+    [Fact]
+    public async Task ARecordingSurvivesTheEndOfTheApp()
+    {
+        var asked = 0;
+        var queue = Queue(Stream(() => asked++));
+        var job = queue.MakeJob(Live, new DownloadChoice(), null);
+        queue.Add([job]);
+        await Until(() => asked == 1 && Directory.GetFiles(Path.Combine(Data, "work", job.Id), "*.part").Length == 1);
+        await queue.CloseAsync();
+        queue.Dispose();
+        var next = Queue(Stream(() => asked++));
+        var ended = Assert.Single(await UntilEnded(next, 1, next.Pump));
+        Assert.Equal((JobState.Done, 1), (ended.State, asked));
+        Assert.Equal(".mp4 of stream", File.ReadAllText(Assert.Single(ended.Files)));
+    }
+
+    [Fact]
+    public async Task AStreamThatBreaksOffIsKept()
+    {
+        var asked = 0;
+        var queue = Queue(Stream(() => asked++, breaks: true));
+        var ended = Assert.Single(await UntilEnded(queue, 1, () => queue.Add([queue.MakeJob(Live, new DownloadChoice(), null)])));
+        Assert.Equal((JobState.Done, 1, 720), (ended.State, asked, ended.Height));
+    }
+
+    [Fact]
+    public async Task APausedOneKnowsHowFarItCameAfterARestart()
+    {
+        var came = new TaskCompletionSource();
+        var queue = Queue(new FakeRunner(async (_, _, say, stop) => { say?.Invoke("ODD-LOAD\tdownloading\t30\t100\tNA\t10\t5\tNA\tNA"); came.TrySetResult(); await Task.Delay(Timeout.Infinite, stop); return FakeRunner.Good(); }));
+        var job = queue.MakeJob(Video(), new DownloadChoice(), 100);
+        queue.Add([job]);
+        await came.Task;
+        await Until(() => queue.Progress(job.Id)?.Share > 0);
+        queue.Pause(job.Id);
+        await queue.CloseAsync();
+        queue.Dispose();
+        Assert.Equal(0.3, Assert.Single(Queue(new FakeRunner((_, _, _, _) => throw new InvalidOperationException())).Jobs).Came!.Value, 2);
+    }
+
+    [Fact]
+    public async Task OnlyThoseThatAreSeenAreCleared()
+    {
+        var queue = Queue(new FakeRunner((_, args, say, _) => Task.FromResult(Deliver(args, say))));
+        var ended = await UntilEnded(queue, 2, () => queue.Add([queue.MakeJob(Video(1), new DownloadChoice(), null), queue.MakeJob(Video(2), new DownloadChoice(), null)]));
+        queue.ClearEnded(only: new HashSet<string> { ended[0].Id });
+        Assert.Equal(ended[1].Id, Assert.Single(queue.Jobs).Id);
+    }
+
     [Fact]
     public async Task OnlyTheSubtitles()
     {

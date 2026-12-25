@@ -10,7 +10,8 @@ public static partial class LinkReader
 
     private const int LongestLink = 4096;
 
-    [GeneratedRegex(@"https?://[^\s<>""'`\u0000-\u001F]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    /// <summary>An apostrophe can be part of an address. It only ends one that begins after an apostrophe too, as in the source of a page.</summary>
+    [GeneratedRegex(@"(?<=')https?://[^\s<>""'`\u0000-\u001F]+|https?://[^\s<>""`\u0000-\u001F]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LinkPattern();
 
     [GeneratedRegex(@"^(?:www\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?:[/?#][^\s]*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

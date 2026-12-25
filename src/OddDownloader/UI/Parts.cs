@@ -81,14 +81,28 @@ internal static partial class Parts
         return button;
     }
 
+    /// <summary>As large as the main text, and quiet.</summary>
+    public static TextBlock Quiet(string text)
+    {
+        var quiet = Text(text);
+        quiet.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        return quiet;
+    }
+
+    /// <summary>For the first start: no name in the bar at the top, and what is in the window begins beside its button.</summary>
+    static partial void HideName(Window window, FrameworkElement layout);
+    public static void HideTitle(Window window, FrameworkElement layout) => HideName(window, layout);
+
     /// <summary>One setting: an icon, its name, what it does, and the control for it.</summary>
-    public static Border Setting(string glyph, string title, string about, FrameworkElement? control, UIElement? below = null)
+    /// <param name="glyph">Null in the first start and beside the downloads, where rows have no icon.</param>
+    public static Border Setting(string? glyph, string title, string about, FrameworkElement? control, UIElement? below = null)
     {
         var row = new Grid().Styled("SettingRow");
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(new Border { Child = Text(glyph, "SettingIconGlyph") }.Styled("SettingIconFrame"));
+        if (glyph is not null)
+            row.Children.Add(new Border { Child = Text(glyph, "SettingIconGlyph") }.Styled("SettingIconFrame"));
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
         words.Children.Add(Text(T(title)));
         if (about.Length > 0)
@@ -100,8 +114,9 @@ internal static partial class Parts
         if (control is not null)
         {
             control.VerticalAlignment = VerticalAlignment.Center;
+            // A button says what it does, and what for.
             if (AutomationProperties.GetName(control).Length == 0)
-                AutomationProperties.SetName(control, T(title));
+                AutomationProperties.SetName(control, control is Button { Content: string does } ? does + ", " + T(title) : T(title));
             if (about.Length > 0)
                 AutomationProperties.SetHelpText(control, T(about));
             Grid.SetColumn(control, 2);
@@ -109,6 +124,28 @@ internal static partial class Parts
         }
 
         return Card(row);
+    }
+
+    /// <summary>For what can't be taken back: the first click asks, and a second one within a few seconds does it.</summary>
+    public static Button DoTwice(string text, Func<string> ask, Action clicked)
+    {
+        Button? button = null;
+        var over = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        void Rest() { over.Stop(); button!.Content = T(text); }
+        button = Do(text, () =>
+        {
+            if (over.IsEnabled) { Rest(); clicked(); }
+            else { button!.Content = ask(); over.Start(); }
+        });
+        over.Tick += (_, _) => Rest();
+        return button;
+    }
+
+    /// <summary>A line below something that is written: what is wrong with it, or empty.</summary>
+    public static void Complain(TextBlock note, string problem)
+    {
+        note.Text = problem;
+        note.SetResourceReference(TextBlock.ForegroundProperty, problem.Length > 0 ? "SystemFillColorCriticalBrush" : "TextFillColorSecondaryBrush");
     }
 
     public static ToggleSwitch Switch(bool on, Action<bool> changed)

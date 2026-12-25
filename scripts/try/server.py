@@ -4,8 +4,9 @@
 
 /video.mp4 is fine. /cuts/ breaks the connection after every MB, /slow/ gives 200 KB a second, /gone/ is 404,
 /never/ is 403, /often/ is 429, /empty/ is an empty file, /broken/ is text that calls itself a video. /page/ is a web page with three
-videos, the first with subtitles, and /live/ is a stream that has not ended. The name after that is up to you, so it can
-be as odd as you like."""
+videos, the first with subtitles, and /live/ is a stream that has not ended. With an MP3 of 2 seconds instead of the
+video, /stream/x.m3u8 is one that goes on, and /stream/short.m3u8 ends after a while. The name after that is up to you,
+so it can be as odd as you like."""
 import http.server
 import pathlib
 import sys
@@ -21,6 +22,18 @@ TEXTS = {
     "words": ("text/vtt", "WEBVTT\n\n00:00.500 --> 00:02.000\nHello there.\n"),
     "live": ("application/vnd.apple.mpegurl", "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:1\n#EXTINF:4,\n/video/1.ts\n"),
 }
+
+
+BEGAN = time.time()
+
+
+def stream(name):
+    """The list of the pieces as it is now. Every 2 seconds there is one more."""
+    last = int((time.time() - BEGAN) / 2) + 3
+    ends = name.startswith("short") and last > 6
+    pieces = range(max(0, min(last, 6) - 4), 6) if ends else range(max(0, last - 4), last)
+    return "\n".join(["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:3", f"#EXT-X-MEDIA-SEQUENCE:{pieces[0]}",
+                      *(f"#EXTINF:2.0,\n/video/{piece}.mp3" for piece in pieces), *(["#EXT-X-ENDLIST"] if ends else []), ""])
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -42,8 +55,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        if kind in TEXTS:
-            what, text = TEXTS[kind]
+        if kind in TEXTS or kind == "stream":
+            what, text = TEXTS["live"][0], stream(self.path.split("/")[-1])
+            if kind != "stream":
+                what, text = TEXTS[kind]
             self.send_response(200)
             self.send_header("Content-Type", what)
             self.send_header("Content-Length", str(len(text)))

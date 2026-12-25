@@ -12,6 +12,9 @@ public class LinkTests
     [InlineData("example.com/video/1", "https://example.com/video/1")]
     [InlineData("HTTPS://EXAMPLE.com/A", "https://example.com/A")]
     [InlineData("https://пример.рф/видео", "https://пример.рф/%D0%B2%D0%B8%D0%B4%D0%B5%D0%BE")]
+    [InlineData("See https://a.example/Rubik's_Cube.mp4", "https://a.example/Rubik's_Cube.mp4")]
+    [InlineData("<a href='https://a.example/1'>x</a>", "https://a.example/1")]
+    [InlineData("It's 'https://a.example/2'.", "https://a.example/2")]
     public void FindsTheLink(string text, string link) => Assert.Equal(new Uri(link).AbsoluteUri, Assert.Single(LinkReader.Find(text)));
 
     [Theory]

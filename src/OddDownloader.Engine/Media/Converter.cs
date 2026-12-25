@@ -72,6 +72,9 @@ public static class Converter
     public static List<string> Probe(string file) =>
         ["-v", "error", .. OnlyFiles, "-show_entries", "stream=codec_type,codec_name,width,height:stream_disposition=attached_pic:format=duration", "-of", "json", "-i", file];
 
+    /// <summary>The FFmpeg for Windows on ARM can't make VP9. AV1 fits into WebM as well.</summary>
+    internal static bool HasVp9 { get; set; } = !(OperatingSystem.IsWindows() && System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64);
+
     /// <param name="everywhere">The new file has to play on old devices too. Else it only has to be of the right kind.</param>
     public static List<string> Arguments(string from, string to, FileParts parts, DownloadChoice choice, bool everywhere)
     {
@@ -99,7 +102,7 @@ public static class Converter
             args.AddRange(choice.Video switch
             {
                 VideoKind.Mkv => ["-c:v:0", "copy"],
-                VideoKind.WebM => parts.Video is "vp8" or "vp9" or "av1" ? ["-c:v:0", "copy"] : ["-c:v:0", "libvpx-vp9", "-crf", "31", "-b:v", "0", "-row-mt", "1", "-deadline", "good", "-cpu-used", "4", "-pix_fmt", "yuv420p"],
+                VideoKind.WebM => parts.Video is "vp8" or "vp9" or "av1" ? ["-c:v:0", "copy"] : !HasVp9 ? ["-c:v:0", "libsvtav1", "-crf", "32", "-preset", "8", "-pix_fmt", "yuv420p"] : ["-c:v:0", "libvpx-vp9", "-crf", "31", "-b:v", "0", "-row-mt", "1", "-deadline", "good", "-cpu-used", "4", "-pix_fmt", "yuv420p"],
                 _ => parts.Video == "h264" || !everywhere && parts.Video is "hevc" or "av1" or "vp9"
                     ? ["-c:v:0", "copy"] : ["-c:v:0", "libx264", "-crf", "20", "-preset", "fast", "-pix_fmt", "yuv420p", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2"],
             });
@@ -122,7 +125,7 @@ public static class Converter
     }
 
     /// <summary>True when the film itself has to be made anew, which takes long.</summary>
-    public static bool IsSlow(IReadOnlyList<string> arguments) => arguments.Contains("libx264") || arguments.Contains("libvpx-vp9");
+    public static bool IsSlow(IReadOnlyList<string> arguments) => arguments.Contains("libx264") || arguments.Contains("libvpx-vp9") || arguments.Contains("libsvtav1");
 
     /// <summary>How many seconds of the film are done, from one line that FFmpeg writes, or null.</summary>
     public static double? Done(string line) => line.StartsWith(ProgressMark, StringComparison.Ordinal)

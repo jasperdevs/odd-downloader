@@ -38,7 +38,7 @@ Websites such as [cobalt](https://github.com/imputnet/cobalt/issues/1356) can't 
 - **Paste, choose, done.** One box, one card, one button. The list with pause and resume is on the same page.
 - **Says what went wrong**, in a sentence, with what helps. The raw text is one click away.
 - **Small.** The app itself stays at a few MB, and the helpers come from their makers when they are first needed.
-- **Left out for now:** keeping a playlist up to date by itself, patterns for file names, live streams while they run, choosing between several sound tracks. The first two are the first to come after this version.
+- **What the others have too** is compared in [COMPARED.md](COMPARED.md), with a reason for each thing that is left out.
 
 ## yt-dlp, in short
 

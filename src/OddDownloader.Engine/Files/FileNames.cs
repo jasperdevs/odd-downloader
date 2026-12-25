@@ -20,8 +20,12 @@ public static class FileNames
     {
         var name = new StringBuilder();
         var space = false;
-        foreach (var rune in Whole(title).EnumerateRunes())
+        var whole = Whole(title);
+        var at = 0;
+        foreach (var rune in whole.EnumerateRunes())
         {
+            at += rune.Utf16SequenceLength;
+            var next = at < whole.Length ? whole[at] : '\0';
             var category = Rune.GetUnicodeCategory(rune);
             if (Rune.IsWhiteSpace(rune) || category is UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator) { space = true; continue; }
             // Control characters, and the invisible ones that can turn the reading direction around: "gpj.exe" for "exe.jpg".
@@ -31,6 +35,8 @@ public static class FileNames
             space = false;
             switch (rune.Value)
             {
+                // "At 5:44" is a time.
+                case ':' when name.Length > 0 && char.IsAsciiDigit(name[^1]) && next is >= '0' and <= '9': name.Append('.'); break;
                 case ':' : name.Append(" -"); break;
                 case '"' : name.Append('\''); break;
                 case '/' or '\\' or '|' : name.Append('-'); break;

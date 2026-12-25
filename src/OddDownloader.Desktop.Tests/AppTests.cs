@@ -24,6 +24,74 @@ public partial class AppTests
         Assert.Equal((10, AudioKind.M4a, "firefox", null), (again.AtOnce, again.Audio, again.SignInBrowser, again.SpeedLimit));
     }
 
+    /// <summary>Once, for somebody who is new here. Not after an update, and still the next time when a link came first.</summary>
+    [Fact]
+    public void OnlyNewPeopleAreWelcomed()
+    {
+        var folder = Fresh();
+        var settings = Preferences.Load(folder);
+        Assert.False(settings.Welcomed);
+        settings.Change(s => s.AtOnce = 3);
+        Assert.False(Preferences.Load(folder).Welcomed);
+        settings.Change(s => s.Welcomed = true);
+        Assert.True(Preferences.Load(folder).Welcomed);
+        File.WriteAllText(Path.Combine(folder, "settings.json"), "{}");
+        Assert.True(Preferences.Load(folder).Welcomed);
+    }
+
+    /// <summary>A web that says nothing until it is let go, and then breaks off.</summary>
+    private sealed class SilentWeb : OddDownloader.Engine.Tools.IWeb
+    {
+        public int Asked;
+        public TaskCompletionSource Breaks { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private async Task<T> Wait<T>(CancellationToken stop)
+        {
+            Interlocked.Increment(ref Asked);
+            await Breaks.Task.WaitAsync(stop);
+            throw new HttpRequestException("No network");
+        }
+        public Task<string> RedirectAsync(string address, CancellationToken stop) => Wait<string>(stop);
+        public Task<byte[]> BytesAsync(string address, CancellationToken stop) => Wait<byte[]>(stop);
+        public Task SaveAsync(string address, string path, Action<long, long?>? progress, CancellationToken stop) => Wait<bool>(stop);
+    }
+
+    [Fact]
+    public async Task NothingIsLoadedBeforeSomebodySaysYes()
+    {
+        static async Task Until(Func<bool> so) { for (var i = 0; i < 400 && !so(); i++) await Task.Delay(10); Assert.True(so()); }
+        var folder = Fresh();
+        var web = new SilentWeb();
+        using var host = new Downloader(folder, Preferences.Load(folder), web, new OddDownloader.Tests.FakeRunner((_, _, _, _) => throw new InvalidOperationException()));
+        var stop = TestContext.Current.CancellationToken;
+        host.Helpers.GoOn();
+        var link = host.Fetcher.LookUpAsync("https://videos.example/one", false, host.Queue.Options, stop);
+        await Until(() => host.Helpers.IsAsking);
+        await Task.Delay(100, stop);
+        Assert.Equal(0, web.Asked);
+        Assert.False(link.IsCompleted);
+
+        host.Helpers.Get();
+        await Until(() => web.Asked == 1);
+        Assert.True(host.Helpers.IsGetting);
+        Assert.False(host.Helpers.IsAsking);
+        Assert.True(Preferences.Load(folder).GetHelpers);
+
+        // Canceled: the link waits for the next yes.
+        host.Helpers.Cancel();
+        await Until(() => host.Helpers.IsAsking);
+        Assert.False(host.Helpers.DidNotWork);
+        Assert.False(link.IsCompleted);
+        Assert.False(Preferences.Load(folder).GetHelpers);
+
+        // Without a connection the link says so, instead of waiting for ever.
+        host.Helpers.Get();
+        await Until(() => web.Asked == 2);
+        web.Breaks.SetResult();
+        await Assert.ThrowsAnyAsync<Exception>(() => link.WaitAsync(TimeSpan.FromSeconds(20), stop));
+        await Until(() => host.Helpers.DidNotWork);
+        Assert.False(host.Helpers.IsAsking);
+    }
+
     [Fact]
     public void TheCommandIsAScriptThatCanBeTakenAway()
     {

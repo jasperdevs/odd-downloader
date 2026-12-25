@@ -144,6 +144,8 @@ public partial class App : Application
         _host.Queue.Ended += job => Dispatcher.BeginInvoke(() => JobEnded(job));
         _one?.Listen(text => Dispatcher.BeginInvoke(() =>
         {
+            // A link comes first, and the first start waits for the next time.
+            if (text.Length > 0) _start?.Postpone();
             ShowWindow();
             if (text.Length > 0)
                 _window!.AddText(text, typed: false);
@@ -201,6 +203,31 @@ public partial class App : Application
 
     private void Begin()
     {
+        if (_host!.Settings.Welcomed || _arguments.Length > 0)
+        {
+            Go();
+            return;
+        }
+
+        _start = new StartWindow(_host);
+        _start.Closed += (_, _) =>
+        {
+            var postponed = _start.IsPostponed;
+            _start = null;
+            if (_quitting) return;
+            if (!postponed) _host.Settings.Change(s => s.Welcomed = true);
+            // One after the other, never two windows.
+            if (postponed) Go();
+            else Dispatcher.BeginInvoke(Go);
+        };
+        _start.Show();
+    }
+
+    /// <summary>The first start, while it is open. The main window comes after it.</summary>
+    private StartWindow? _start;
+
+    private void Go()
+    {
         ShowWindow();
         _window!.BringBackLinks();
         // On Windows setup does this. The others have no setup.
@@ -209,7 +236,8 @@ public partial class App : Application
         var links = string.Join('\n', _arguments);
         if (links.Length > 0)
             _window!.AddText(links, typed: false);
-        _host!.Queue.Pump();
+        _host!.Helpers.GoOn();
+        _host.Queue.Pump();
         // When everything is there and quiet.
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, async () =>
         {
@@ -245,6 +273,11 @@ public partial class App : Application
 
     private void ShowWindow()
     {
+        if (_start is not null)
+        {
+            _start.Activate();
+            return;
+        }
         if (_window is null)
         {
             _window = new MainWindow(_host!);
@@ -256,8 +289,8 @@ public partial class App : Application
                 _window.Hide();
                 _tray ??= new TrayIcon
                 {
-                    Show = ShowWindow, Quit = Quit, IsPaused = () => !_host.Queue.IsBusy,
-                    Pause = () => { if (_host.Queue.IsBusy) _host.Queue.PauseAll(); else _host.Queue.ResumeAll(); },
+                    Show = ShowWindow, Quit = Quit, CanPause = () => _host.Queue.CanPauseAll,
+                    Pause = () => { if (_host.Queue.CanPauseAll == true) _host.Queue.PauseAll(); else _host.Queue.ResumeAll(); },
                 };
             };
             _window.Looked += QuitWhenOver;

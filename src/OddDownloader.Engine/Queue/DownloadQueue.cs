@@ -136,6 +136,7 @@ public sealed class DownloadQueue : IDisposable
             Title = info.Title,
             Picture = info.Picture,
             Seconds = info.Seconds,
+            Live = info.Live == LiveState.LiveNow,
             Choice = Whole(choice),
             Height = offer?.Name,
             Pick = choice.MaxHeight is not null && offer?.Height is { } height && height != offer.Name ? height : null,
@@ -200,7 +201,10 @@ public sealed class DownloadQueue : IDisposable
             while (_running.Count < Math.Clamp(_options.AtOnce, 1, 10))
             {
                 // One that was paused and set going again may not have stopped yet. It starts when it has.
-                var at = _jobs.FindIndex(j => j.State == JobState.Waiting && !_running.ContainsKey(j.Id) && !IsLater(j));
+                bool Ready(Job j) => j.State == JobState.Waiting && !_running.ContainsKey(j.Id) && !IsLater(j);
+                // A recording that was ended becomes its file before anything new begins.
+                var at = _jobs.FindIndex(j => j.Stopped && Ready(j));
+                if (at < 0) at = _jobs.FindIndex(Ready);
                 if (at < 0) break;
                 var job = _jobs[at] = _jobs[at] with { State = JobState.Running, Failure = null, FailureDetail = "", Remedy = Remedy.None };
                 var stop = new CancellationTokenSource();
@@ -230,11 +234,43 @@ public sealed class DownloadQueue : IDisposable
         Pump();
     }
 
-    public void Pause(string id) => Stop(id, pause: true);
+    /// <summary>Stops one until it is resumed. What is live does not wait, so a recording ends here and is kept.</summary>
+    public void Pause(string id)
+    {
+        if (Jobs.Any(j => j.Id == id && j is { Live: true, State: JobState.Running })) Finish(id);
+        else Stop(id, pause: true);
+    }
 
+    /// <summary>What "all" does next: true to pause, false to go on, and null when there is nothing for it to do.</summary>
+    public bool? CanPauseAll
+    {
+        get
+        {
+            var jobs = Jobs;
+            return jobs.Any(j => j.State == JobState.Waiting || j is { State: JobState.Running, Live: false }) ? true : jobs.Any(j => j.State == JobState.Paused) ? false : null;
+        }
+    }
+
+    /// <summary>All but recordings, which would miss what goes on meanwhile.</summary>
     public void PauseAll()
     {
-        foreach (var job in Jobs) if (job.State is JobState.Waiting or JobState.Running) Pause(job.Id);
+        foreach (var job in Jobs) if (job.State == JobState.Waiting || job is { State: JobState.Running, Live: false }) Pause(job.Id);
+    }
+
+    /// <summary>Ends a recording, and makes its file of what is there.</summary>
+    public void Finish(string id)
+    {
+        CancellationTokenSource? stop;
+        lock (_lock)
+        {
+            var at = _jobs.FindIndex(j => j.Id == id && j is { Live: true, State: JobState.Running, Stopped: false });
+            if (at < 0) return;
+            _jobs[at] = _jobs[at] with { Stopped = true };
+            _running.TryGetValue(id, out stop);
+            Save();
+        }
+        stop?.Cancel();
+        Changed?.Invoke();
     }
 
     public void ResumeAll()
@@ -245,7 +281,7 @@ public sealed class DownloadQueue : IDisposable
     /// <summary>Goes on with a paused job, or tries a failed one again.</summary>
     public void Resume(string id)
     {
-        Change(id, j => j.State is JobState.Paused or JobState.Failed ? j with { State = JobState.Waiting, Failure = null, FailureDetail = "", Remedy = Remedy.None, EndedAt = null } : j);
+        Change(id, j => j.State is JobState.Paused or JobState.Failed ? j with { State = JobState.Waiting, Stopped = false, Failure = null, FailureDetail = "", Remedy = Remedy.None, EndedAt = null } : j);
         Pump();
     }
 
@@ -268,14 +304,15 @@ public sealed class DownloadQueue : IDisposable
     }
 
     /// <param name="failed">Those that did not work. Otherwise those that are finished.</param>
-    public void ClearEnded(bool failed = false)
+    /// <param name="only">Not more than these, or null for all.</param>
+    public void ClearEnded(bool failed = false, IReadOnlySet<string>? only = null)
     {
         var state = failed ? JobState.Failed : JobState.Done;
         List<Job> gone;
         lock (_lock)
         {
-            gone = _jobs.FindAll(j => j.State == state);
-            _jobs.RemoveAll(gone.Contains);
+            gone = _jobs.FindAll(j => j.State == state && only?.Contains(j.Id) != false);
+            _jobs.RemoveAll(j => j.State == state && only?.Contains(j.Id) != false);
             Save();
         }
         if (failed) foreach (var job in gone) _fetcher.Forget(job);
@@ -333,7 +370,7 @@ public sealed class DownloadQueue : IDisposable
                 stop.Cancel();
             }
         }
-        Change(id, j => j.State is JobState.Waiting or JobState.Running ? j with { State = JobState.Paused } : j);
+        Change(id, j => j.State is JobState.Waiting or JobState.Running ? j with { State = JobState.Paused, Came = _progress.GetValueOrDefault(id)?.Share ?? j.Came } : j);
     }
 
     private async Task RunAsync(Job job, EngineOptions options, CancellationToken stop)
@@ -349,7 +386,7 @@ public sealed class DownloadQueue : IDisposable
                     before = furthest;
                     var (files, height, note) = await _fetcher.DownloadAsync(job, options, p => { furthest = Math.Max(furthest, p.Bytes); Report(job.Id, p); }, stop).ConfigureAwait(false);
                     ended = job with { State = JobState.Done, Files = files, Height = height ?? job.Height, Note = note, EndedAt = _clock.GetUtcNow() };
-                    lock (_lock) if (files.Count > 0 && job.Link.Length > 0) _done[job.Key] = files[0];
+                    lock (_lock) if (files.Count > 0 && job is { Link.Length: > 0, Live: false }) _done[job.Key] = files[0];
                     break;
                 }
                 catch (FetchException e) when (e.Failure.WorthRetrying && (turn < Pauses.Length || furthest > before + EnoughToGoOn))

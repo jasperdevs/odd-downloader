@@ -22,6 +22,12 @@ public sealed class Preferences
     /// <summary>Kilobits per second, or null for the best.</summary>
     public int? AudioRate { get; set; }
 
+    /// <summary>No video, only its words as files. The sound has none, so this only counts for a video.</summary>
+    public bool OnlySubtitles { get; set; }
+
+    /// <summary>New downloads wait until then. Once it has passed, it counts no more.</summary>
+    public DateTimeOffset? StartAt { get; set; }
+
     /// <summary>A link that comes in is downloaded at once, with the choices above.</summary>
     public bool Auto { get; set; } = true;
 
@@ -71,6 +77,12 @@ public sealed class Preferences
     public bool ShowNews { get; set; } = true;
     public string LastNewsSeen { get; set; } = "";
 
+    /// <summary>The first start was seen. Files from before there was one do not say so, and belong to somebody who knows the app.</summary>
+    public bool Welcomed { get; set; } = true;
+
+    /// <summary>Somebody has said yes to the helpers. Until then nothing is loaded.</summary>
+    public bool GetHelpers { get; set; }
+
     /// <summary>Whether "odddownloader" works in every terminal. Null as long as nobody has decided: then setup turns it on.</summary>
     public bool? Terminal { get; set; }
 
@@ -97,7 +109,7 @@ public sealed class Preferences
             try { File.Copy(path, path + ".broken", overwrite: true); } catch (Exception f) when (f is IOException or UnauthorizedAccessException) { }
         }
 
-        read ??= new Preferences();
+        read ??= new Preferences { Welcomed = !isNew };
         read._path = path;
         read.IsNewHere = isNew;
         read.PutRight();
@@ -159,7 +171,7 @@ public sealed class Preferences
     };
 
     /// <summary>What a new download starts with.</summary>
-    public DownloadChoice ToChoice() => new() { AudioOnly = AudioOnly, MaxHeight = MaxHeight, AnyCodec = MaxHeight is null && (AnyCodec || Video != VideoKind.Mp4), Video = Video, Audio = Audio, AudioRate = AudioRate };
+    public DownloadChoice ToChoice() => new() { AudioOnly = AudioOnly, OnlySubtitles = OnlySubtitles && !AudioOnly, MaxHeight = MaxHeight, AnyCodec = MaxHeight is null && (AnyCodec || Video != VideoKind.Mp4), Video = Video, Audio = Audio, AudioRate = AudioRate };
 
     /// <summary>Keeps the choices of now under this name. One that has it already is replaced.</summary>
     public void SavePreset(string name) => Change(s => s.Presets = [.. s.Presets.Where(p => !p.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase)), Preset.Of(s, name)]);

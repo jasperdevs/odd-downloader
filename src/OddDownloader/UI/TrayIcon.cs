@@ -9,7 +9,8 @@ internal sealed partial class TrayIcon : IDisposable
     public required Action Show { get; init; }
     public required Action Pause { get; init; }
     public required Action Quit { get; init; }
-    public required Func<bool> IsPaused { get; init; }
+    /// <summary>As the queue says it.</summary>
+    public required Func<bool?> CanPause { get; init; }
 
     private bool _disposed;
 
@@ -17,7 +18,8 @@ internal sealed partial class TrayIcon : IDisposable
     {
         var menu = new TrayMenu();
         menu.Add(T("Show downloads"), null, null, () => Show());
-        menu.Add(T(IsPaused() ? "Resume all" : "Pause all"), null, null, () => Pause());
+        if (CanPause() is { } pause)
+            menu.Add(T(pause ? "Pause all" : "Resume all"), null, null, () => Pause());
         menu.AddSeparator();
         menu.Add(T("Quit"), null, null, () => Quit());
         return menu;

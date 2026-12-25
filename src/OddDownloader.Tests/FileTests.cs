@@ -23,6 +23,7 @@ public sealed class FileTests : IDisposable
     [InlineData("日本語のタイトル 🎬", "日本語のタイトル 🎬")]
     [InlineData("%TEMP% $HOME `x` & del", "%TEMP% $HOME `x` & del")]
     [InlineData("-rf", "rf")]
+    [InlineData("Live 2026-12-25 05:44", "Live 2026-12-25 05.44")]
     public void MakesAName(string title, string expected) => Assert.Equal(expected, FileNames.From(title, "abc123"));
 
     [Theory]

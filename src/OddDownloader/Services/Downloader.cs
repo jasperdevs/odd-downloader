@@ -19,6 +19,7 @@ public sealed class Downloader : IDisposable
         runner ??= new ProgramRunner();
         Tools = new ToolStore(Path.Combine(dataFolder, "tools"), new ToolSources(Web), Web, runner);
         Fetcher = new Fetcher(Tools, runner, dataFolder) { StaysReady = true };
+        Helpers = new Helpers(Tools, Fetcher, settings);
         _runner = runner as IDisposable;
         Queue = new DownloadQueue(Fetcher, dataFolder, settings.ToOptions());
         Following = new Following(dataFolder);
@@ -33,16 +34,19 @@ public sealed class Downloader : IDisposable
     public Preferences Settings { get; }
     public IWeb Web { get; }
     public ToolStore Tools { get; }
+    public Helpers Helpers { get; }
     public Fetcher Fetcher { get; }
     public DownloadQueue Queue { get; }
     public Pictures Pictures { get; }
     public Following Following { get; }
     public OpenLinks OpenLinks { get; }
 
-    /// <summary>When new downloads start, or null for at once. Only until the app is closed.</summary>
-    public DateTimeOffset? StartAt { get => _startAt > DateTimeOffset.Now ? _startAt : null; set => _startAt = value; }
-
-    private DateTimeOffset? _startAt;
+    /// <summary>When new downloads start, or null for at once.</summary>
+    public DateTimeOffset? StartAt
+    {
+        get => Settings.StartAt > DateTimeOffset.Now ? Settings.StartAt : null;
+        set { if (Settings.StartAt != value) Settings.Change(s => s.StartAt = value); }
+    }
 
     /// <summary>What the page says now, for the next download.</summary>
     public DownloadChoice Choice => Queue.Whole(Settings.ToChoice());

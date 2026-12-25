@@ -67,6 +67,9 @@ internal sealed class LinkCard : Border
     /// <summary>It is downloaded without another click when it is known.</summary>
     public bool IsOnItsWay => _asked is not null && _info is null && _problem is null;
 
+    /// <summary>It was looked at, and nothing came of it.</summary>
+    public bool DidNotWork => _problem is not null;
+
     /// <summary>The same link, for the same kind of file.</summary>
     public bool IsSame(string link, DownloadChoice? asked) => Link == link && (_asked is null || asked is null || Job.MakeKey("", "", link, null, _asked) == Job.MakeKey("", "", link, null, asked));
 
@@ -118,8 +121,6 @@ internal sealed class LinkCard : Border
             var info = await _host.Fetcher.LookUpAsync(Link, _wholeList, _host.Queue.Options, _stop.Token);
             if (_stop.IsCancellationRequested)
                 return;
-            if (info.Live == LiveState.LiveNow)
-                throw new FetchException(new Failure(FailureKind.LiveNow, Remedy.WaitUntilOver, ""));
             _info = info;
             _videos = ChoiceMaker.VideoOffers(info);
             if (_asked is not null && !info.IsList && !IsThere)
@@ -150,12 +151,23 @@ internal sealed class LinkCard : Border
         line.Children.Add(close);
         var words = new StackPanel { Margin = new Thickness(0, 4, 12, 4) };
         words.Children.Add(OneLine(Link));
-        var status = Note(T("Looking at the link"));
-        Announce(status);
-        words.Children.Add(status);
-        words.Children.Add(new ProgressBar { IsIndeterminate = true, Margin = new Thickness(0, 8, 0, 0) });
+        _looking = Note(T("Looking at the link"));
+        Announce(_looking);
+        words.Children.Add(_looking);
+        words.Children.Add(_lookingBar = new ProgressBar { IsIndeterminate = true, Margin = new Thickness(0, 8, 0, 0) });
         line.Children.Add(words);
         _content.Children.Add(line);
+    }
+
+    private TextBlock? _looking;
+    private ProgressBar? _lookingBar;
+
+    /// <summary>Nothing happens to the link before somebody has said yes to the helpers.</summary>
+    public void WaitForHelpers(bool waits)
+    {
+        if (_info is not null || _problem is not null || _looking is null) return;
+        _looking.Text = T(waits ? "Waits for the helpers" : "Looking at the link");
+        _lookingBar!.Visibility = waits ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void ShowFailure(Failure failure)
@@ -256,6 +268,7 @@ internal sealed class LinkCard : Border
         var about = new List<string>();
         if (info.Uploader.Length > 0) about.Add(info.Uploader);
         if (info.IsList) about.Add(info.Entries.Count == 1 ? T("1 video") : T("{0} videos", info.Entries.Count));
+        else if (IsLive) about.Add(T("Live now"));
         else if (info.Seconds is { } seconds) about.Add(Times.Say(seconds));
         if (info.Site.Length > 0) about.Add(info.Site);
         words.Children.Add(Note(string.Join(" · ", about)));
@@ -274,7 +287,7 @@ internal sealed class LinkCard : Border
             go.Children.Add(_quality);
             go.Children.Add(_sound);
         }
-        _download = Do("Download", Download, main: true);
+        _download = Do(IsLive ? "Record" : "Download", Download, main: true);
         _download.Margin = new Thickness(0, 8, 0, 0);
         go.Children.Add(_download);
         words.Children.Add(go);
@@ -288,7 +301,7 @@ internal sealed class LinkCard : Border
             _content.Children.Add(MakeList(info));
         else
             _follow = null;
-        var part = info is { IsList: false, Seconds: null or > 1 } ? MakePart(info) : null;
+        var part = info is { IsList: false, Seconds: null or > 1 } && !IsLive ? MakePart(info) : null;
         if (part is not null)
             _content.Children.Add(part);
 
@@ -296,7 +309,7 @@ internal sealed class LinkCard : Border
         var more = new WrapPanel { Margin = new Thickness(0, 12, 0, 4) };
         if (part is not null)
             more.Children.Add(Toggle("Only a part", part));
-        if (!info.IsList && (info.SubtitleLanguages.Count > 0 || info.HasAutomaticSubtitles))
+        if (!info.IsList && !IsLive && !_host.Choice.OnlySubtitles && HasSubtitles)
         {
             var subtitles = Do("Only the subtitles", () => { _host.Add([_host.Queue.MakeJob(info, new DownloadChoice { OnlySubtitles = true }, null)]); Close(); });
             subtitles.Margin = new Thickness(more.Children.Count > 0 ? 8 : 0, 0, 0, 0);
@@ -329,6 +342,9 @@ internal sealed class LinkCard : Border
         return button;
     }
 
+    private bool IsLive => _info is { IsList: false, Live: LiveState.LiveNow };
+    private bool HasSubtitles => _info is { } info && (info.SubtitleLanguages.Count > 0 || info.HasAutomaticSubtitles);
+
     // ── Quality ──────────────────────────────────────────────────
 
     private bool IsAudio => _info is { IsList: false } && _videos.Count == 0 && _info.Formats.Count > 0 || (_asked?.AudioOnly ?? _host.Settings.AudioOnly) && _info?.Formats.Any(f => f.HasAudio) != false;
@@ -339,12 +355,14 @@ internal sealed class LinkCard : Border
         get
         {
             var choice = (_asked ?? _host.Choice) with { AudioOnly = IsAudio, Part = _part };
+            if (choice.OnlySubtitles) return choice with { AudioOnly = false, Part = null };
             return _picked is { } height && !choice.AudioOnly ? choice with { MaxHeight = height, AnyCodec = false } : choice;
         }
     }
 
     private string Key => Job.MakeKey(_info!.Site, _info.Id, _info.Link, null, Final);
-    private bool IsThere => _host.Queue.AlreadyThere(Key) is not null || _host.Queue.IsQueued(Key);
+    /// <summary>What is live now is something else than an hour ago.</summary>
+    private bool IsThere => IsLive ? _host.Queue.IsQueued(Key) : _host.Queue.AlreadyThere(Key) is not null || _host.Queue.IsQueued(Key);
 
     private void FillQuality()
     {
@@ -352,14 +370,15 @@ internal sealed class LinkCard : Border
             return;
         _filling = true;
         double share = ChoiceMaker.PartShare(_info, _part);
-        bool sizes = !IsAudio && _videos.Count > 0;
+        var final = Final;
+        bool sizes = !IsAudio && _videos.Count > 0 && !final.OnlySubtitles;
         _quality.Visibility = sizes ? Visibility.Visible : Visibility.Collapsed;
         _sound!.Visibility = sizes ? Visibility.Collapsed : Visibility.Visible;
         if (sizes)
             Fill(_quality, ChoiceMaker.Expected(_videos, Final)?.Height ?? 0, [.. _videos.Select(o => (Words.Say(o, share), o.Height ?? 0))]);
         else if (!_info.IsList)
-            _sound.Text = Words.Say(new Job { Id = "", Link = Link, Folder = "", Choice = Final with { Part = null } })
-                + (ChoiceMaker.AudioBytes(_info, Final) is { } bytes ? " · " + T("about {0}", Words.Size((long)(bytes * share))) : "");
+            _sound.Text = Words.Say(new Job { Id = "", Link = Link, Folder = "", Choice = final with { Part = null } })
+                + (!final.OnlySubtitles && ChoiceMaker.AudioBytes(_info, Final) is { } bytes ? " · " + T("about {0}", Words.Size((long)(bytes * share))) : "");
         _filling = false;
         ShowHint();
     }
@@ -373,7 +392,7 @@ internal sealed class LinkCard : Border
         ShowHint();
     }
 
-    private Offer? ChosenOffer => _quality is not { SelectedIndex: >= 0 and var i } || _info is null or { IsList: true } || IsAudio ? null : _videos.ElementAtOrDefault(i);
+    private Offer? ChosenOffer => _quality is not { SelectedIndex: >= 0 and var i } || _info is null or { IsList: true } || IsAudio || _host.Choice.OnlySubtitles ? null : _videos.ElementAtOrDefault(i);
 
     private void ShowHint()
     {
@@ -381,7 +400,11 @@ internal sealed class LinkCard : Border
             return;
         var offer = ChosenOffer;
         var text = "";
-        if (!_info.IsList && IsThere)
+        if (IsLive && !IsThere)
+            text = T("It is recorded from now until the stream is over, or until you stop it.");
+        else if (!_info.IsList && _host.Choice.OnlySubtitles && !IsThere)
+            text = HasSubtitles ? "" : T("The site shows no subtitles for this one.");
+        else if (!_info.IsList && IsThere)
             text = T(_host.Queue.IsQueued(Key) ? "This one is in the list already." : "You already have this one. Downloading it again makes a second file.");
         else if (offer is not null && Words.Missing(_picked is null ? _host.Choice.MaxHeight : null, offer.Name ?? offer.Height) is { Length: > 0 } missing)
             text = missing;
@@ -473,7 +496,8 @@ internal sealed class LinkCard : Border
             {
                 var box = new CheckBox { Content = OneLine($"{Times.Say(chapter.Start)}  {chapter.Title}"), Tag = chapter.Title };
                 AutomationProperties.SetName(box, chapter.Title);
-                box.Click += (_, _) => Changed();
+                box.Checked += (_, _) => Changed();
+                box.Unchecked += (_, _) => Changed();
                 chapters.Add(box);
                 list.Children.Add(box);
             }
@@ -543,8 +567,9 @@ internal sealed class LinkCard : Border
         LoadPictures(7 * PictureRow);
         all.Children.Add(view);
         _follow = new CheckBox { Content = T("From now on, also get new videos of this list"), IsChecked = _host.Following.Has(info.Link), Margin = new Thickness(0, 8, 0, 0) };
-        _follow.ToolTip = T("OddDownloader looks for them every few hours while it is open. Files shows what you follow.");
-        _follow.Click += (_, _) => CountChosen();
+        _follow.ToolTip = T("OddDownloader looks for them every few hours while it is open. Settings shows what you follow.");
+        _follow.Checked += (_, _) => CountChosen();
+        _follow.Unchecked += (_, _) => CountChosen();
         all.Children.Add(_follow);
         return all;
     }
@@ -592,12 +617,13 @@ internal sealed class LinkCard : Border
         }
         var box = new CheckBox { Content = content, IsChecked = _chosen.Contains(entry.Number), IsEnabled = able, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(box, name);
-        box.Click += (_, _) =>
+        // Not Click: a screen reader ticks a box without one.
+        void Ticked(bool on)
         {
-            if (box.IsChecked == true) _chosen.Add(entry.Number);
-            else _chosen.Remove(entry.Number);
-            CountChosen();
-        };
+            if (on ? _chosen.Add(entry.Number) : _chosen.Remove(entry.Number)) CountChosen();
+        }
+        box.Checked += (_, _) => Ticked(true);
+        box.Unchecked += (_, _) => Ticked(false);
         row.Children.Add(box);
         _rows.Add((entry, box));
         return row;
@@ -642,7 +668,7 @@ internal sealed class LinkCard : Border
             var jobs = _host.Queue.MakeJobs(_info, [.. _info.Entries.Where(e => _chosen.Contains(e.Number))], choice);
             if (_follow?.IsChecked == true)
             {
-                if (!_host.Following.Has(_info.Link)) Told?.Invoke(T("You follow this list now. New videos come while OddDownloader is open. Files shows what you follow."));
+                if (!_host.Following.Has(_info.Link)) Told?.Invoke(T("You follow this list now. New videos come while OddDownloader is open. Settings shows what you follow."));
                 _host.Following.Add(_info, choice, _host.Queue.MakeJobs(_info, [.. _info.Entries.Take(1)], choice)[0].Folder);
             }
             else if (_host.Following.All.FirstOrDefault(f => f.Link == _info.Link) is { } before)
@@ -651,7 +677,7 @@ internal sealed class LinkCard : Border
         }
         else
         {
-            var known = choice.AudioOnly ? ChoiceMaker.AudioBytes(_info, choice) : ChoiceMaker.Expected(_videos, choice)?.Bytes;
+            var known = choice.OnlySubtitles ? null : choice.AudioOnly ? ChoiceMaker.AudioBytes(_info, choice) : ChoiceMaker.Expected(_videos, choice)?.Bytes;
             _host.Add([_host.Queue.MakeJob(_info, choice, known is { } size ? (long)(size * ChoiceMaker.PartShare(_info, _part)) : null)], _asked is null ? _host.StartAt : _askedFor);
         }
 

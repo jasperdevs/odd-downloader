@@ -76,6 +76,7 @@ internal static class Words
             return progress.Note == "again" ? T("Trying again") : T("Getting the helpers");
         switch (progress.Step)
         {
+            case Step.Recording: return progress.Bytes == 0 ? T("Waiting for the stream") : $"{T("Recording")} · {Times.Say(Math.Floor(progress.Recorded ?? 0))} · {Size(progress.Bytes)}";
             case Step.Joining: return T("Joining picture and sound");
             case Step.MakingAudio: return T("Making the audio file");
             case Step.WritingDetails: return T("Writing the details into the file");
@@ -93,6 +94,8 @@ internal static class Words
             parts.Add(T("{0}/s", Size((long)speed)));
         if (progress.SecondsLeft is > 0 and < 360000 and var left)
             parts.Add(Left(left));
+        // All of it is here, and yt-dlp takes a moment to say so.
+        if (progress is { Bytes: > 0, BytesPerSecond: null, SecondsLeft: null, Share: null or > 0.98 }) parts.Add(T("Finishing"));
         return parts.Count > 0 ? string.Join(" · ", parts) : T("Starting");
     }
 
