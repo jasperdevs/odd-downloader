@@ -3,26 +3,25 @@
     ODDDOWNLOADER_FILMS=<folder> dotnet test src/OddDownloader.Desktop.Tests --filter FullyQualifiedName~Films
     python scripts/site/films.py <folder> [name...]
 
-Adds the pink behind the window, the buttons of a Mac window and the pointer. Needs Pillow, numpy and ffmpeg."""
+Adds the pink behind the window, the buttons of a Mac window and the pointer. Needs Pillow and ffmpeg."""
 import json
 import pathlib
 import re
 import subprocess
 import sys
 
-import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 root = pathlib.Path(__file__).resolve().parents[2]
 out = root / "site/public/assets/site"
 COLOR, FAINT = (200, 30, 120), (208, 40, 126)
-GREY = (0x26, 0x27, 0x2B)
 UNIT = 1.6875                      # pixels for one unit of the window, in a picture that is 1800 wide
 SIZE, WINDOW = (1800, 1200), (157, 60)
-SIDEBAR = round(220 * UNIT)
+CORNER = round(16 * UNIT)
 LOGO = re.search(r'LOGO = "([^"]+)"', (root / "site/src/components/shapes.ts").read_text(encoding="utf-8"))[1]
 # What a picture shows of the scene, as left, top and width: closer where all of it happens in one corner of the window.
-CLOSER = {**dict.fromkeys(("quality", "sound", "part", "many", "failed"), (470, 40, 1230)), "queue": (430, 180, 1290), "list": (430, 160, 1290), "again": (330, 80, 1440)}
+# The sidebar ends at 528, and it is either there as a whole or not at all.
+CLOSER = {**dict.fromkeys(("quality", "sound", "part", "many", "failed"), (534, 40, 1230)), "queue": (534, 130, 1230), "list": (534, 130, 1230), "again": (534, 80, 1230)}
 
 
 def logo(size, color):
@@ -53,19 +52,14 @@ def rounded(size, radius):
 
 
 def as_on_a_mac(picture):
-    """The window with the buttons macOS gives it, and its menu in plain grey: glass has nothing behind it here."""
-    pixels = np.asarray(picture.convert("RGB")).astype(np.int16)
-    menu = pixels[:, :SIDEBAR]
-    base = pixels[-6, 6]
-    pixels[:, :SIDEBAR] = np.clip(menu - base + GREY, 0, 255)
-    done = Image.fromarray(pixels.astype(np.uint8)).convert("RGBA")
-    lights = Image.new("RGBA", (300, 120))
+    """The window with the round corners and the buttons macOS gives it. Its sidebar is grey, because glass has nothing behind it here."""
+    done = picture.convert("RGBA").resize((round(880 * UNIT), round(picture.height * 880 * UNIT / picture.width)), Image.LANCZOS)
+    lights = Image.new("RGBA", (400, 160))
     for i, color in enumerate(("#ff5f57", "#febc2e", "#28c840")):
-        x = (20 + 20 * i) * UNIT * 2
-        ImageDraw.Draw(lights).ellipse((x - 21, 36, x + 21, 78), fill=color)
-    lights = lights.resize((150, 60), Image.LANCZOS)
-    done.alpha_composite(lights, (0, 0))
-    done.putalpha(rounded(done.size, 18))
+        x, y, r = (26 + 23 * i) * UNIT * 2, 27 * UNIT * 2, 7 * UNIT * 2
+        ImageDraw.Draw(lights).ellipse((x - r, y - r, x + r, y + r), fill=color)
+    done.alpha_composite(lights.resize((200, 80), Image.LANCZOS), (0, 0))
+    done.putalpha(rounded(done.size, CORNER))
     return done
 
 
@@ -86,7 +80,7 @@ class Stage:
     def __init__(self, window):
         self.back = background()
         shadow = Image.new("L", SIZE)
-        shadow.paste(rounded(window, 18), (WINDOW[0], WINDOW[1] + 22))
+        shadow.paste(rounded(window, CORNER), (WINDOW[0], WINDOW[1] + 22))
         dark = Image.new("RGBA", SIZE, (60, 3, 38, 255))
         dark.putalpha(shadow.filter(ImageFilter.GaussianBlur(34)).point(lambda v: int(v * 0.62)))
         self.back.alpha_composite(dark)

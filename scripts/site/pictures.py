@@ -68,7 +68,7 @@ def all_three(looks):
     picture = background((2400, 1600)).crop((0, 180, 2400, 1420))
     windows = Image.open(next(looks.rglob("windows-dark-Downloads.png"))).convert("RGBA")
     linux = Image.open(next(looks.rglob("linux-dark-Downloads.png"))).convert("RGBA")
-    mac = Image.open(root / "pictures/films/hero/18.png").convert("RGB")
+    mac = Image.open(next(looks.rglob("mac-dark-Downloads.png")))
 
     def put(window, width, at, radius):
         window = window.convert("RGBA").resize((width, round(window.height * width / window.width)), Image.LANCZOS)
