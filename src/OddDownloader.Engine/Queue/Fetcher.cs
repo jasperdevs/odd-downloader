@@ -114,6 +114,7 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
                 EmbedSubtitles = options.Subtitles,
                 SubtitleLanguages = options.SubtitleLanguages,
                 SpeedLimit = options.SpeedLimit,
+                More = options.More,
             };
 
             void Read(string line)

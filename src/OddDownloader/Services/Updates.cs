@@ -12,6 +12,7 @@ namespace OddDownloader.Services;
 /// <summary>Newer versions of OddDownloader itself, from the releases on GitHub.</summary>
 internal static class Updates
 {
+    public const string Discord = "https://discord.gg/SbqR2C2wBC";
     public const string Suite = "https://jasperdevs.github.io/odd-suite/";
     public const string Repository = "https://github.com/jasperdevs/odd-downloader";
     public const string Website = "https://jasperdevs.github.io/odd-downloader/";
@@ -47,8 +48,8 @@ internal static class Updates
 
     public static Task DownloadAsync(UpdateInfo update, Action<int> progress, CancellationToken stop) => Manager().DownloadUpdatesAsync(update, progress, stop);
 
-    /// <summary>All of it without a window, for the test of an update on the Actions.</summary>
-    public static async Task<int> CheckFromTerminalAsync()
+    /// <summary>All of it without a window, for the command line. It reads these lines, so they stay as they are.</summary>
+    public static async Task<int> CheckFromTerminalAsync(bool install)
     {
         var manager = Manager();
         Console.WriteLine($"Installed: {manager.CurrentVersion?.ToString() ?? "no"}");
@@ -57,6 +58,12 @@ internal static class Updates
         if (await manager.CheckForUpdatesAsync().ConfigureAwait(false) is not { } update)
         {
             Console.WriteLine("This is the newest.");
+            return 0;
+        }
+
+        if (!install)
+        {
+            Console.WriteLine($"Available: {update.TargetFullRelease.Version}");
             return 0;
         }
 

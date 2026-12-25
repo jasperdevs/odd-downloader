@@ -82,7 +82,11 @@ public partial class MainWindow
             try
             {
                 TerminalCommand.Set(on);
-                state.Text = on ? T("Open a new terminal and type odd-downloader help.") : "";
+                Settings.Change(s => s.Terminal = on);
+                bool more = on && TerminalCommand.NeedsProfile;
+                if (more)
+                    TerminalCommand.AddToProfile();
+                state.Text = on ? T("Open a new terminal and type odddownloader help.") + (more ? " " + T("Your terminal finds it because of one new line in ~/.zprofile.") : "") : "";
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
             {
@@ -94,7 +98,7 @@ public partial class MainWindow
             }
             state.Visibility = state.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         });
-        return Setting("\uE765", "Use it in a terminal", "Type odd-downloader and a link. It does all the window does, also in scripts.", box, below: state);
+        return Setting("\uE765", "Use in the terminal", "Type odddownloader and a link in any new terminal. It does all the window does, also in scripts.", box, below: state);
     }
 
     // ── Files ────────────────────────────────────────────────────
@@ -265,6 +269,7 @@ public partial class MainWindow
         page.Children.Add(Heading("Help"));
         page.Children.Add(Setting("\uE8A7", "Website", "", Do("Open", () => AppSystem.Open(Updates.Website))));
         page.Children.Add(Setting("\uEBE8", "Report a problem", "Ideas are welcome too.", Do("Open GitHub", () => AppSystem.Open(Updates.Repository + "/issues/new/choose"))));
+        page.Children.Add(Setting("\uE76E", "Discord", "Ask for help, share ideas, and see what comes next.", Do("Join the Discord", () => AppSystem.Open(Updates.Discord))));
         page.Children.Add(Setting("\uE923", "More Odd apps", "OddDownloader is part of OddSuite.", Do("Open", () => AppSystem.Open(Updates.Suite))));
         page.Children.Add(Setting("\uE734", "Support the work", "OddDownloader is free. A small donation helps to keep it that way.", Do("Donate", () => AppSystem.Open(Updates.Website + "donate"))));
         page.Children.Add(Setting("\uE8A5", "Log", "What went wrong lately, for a report. There are no links and no titles in it.", Do("Show", () =>

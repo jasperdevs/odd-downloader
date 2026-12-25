@@ -43,10 +43,10 @@ internal sealed class Scenes : IDisposable
 
         // As in an installed copy, which can be used in a terminal.
 #if WINDOWS
-        File.WriteAllText(Path.Combine(_folder, "odd-downloader.exe"), "");
+        File.WriteAllText(Path.Combine(_folder, "odddownloader.exe"), "");
         (TerminalCommand.Folder, TerminalCommand.Key) = (_folder, @"Software\OddDownloaderTest");
 #else
-        (TerminalCommand.Program, TerminalCommand.Folders) = ("/app", [Path.Combine(_folder, "bin")]);
+        (TerminalCommand.Program, TerminalCommand.Folder, TerminalCommand.Profile) = ("/app", Path.Combine(_folder, "bin"), Path.Combine(_folder, "profile"));
 #endif
         var settings = Preferences.Load(_folder);
         settings.Change(s => (s.IsSetUp, s.Folder, s.MaxHeight) = (true, Path.Combine(_folder, "Downloads"), 1080));
@@ -131,7 +131,7 @@ internal sealed class Scenes : IDisposable
 
         if (name is "Downloads" or "Narrow" or "NarrowMenu")
             FillQueue();
-        // Not in front: that would ask the system whether it is dark.
+        // Not in front: nobody should lose the keyboard to a test.
         var window = new MainWindow(_host) { ShowActivated = false };
         if (name is "Narrow" or "NarrowMenu")
             window.Width = 560;

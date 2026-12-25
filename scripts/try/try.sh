@@ -29,11 +29,35 @@ look 1-first-start 8
 alive "at the first start"
 stop
 
+echo "== In a new terminal"
+# Nobody has turned it off, so the first window adds it. A second one that is started somewhere else hands over and ends.
+echo '{"isSetUp":true,"checkForUpdates":false}' > "$data/settings.json"
+"$program" >> "$out/app.log" 2>&1 &
+sleep 8; alive "without a link"
+python3 - "$program" "$video" <<'P'
+import subprocess, sys
+subprocess.run(sys.argv[1:], start_new_session=True, timeout=30, check=True)
+P
+export PATH="$HOME/.local/bin:$PATH"
+[ -x "$HOME/.local/bin/odddownloader" ] && odddownloader --version
+# The command line asks the window that is open.
+odddownloader add "$video" --audio mp3 --again
+odddownloader settings at-once 4
+odddownloader queue --json | tee "$out/queue.txt"
+grep -q '"title":"trailer"' "$out/queue.txt"
+look 1-from-the-terminal 3
+odddownloader pause
+odddownloader remove 1 --yes
+alive "when it was asked"
+stop
+grep -q '"atOnce": 4' "$data/settings.json"
+rm -f "$data/queue.json"
+bash "$(dirname "$0")/commands.sh" "$HOME/.local/bin/odddownloader" "$(mktemp -d)"
+
 echo "== Downloads"
 files=$(mktemp -d)
-"$program" cli "$video" --quiet --folder "$files"
-"$program" cli "$video" --audio --from 0:05 --to 0:12 --quiet --folder "$files"
-"$program" cli info "$video"
+odddownloader "$video" --quiet -o "$files"
+odddownloader "$video" --audio mp3 --from 0:05 --to 0:12 --quiet -o "$files"
 ls -l "$files"
 [ "$(find "$files" -name '*.mp4' -size +1000k | wc -l)" -eq 1 ] && [ "$(find "$files" -name '*.mp3' -size +50k | wc -l)" -eq 1 ]
 probe=$(find "$data/tools/ffmpeg" -name ffprobe | head -1)
@@ -41,16 +65,10 @@ length=$("$probe" -v error -show_entries format=duration -of csv=p=0 "$files"/*.
 echo "The part is $length s long"
 awk -v l="$length" 'BEGIN { exit !(l > 6.5 && l < 7.6) }'
 
-echo "== Through a pipe, two at once, with JSON"
-(printf '%s\n' "$video" | "$program" cli - --json --folder "$files/pipe" > "$out/pipe.txt") & one=$!
-"$program" cli "$video" --folder "$files/side" --quiet > "$out/side.txt"
-wait $one
-grep -q '"done":true' "$out/pipe.txt" && [ -f "$(cat "$out/side.txt")" ]
-
 if [ "$(uname)" = Linux ]; then
     echo "== A full disk"
     full=$(mktemp -d); sudo mount -t tmpfs -o size=1m,mode=777 tmpfs "$full"
-    ! timeout 60 "$program" cli "$video" --again --folder "$full" > "$out/full.txt" 2>&1
+    ! timeout 60 odddownloader "$video" --again -o "$full" > "$out/full.txt" 2>&1
     cat "$out/full.txt"
     grep -qi "no room\|space\|full" "$out/full.txt"
 fi
@@ -75,8 +93,10 @@ ls -l "$files"
 [ -f "$files/Sintel trailer.mp4" ]
 
 echo "== Update"
-ODDDOWNLOADER_UPDATES="$releases" "$program" --check-update | tee "$out/update.txt"
-grep -q "Installed: 0.0.1" "$out/update.txt"
+export ODDDOWNLOADER_UPDATES="$releases"
+odddownloader update --check | tee "$out/update.txt"
+grep -q "OddDownloader *0.0.1, .* is there" "$out/update.txt"
+odddownloader update
 sleep 12
 ODDDOWNLOADER_UPDATES="$releases" "$program" --check-update | tee "$out/updated.txt"
 grep -q "This is the newest" "$out/updated.txt"

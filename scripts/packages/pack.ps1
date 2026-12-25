@@ -19,8 +19,11 @@ if (Test-Path $work) { Remove-Item -Recurse -Force $work }
 
 # The app uses the .NET that setup installs when it is missing. It is not in the package, which keeps that small.
 dotnet publish src/OddDownloader/OddDownloader.csproj -c Release -r $Rid --self-contained false -p:PublishSingleFile=true -o $work
-# The command line, next to it.
-dotnet publish src/OddDownloader.Cli/OddDownloader.Cli.csproj -c Release -r $Rid --self-contained false -p:PublishSingleFile=true -p:DebugType=none -o $work
+# The command line, in a folder of its own: Windows takes odddownloader.exe and OddDownloader.exe for the same file.
+# As native code it answers in 40 ms instead of 150, and needs no .NET. That takes the C++ tools of Visual Studio.
+$env:PATH += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+dotnet publish src/OddDownloader.Cli/OddDownloader.Cli.csproj -c Release -r $Rid -p:PublishAot=true -p:DebugType=none -o "$work/command"
+Get-ChildItem "$work/command" -Exclude odddownloader.exe | Remove-Item -Recurse
 Get-ChildItem $work -Recurse -File | Select-Object @{ n = 'KB'; e = { [int]($_.Length / 1KB) } }, Name | Out-String | Write-Host
 
 $options = @(

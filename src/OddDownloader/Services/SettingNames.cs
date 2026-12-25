@@ -1,0 +1,70 @@
+using System.Globalization;
+using System.IO;
+using OddDownloader.Engine.YtDlp;
+
+namespace OddDownloader.Services;
+
+/// <summary>One setting for the command line.</summary>
+/// <param name="Title">What the window calls it.</param>
+/// <param name="Values">What it can be, for the help and for a value that makes no sense.</param>
+/// <param name="Read">The value as it is saved, or null when it makes no sense.</param>
+internal sealed record SettingName(string Name, string Title, string Values, Func<Preferences, string> Get, Func<string, string?> Read, Action<Preferences, string> Put);
+
+/// <summary>All settings of the window under names that can be typed.</summary>
+internal static class SettingNames
+{
+    public const string Terminal = "terminal", SignIn = "sign-in";
+
+    /// <summary>What the command line asks of an open window to change one.</summary>
+    public const string SetInWindow = "set";
+
+    public static readonly IReadOnlyList<SettingName> All =
+    [
+        new("folder", "Folder", "a folder, or default", s => s.RealFolder, v => v.Length == 0 ? null : v == "default" ? "default" : Path.GetFullPath(v), (s, v) => s.Folder = v == "default" ? "" : v),
+        new("at-once", "Downloads at the same time", "a number from 1 to 10", s => Text(s.AtOnce), v => Whole(v, 1, 10), (s, v) => s.AtOnce = Number(v)),
+        new("speed-limit", "Speed limit", "a size for each second such as 2MB, or off", s => s.SpeedLimit is { } n ? n.ToString(CultureInfo.InvariantCulture) : "off", Speed,
+            (s, v) => s.SpeedLimit = v == "off" ? null : long.Parse(v, CultureInfo.InvariantCulture)),
+        Switch("details", "Details", s => s.Details, (s, on) => s.Details = on),
+        Switch("cover", "Cover", s => s.Cover, (s, on) => s.Cover = on),
+        Switch("chapters", "Chapters", s => s.Chapters, (s, on) => s.Chapters = on),
+        Switch("subtitles", "Subtitles", s => s.Subtitles, (s, on) => s.Subtitles = on),
+        new("subtitle-languages", "Languages", "short codes such as en,de", s => string.Join(',', Preferences.Languages(s.SubtitleLanguages)), Codes, (s, v) => s.SubtitleLanguages = v),
+        Switch("playlist-folders", "A folder for each playlist", s => s.ListFolders, (s, on) => s.ListFolders = on),
+        new(SignIn, "Use the sign-in of my browser", "off, " + string.Join(", ", YtDlpSetup.Browsers), s => s.SignInBrowser ?? "off",
+            v => v == "off" || YtDlpSetup.Browsers.Contains(v) ? v : null, (s, v) => s.SignInBrowser = v == "off" ? null : v),
+        Switch("daily-yt-dlp", "Use the daily yt-dlp when needed", s => s.DailyWhenNeeded, (s, on) => s.DailyWhenNeeded = on),
+        Switch("keep-going", "Keep going when the window is closed", s => s.KeepRunning, (s, on) => s.KeepRunning = on),
+        Switch("tell-when-done", "Tell me when a download is done", s => s.TellWhenDone, (s, on) => s.TellWhenDone = on),
+        new("scale", "UI scale", "a number from 80 to 140", s => Text((int)Math.Round(s.UiScale * 100)), v => Whole(v.TrimEnd('%', ' '), 80, 140), (s, v) => s.UiScale = Number(v) / 100d),
+        Switch("animations", "Disable animations", s => !s.NoAnimations, (s, on) => s.NoAnimations = !on),
+        Switch("look-for-updates", "Look for updates when it starts", s => s.CheckForUpdates, (s, on) => s.CheckForUpdates = on),
+        Switch("show-news", "Show what's new after an update", s => s.ShowNews, (s, on) => s.ShowNews = on),
+        Switch(Terminal, "Use in the terminal", _ => TerminalCommand.IsPossible && TerminalCommand.IsOn, (s, on) => s.Terminal = on),
+    ];
+
+    public static SettingName? Find(string name) => All.FirstOrDefault(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    private static SettingName Switch(string name, string title, Func<Preferences, bool> get, Action<Preferences, bool> put) => new(name, title, "on or off",
+        s => get(s) ? "on" : "off", v => v.ToLowerInvariant() is "on" or "true" or "yes" ? "on" : v.ToLowerInvariant() is "off" or "false" or "no" ? "off" : null, (s, v) => put(s, v == "on"));
+
+    private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
+    private static int Number(string text) => int.Parse(text, CultureInfo.InvariantCulture);
+    private static string? Whole(string text, int from, int to) =>
+        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= from && number <= to ? Text(number) : null;
+
+    private static string? Speed(string text)
+    {
+        if (text is "off" or "0") return "off";
+        var unit = text.ToUpperInvariant().TrimEnd('B').TrimEnd();
+        var times = unit.Length == 0 ? 0 : unit[^1] switch { 'K' => 1e3, 'M' => 1e6, 'G' => 1e9, _ => 1 };
+        return double.TryParse(times > 1 ? unit[..^1] : unit, NumberStyles.AllowDecimalPoint | NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out var number) && number * times is >= 1000 and < 1e12
+            ? ((long)(number * times)).ToString(CultureInfo.InvariantCulture) : null;
+    }
+
+    private static string? Codes(string text)
+    {
+        var parts = text.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var codes = Preferences.Languages(text);
+        return parts.Length > 0 && parts.All(p => codes.Contains(p, StringComparer.OrdinalIgnoreCase)) ? string.Join(',', codes) : null;
+    }
+}

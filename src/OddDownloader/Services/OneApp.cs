@@ -1,8 +1,7 @@
 using System.IO;
 using System.IO.Pipes;
-using System.Security.Cryptography;
 using System.Text;
-using OddDownloader.Engine;
+using OddDownloader.Engine.Queue;
 
 namespace OddDownloader.Services;
 
@@ -10,7 +9,7 @@ namespace OddDownloader.Services;
 internal sealed class OneApp : IDisposable
 {
     private const int MostText = 256 * 1024;
-    private static readonly string Name = "OddDownloader-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Environment.UserName + "|" + AppFolders.Data)))[..16];
+    private static string Name => WindowLine.Name;
 
     private readonly Mutex _mutex;
     private readonly CancellationTokenSource _stop = new();
@@ -20,7 +19,7 @@ internal sealed class OneApp : IDisposable
     /// <summary>Null when another one runs, which then has the links.</summary>
     public static OneApp? Start(string[] args)
     {
-        var mutex = new Mutex(false, Name, out bool isFirst);
+        var mutex = new Mutex(false, WindowLine.MutexName, out bool isFirst);
         if (isFirst)
             return new OneApp(mutex);
         mutex.Dispose();
@@ -39,6 +38,9 @@ internal sealed class OneApp : IDisposable
 
         return null;
     }
+
+    /// <summary>Answers the command line, on any thread.</summary>
+    public void Answer(Func<QueueRequest, QueueAnswer> answer) => _ = Task.Run(() => WindowLine.ListenAsync(answer, _stop.Token));
 
     /// <summary>Calls back on any thread with what a second one was started with.</summary>
     public void Listen(Action<string> called) => _ = Task.Run(async () =>

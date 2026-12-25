@@ -29,8 +29,8 @@ A video is made of a full picture every few seconds, and only the changes in bet
 
 ## With a command
 
-- `odd-downloader LINK --from 1:20:00 --to 1:32:30`
-- `odd-downloader LINK --chapter "Questions"`
+- `odddownloader LINK --from 1:20:00 --to 1:32:30`
+- `odddownloader LINK --chapter "Questions"`
 
 With yt-dlp by itself it is `yt-dlp --download-sections "*1:20:00-1:32:30" LINK`. It needs FFmpeg for that.
 

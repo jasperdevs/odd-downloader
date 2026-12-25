@@ -273,6 +273,15 @@ main:has(.page-header) { isolation: isolate; }
 .race a { color: inherit; }
 .race .button { margin-top: 20px; }
 .race .button:disabled { opacity: 0.5; cursor: default; }
+
+/* Commands to copy. */
+.commands { padding: clamp(20px, 3vw, 40px); border-radius: var(--radius-card); background: var(--brand-dark); color: #fff; }
+.commands ul { display: grid; gap: 22px; margin: 0 0 26px; padding: 0; list-style: none; }
+.commands li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; }
+.commands li > span { grid-column: 1 / -1; font-size: var(--size-quiet); }
+.commands code { overflow-x: auto; padding: 12px 16px; border-radius: var(--radius-button); background: rgb(255 255 255 / 0.1); font: 1rem/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre; }
+.commands .button { min-width: 104px; justify-content: center; }
+.commands a { color: inherit; }
 .only-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* It goes sideways where there is no room, and the names of the rows and OddDownloader stay. */

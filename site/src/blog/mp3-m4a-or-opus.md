@@ -38,7 +38,7 @@ If the site has AAC, M4A is the original in a box that players know, so nothing 
 
 The title, the author, and the picture go into the file, so your music player shows them. Do you only want one song of a long concert? You can also [download only a part](/blog/download-part-of-a-video/).
 
-With a command it is `odd-downloader LINK --audio mp3`, or `yt-dlp -x --audio-format mp3 LINK` with yt-dlp by itself.
+With a command it is `odddownloader LINK --audio mp3`, or `yt-dlp -x --audio-format mp3 LINK` with yt-dlp by itself.
 
 Only download music you have the right to. Many musicians sell theirs, and that is the best quality of all.
 

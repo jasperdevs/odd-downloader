@@ -43,6 +43,9 @@ public sealed class Preferences
     public string LastNewsSeen { get; set; } = "";
     public bool IsSetUp { get; set; }
 
+    /// <summary>Whether "odddownloader" works in every terminal. Null as long as nobody has decided: then setup turns it on.</summary>
+    public bool? Terminal { get; set; }
+
     [JsonIgnore] public string RealFolder => Folder.Length > 0 ? Folder : AppFolders.Downloads;
     [JsonIgnore] public bool IsNewHere { get; private set; }
 

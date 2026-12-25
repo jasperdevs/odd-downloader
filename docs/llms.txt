@@ -22,7 +22,7 @@
 - **Everything in the file**: Title, cover, chapters, and subtitles go into the file, so your player shows them.
 - **Keeps up with the sites**: Sites change all the time. yt-dlp is updated by itself, checked before it is used, and you can go back.
 - **Your pace**: Choose how many run at the same time, and leave some speed for the rest of your home.
-- **Commands**: Type odd-downloader and a link. It does all the window does, also in scripts.
+- **Commands**: Type odddownloader and a link. It does all the window does, also in scripts.
 
 ## Good to know
 
@@ -110,7 +110,7 @@ No. Films and series from streaming services are encrypted, and OddDownloader do
 
 ### Can I use it from a script?
 
-Yes. Turn on Use it in a terminal in the settings, then type odd-downloader and a link. Everything the window can do is there. It reads links from a file or a pipe, and can write JSON. How it ends says whether all of it worked.
+Yes. Open a new terminal, then type odddownloader and a link. Everything the window can do is there. It reads links from a file or a pipe, and can write JSON. How it ends says whether all of it worked.
 
 ### How do I update OddDownloader?
 

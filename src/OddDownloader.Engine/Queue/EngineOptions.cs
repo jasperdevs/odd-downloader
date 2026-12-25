@@ -25,6 +25,9 @@ public sealed record EngineOptions
 
     /// <summary>Try yt-dlp's daily build when a site has changed and the monthly one cannot cope yet.</summary>
     public bool DailyWhenNeeded { get; init; } = true;
+
+    /// <summary>More options for yt-dlp, from the command line. Only those that <see cref="YtDlp.PassedOn"/> lets through.</summary>
+    public IReadOnlyList<string> More { get; init; } = [];
 }
 
 public enum JobState { Waiting, Running, Paused, Done, Failed }

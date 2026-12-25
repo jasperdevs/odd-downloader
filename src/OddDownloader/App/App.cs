@@ -24,6 +24,9 @@ public partial class App : Application
     /// <summary>Looks for an update, installs it and ends. For the Actions too.</summary>
     private const string CheckUpdate = "--check-update";
 
+    /// <summary>Only says whether there is a newer version. For "odddownloader update --check".</summary>
+    private const string LookForUpdate = "--look-for-update";
+
     private static string[] _arguments = [];
     private static OneApp? _one;
     private static Task<Downloader>? _loading;
@@ -38,12 +41,16 @@ public partial class App : Application
     {
         var velopack = VelopackApp.Build();
         if (OperatingSystem.IsWindows())
+        {
             velopack.OnBeforeUninstallFastCallback(_ => RemoveHelpers());
+            velopack.OnAfterInstallFastCallback(_ => TerminalCommand.SetUnlessOff(AppFolders.Data));
+            velopack.OnAfterUpdateFastCallback(_ => TerminalCommand.SetUnlessOff(AppFolders.Data));
+        }
         velopack.Run();
         RunWithoutWindow(args);
-        if (args is [CheckUpdate])
+        if (args is [CheckUpdate or LookForUpdate])
         {
-            Environment.Exit(Updates.CheckFromTerminalAsync().GetAwaiter().GetResult());
+            Environment.Exit(Updates.CheckFromTerminalAsync(install: args[0] == CheckUpdate).GetAwaiter().GetResult());
             return;
         }
 
@@ -84,6 +91,9 @@ public partial class App : Application
 
     /// <summary>When someone clicks the app where the system keeps it, and it has no window.</summary>
     partial void ListenForReopen();
+
+    /// <summary>When the system switches between light and dark, or to another accent.</summary>
+    partial void FollowLook();
 
     /// <summary>
     /// With the app go the programs it fetched, which are large, and the small pictures. The settings stay, as in OddSnap,
@@ -136,7 +146,11 @@ public partial class App : Application
                 _window!.AddText(text, typed: false);
         }));
 
+        _one?.Answer(Answer);
+
         ListenForReopen();
+        // Nobody switches in the first moment, and the window should be there sooner.
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FollowLook);
         if (_arguments.Contains(CheckStart))
         {
             ShowWindow();
@@ -150,7 +164,7 @@ public partial class App : Application
         {
             var setup = new SetupWindow(_host);
             bool done = false;
-            setup.Finished += () => { done = true; Begin(); };
+            setup.Finished += () => { done = true; Begin(); OfferTerminal(); };
             setup.Closed += (_, _) => { if (!done) Quit(); };
             setup.Show();
         }
@@ -167,10 +181,35 @@ public partial class App : Application
         Quit();
     }
 
+    /// <summary>What the command line wants from the window that is open.</summary>
+    private QueueAnswer Answer(QueueRequest request)
+    {
+        if (request is { What: SettingNames.SetInWindow, Names: [var name, var value] } && SettingNames.Find(name) is { } setting)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                _host!.Settings.Change(s => setting.Put(s, value));
+                Motion.Disabled = _host.Settings.NoAnimations;
+                UiScale.Set(_host.Settings.UiScale);
+                _window?.SettingsChanged();
+            });
+            return new QueueAnswer([], []);
+        }
+        if (request.What == QueueControl.Forget)
+            _host!.ForgetDone();
+        return QueueControl.Do(_host!.Queue, request);
+    }
+
+    /// <summary>Only on a Mac there is something to ask.</summary>
+    partial void OfferTerminal();
+
     /// <summary>After the setup, or at once.</summary>
     private void Begin()
     {
         ShowWindow();
+        // On Windows setup does this. The others have no setup.
+        if (!OperatingSystem.IsWindows() && !TerminalCommand.IsOn)
+            TerminalCommand.SetUnlessOff(AppFolders.Data);
         var links = string.Join('\n', _arguments);
         if (links.Length > 0)
             _window!.AddText(links, typed: false);

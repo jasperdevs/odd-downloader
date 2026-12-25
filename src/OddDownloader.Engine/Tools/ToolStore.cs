@@ -52,13 +52,18 @@ public sealed class ToolStore(string folder, ToolSources sources, IWeb web, IPro
     {
         lock (_files)
         {
-            try
+            for (var turn = 1; ; turn++)
             {
-                var path = StatePath(tool);
-                if (!File.Exists(path)) return new ToolState();
-                return JsonSerializer.Deserialize(File.ReadAllText(path), ToolJson.Default.ToolState) ?? new ToolState();
+                try
+                {
+                    var path = StatePath(tool);
+                    if (!File.Exists(path)) return new ToolState();
+                    return JsonSerializer.Deserialize(File.ReadAllText(path), ToolJson.Default.ToolState) ?? new ToolState();
+                }
+                // The window or a command line may be writing it right now.
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException && turn < 10) { Thread.Sleep(10); }
+                catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new ToolState(); }
             }
-            catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new ToolState(); }
         }
     }
 
@@ -95,6 +100,7 @@ public sealed class ToolStore(string folder, ToolSources sources, IWeb web, IPro
         await _locks[tool].WaitAsync(stop).ConfigureAwait(false);
         try
         {
+            using var alone = await LockAsync(tool, stop).ConfigureAwait(false);
             if (onlyIfMissing && Program(tool) is not null) return false;
 
             var release = await sources.LatestAsync(tool, daily, stop).ConfigureAwait(false);
@@ -134,6 +140,20 @@ public sealed class ToolStore(string folder, ToolSources sources, IWeb web, IPro
             return true;
         }
         finally { _locks[tool].Release(); }
+    }
+
+    /// <summary>
+    /// The window and a command line can want the same helper at the same moment. The second one waits, and then has it.
+    /// The system lets go of the file when a program ends, however it ends.
+    /// </summary>
+    private async Task<FileStream> LockAsync(Tool tool, CancellationToken stop)
+    {
+        var home = Directory.CreateDirectory(Path.Combine(folder, tool.ToString().ToLowerInvariant())).FullName;
+        while (true)
+        {
+            try { return new FileStream(Path.Combine(home, "installing"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException e) when ((e.HResult & 0xFFFF) is 32 or 33 or 11 or 35) { await Task.Delay(200, stop).ConfigureAwait(false); }
+        }
     }
 
     /// <summary>The current version has done its work, so it is the one to go back to from now on.</summary>

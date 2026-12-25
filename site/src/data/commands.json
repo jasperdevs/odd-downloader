@@ -1,0 +1,7 @@
+[
+  { "what": "The best quality that plays everywhere", "line": "odddownloader https://media.w3.org/2010/05/sintel/trailer.mp4" },
+  { "what": "Only the sound", "line": "odddownloader https://media.w3.org/2010/05/sintel/trailer.mp4 --audio mp3" },
+  { "what": "Only a part, under your own name", "line": "odddownloader https://media.w3.org/2010/05/sintel/trailer.mp4 --from 0:12 --to 0:20 -o part.mp4" },
+  { "what": "Every link in a file, into one folder", "line": "odddownloader --files-from links.txt -o Videos" },
+  { "what": "Every link in a file, with a line of JSON for each video", "line": "odddownloader --files-from links.txt --json > done.json" }
+]

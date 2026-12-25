@@ -7,6 +7,11 @@ namespace OddDownloader.Engine.Tools;
 
 public enum Tool { YtDlp, Ffmpeg, Deno }
 
+public static class ToolNames
+{
+    public static string Name(this Tool tool) => tool switch { Tool.YtDlp => "yt-dlp", Tool.Ffmpeg => "FFmpeg", _ => "Deno" };
+}
+
 /// <summary>One file to get, and the SHA-256 it must have.</summary>
 public sealed record ToolFile(string Address, string Hash);
 

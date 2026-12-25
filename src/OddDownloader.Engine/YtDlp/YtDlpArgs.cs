@@ -43,6 +43,9 @@ public sealed record DownloadRequest
 
     /// <summary>Bytes per second, or null for no limit.</summary>
     public long? SpeedLimit { get; init; }
+
+    /// <summary>Checked by <see cref="PassedOn"/>. They come last, so they win over the ones above.</summary>
+    public IReadOnlyList<string> More { get; init; } = [];
 }
 
 /// <summary>
@@ -160,6 +163,7 @@ public static class YtDlpArgs
         if (request.SpeedLimit is { } limit and > 0)
             args.AddRange(["--limit-rate", limit.ToString(CultureInfo.InvariantCulture)]);
 
+        args.AddRange(PassedOn.Read(request.More));
         End(args, request.Link);
         return args;
     }

@@ -9,11 +9,21 @@ internal static partial class TerminalCommand
 {
     private const string Name = "Path";
 
-    /// <summary>The same folder after every update. Tests put another one here, and another key.</summary>
-    internal static string Folder { get; set; } = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+    /// <summary>
+    /// A folder of its own in the one of the app, because Windows takes "odddownloader.exe" and "OddDownloader.exe" for
+    /// the same file. It stays the same after every update. Tests put another one here, and another key.
+    /// </summary>
+    internal static string Folder { get; set; } = FindFolder();
     internal static string Key { get; set; } = "Environment";
 
-    public static partial bool IsPossible => File.Exists(Path.Combine(Folder, "odd-downloader.exe"));
+    public static partial bool IsPossible => File.Exists(Path.Combine(Folder, Command + ".exe"));
+
+    private static string FindFolder()
+    {
+        // The command itself is in there. For the window it is one below.
+        var here = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+        return Path.GetFileName(here) == "command" ? here : Path.Combine(here, "command");
+    }
 
     public static partial bool IsOn => Read().Split(';').Any(IsOurs);
 
@@ -30,6 +40,10 @@ internal static partial class TerminalCommand
         // Explorer reads it again, so that the next terminal has it.
         if (Key == "Environment") SendMessageTimeout(0xFFFF, 0x001A, 0, "Environment", 2, 2000, out _);
     }
+
+    public static partial bool NeedsProfile => false;
+
+    public static partial void AddToProfile() { }
 
     private static bool IsOurs(string entry) => string.Equals(Path.TrimEndingDirectorySeparator(entry.Trim().Trim('"')), Folder, StringComparison.OrdinalIgnoreCase);
 

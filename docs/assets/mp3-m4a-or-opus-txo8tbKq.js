@@ -37,7 +37,7 @@ const o={html:`<p>You want only the sound of a video, and there are three button
 </ol>
 <p><picture><source media="(prefers-reduced-motion: reduce)" srcset="/odd-downloader/assets/site/sound-still.webp" /><img src="/odd-downloader/assets/site/sound.webp" alt="Choosing only the sound in OddDownloader" width="1200" height="800" loading="lazy" decoding="async" /></picture></p>
 <p>The title, the author, and the picture go into the file, so your music player shows them. Do you only want one song of a long concert? You can also <a href="/odd-downloader/blog/download-part-of-a-video/">download only a part</a>.</p>
-<p>With a command it is <code>odd-downloader LINK --audio mp3</code>, or <code>yt-dlp -x --audio-format mp3 LINK</code> with yt-dlp by itself.</p>
+<p>With a command it is <code>odddownloader LINK --audio mp3</code>, or <code>yt-dlp -x --audio-format mp3 LINK</code> with yt-dlp by itself.</p>
 <p>Only download music you have the right to. Many musicians sell theirs, and that is the best quality of all.</p>
 <footer class="sources"><h2 id="sources">Sources</h2>
 <ul>

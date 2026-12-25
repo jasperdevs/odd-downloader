@@ -127,12 +127,12 @@ def commands():
         show(450, text)
         lines.append([("$ ", pink), (text, white)])
 
-    type_it("odd-downloader info https://videos.example/elephants-dream")
+    type_it("odddownloader info https://videos.example/elephants-dream")
     for text in ("Elephants Dream", "  Blender Studio · Example · 10:54", *(f"  {size:<15}H.264  {about}" for size, about in (("1080p", "151 MB"), ("720p", "78 MB"), ("480p", "41 MB")))):
         lines.append([(text, white if not text.startswith(" ") else quiet)])
     lines.append([])
     show(900, "")
-    type_it("odd-downloader https://videos.example/elephants-dream --audio mp3")
+    type_it("odddownloader https://videos.example/elephants-dream --audio mp3")
     for percent, left in ((9, 3), (24, 2), (41, 2), (58, 1), (76, 1), (93, 0)):
         lines.append([(f"{percent:3} %  4.6 MB/s  0:0{left} left  Elephants Dream", quiet)])
         show(170)

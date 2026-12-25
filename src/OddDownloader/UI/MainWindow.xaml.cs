@@ -44,11 +44,7 @@ public partial class MainWindow : Window
             MenuChanged();
             _linkBox?.Focus();
         };
-        Activated += (_, _) =>
-        {
-            Theme.Refresh();
-            DoneToast.CloseAll();
-        };
+        Activated += (_, _) => DoneToast.CloseAll();
         KeyDown += OnKeyDown;
         HookQueue();
         Closed += (_, _) =>
@@ -140,6 +136,13 @@ public partial class MainWindow : Window
             PageHost.Children.Remove(page);
         if (_currentTab == tab)
             ShowPage(tab, animate: false);
+    }
+
+    /// <summary>The settings were changed on the command line.</summary>
+    internal void SettingsChanged()
+    {
+        foreach (var tab in new[] { GeneralTab, FilesTab, SitesTab, AboutTab })
+            Forget(tab);
     }
 
     // ── Width and menu ───────────────────────────────────────────

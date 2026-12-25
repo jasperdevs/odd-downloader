@@ -14,8 +14,8 @@ const e={html:`<p>The talk you need is 12 minutes long, and the recording of the
 <p>A video is made of a full picture every few seconds, and only the changes in between. To start in the middle of such a stretch, the frames around the cut have to be made again. That&#39;s why a part can take longer than you&#39;d think for its size.</p>
 <h2 id="with-a-command">With a command</h2>
 <ul>
-<li><code>odd-downloader LINK --from 1:20:00 --to 1:32:30</code></li>
-<li><code>odd-downloader LINK --chapter &quot;Questions&quot;</code></li>
+<li><code>odddownloader LINK --from 1:20:00 --to 1:32:30</code></li>
+<li><code>odddownloader LINK --chapter &quot;Questions&quot;</code></li>
 </ul>
 <p>With yt-dlp by itself it is <code>yt-dlp --download-sections &quot;*1:20:00-1:32:30&quot; LINK</code>. It needs FFmpeg for that.</p>
 <h2 id="questions">Questions</h2>

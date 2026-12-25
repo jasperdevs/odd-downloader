@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useReleases } from "../hooks/useReleases";
+import Commands from "../components/Commands";
 import Comparison from "../components/Comparison";
 import FeatureBrowser from "../components/FeatureBrowser";
 import FeaturePicture from "../components/FeaturePicture";
@@ -111,6 +112,11 @@ export default function Home() {
           ))}
         </dl>
         <Race />
+      </section>
+
+      <section className="wrap section">
+        <h2>{t("home.terminal")}</h2>
+        <Commands />
       </section>
 
       <FillLine />

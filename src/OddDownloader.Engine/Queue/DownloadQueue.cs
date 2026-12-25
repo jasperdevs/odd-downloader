@@ -26,8 +26,10 @@ public sealed class DownloadQueue : IDisposable
     private EngineOptions _options;
     private bool _closing;
 
-    public DownloadQueue(Fetcher fetcher, string dataFolder, EngineOptions options, TimeProvider? clock = null)
+    /// <param name="onlyList">Changes the list and downloads nothing: for the command line, when the window is closed.</param>
+    public DownloadQueue(Fetcher fetcher, string dataFolder, EngineOptions options, TimeProvider? clock = null, bool onlyList = false)
     {
+        _closing = onlyList;
         _fetcher = fetcher;
         _options = options;
         _clock = clock ?? TimeProvider.System;
@@ -296,7 +298,8 @@ public sealed class DownloadQueue : IDisposable
                     before = furthest;
                     var files = await _fetcher.DownloadAsync(job, options, p => { furthest = Math.Max(furthest, p.Bytes); Report(job.Id, p); }, stop).ConfigureAwait(false);
                     ended = job with { State = JobState.Done, Files = files, EndedAt = _clock.GetUtcNow() };
-                    lock (_lock) if (files.Count > 0) _done[job.Key] = files[0];
+                    // With options of its own it is not the same thing as without them.
+                    lock (_lock) if (files.Count > 0 && options.More.Count == 0) _done[job.Key] = files[0];
                     break;
                 }
                 catch (FetchException e) when (e.Failure.WorthRetrying && (turn < Pauses.Length || furthest > before + EnoughToGoOn))

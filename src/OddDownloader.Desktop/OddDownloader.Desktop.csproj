@@ -55,6 +55,7 @@
   <ItemGroup>
     <ProjectReference Include="..\OddDownloader.Toolkit\OddDownloader.Toolkit.csproj" />
     <ProjectReference Include="..\OddDownloader.Engine\OddDownloader.Engine.csproj" />
+    <ProjectReference Include="..\Odd.Commands\Odd.Commands.csproj" />
     <PackageReference Include="Avalonia.Native" Version="12.2.2" />
     <PackageReference Include="Avalonia.X11" Version="12.2.2" />
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />

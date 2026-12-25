@@ -112,6 +112,17 @@ public sealed class ToolTests : IDisposable
     }
 
     [Fact]
+    public async Task TwoProgramsAtOnceGetItOnlyOnce()
+    {
+        // The window and three command lines, each with a store of its own.
+        Publish("2.0.0");
+        var programs = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() => Store().NeedAsync(Tool.Deno, null, Stop), Stop)));
+        Assert.Single(programs.Distinct());
+        Assert.True(File.Exists(programs[0]));
+        Assert.Single(_web.Asked, a => a.EndsWith(".zip", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task AVersionThatDoesNotStartIsNotUsed()
     {
         var store = Store();

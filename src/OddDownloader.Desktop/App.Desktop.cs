@@ -1,6 +1,9 @@
 using System.IO;
 using System.Windows;
+using OddDownloader.Services;
 using OddSnap.Toolkit;
+using OddSnap.UI;
+using static OddDownloader.UI.Parts;
 
 namespace OddSnap;
 
@@ -26,11 +29,23 @@ public partial class App
         ApplyFluentControlTheme();
     }
 
+    /// <summary>A Mac only finds the command after a line in a file of the person, so it asks.</summary>
+    partial void OfferTerminal()
+    {
+        if (!TerminalCommand.IsOn || !TerminalCommand.NeedsProfile
+            || !ThemedConfirmDialog.Confirm(_window, T("Use it in the terminal too?"), T("Then you can type odddownloader in any new terminal. It needs one new line in ~/.zprofile."), "Add the line", "Not now", danger: false))
+            return;
+        try { TerminalCommand.AddToProfile(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("WARN", "terminal", "The line could not be added.", e); }
+    }
+
     static partial void RunWithoutWindow(string[] args)
     {
         if (args is ["cli", ..])
             Environment.Exit(OddDownloader.Cli.Runner.RunAsync(args[1..]).GetAwaiter().GetResult());
     }
+
+    partial void FollowLook() => Desktop.Current.LookChanged += () => Dispatcher.BeginInvoke(Theme.OnSystemThemeChanged);
 
     /// <summary>A click on the icon in the Dock of a Mac.</summary>
     partial void ListenForReopen()

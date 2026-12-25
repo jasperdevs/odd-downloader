@@ -27,25 +27,48 @@ public partial class AppTests
     [Fact]
     public void TheCommandIsAScriptThatCanBeTakenAway()
     {
-        var (program, folders) = (TerminalCommand.Program, TerminalCommand.Folders);
+        var (program, folder, profile) = (TerminalCommand.Program, TerminalCommand.Folder, TerminalCommand.Profile);
         try
         {
-            var (closed, own) = (Path.Combine(Fresh(), "not there"), Path.Combine(Fresh(), "bin"));
-            (TerminalCommand.Program, TerminalCommand.Folders) = ("/home/a b/Odd's.AppImage", [closed, own]);
+            var own = Path.Combine(Fresh(), "bin");
+            (TerminalCommand.Program, TerminalCommand.Folder, TerminalCommand.Profile) = ("/home/a b/Odd's.AppImage", own, Path.Combine(Fresh(), ".zprofile"));
             TerminalCommand.Set(true);
             Assert.True(TerminalCommand.IsOn);
-            Assert.False(Directory.Exists(closed));
-            Assert.EndsWith("exec '/home/a b/Odd'\\''s.AppImage' cli \"$@\"\n", File.ReadAllText(Path.Combine(own, "odd-downloader")));
+            Assert.EndsWith("exec '/home/a b/Odd'\\''s.AppImage' cli \"$@\"\n", File.ReadAllText(Path.Combine(own, "odddownloader")));
+
+            // The line in the profile comes once, and only it goes again.
+            File.WriteAllText(TerminalCommand.Profile, "export EDITOR=vi");
+            TerminalCommand.AddToProfile();
+            TerminalCommand.AddToProfile();
+            Assert.Equal(2, File.ReadAllLines(TerminalCommand.Profile).Length);
             TerminalCommand.Set(false);
             Assert.Empty(Directory.GetFiles(own));
+            Assert.Equal("export EDITOR=vi\n", File.ReadAllText(TerminalCommand.Profile));
 
             // Somebody else's program with this name stays.
-            File.WriteAllText(Path.Combine(own, "odd-downloader"), "#!/bin/sh\necho mine\n");
+            File.WriteAllText(Path.Combine(own, "odddownloader"), "#!/bin/sh\necho mine\n");
             Assert.Throws<IOException>(() => TerminalCommand.Set(true));
             TerminalCommand.Set(false);
-            Assert.Contains("mine", File.ReadAllText(Path.Combine(own, "odd-downloader")));
+            Assert.Contains("mine", File.ReadAllText(Path.Combine(own, "odddownloader")));
         }
-        finally { (TerminalCommand.Program, TerminalCommand.Folders) = (program, folders); }
+        finally { (TerminalCommand.Program, TerminalCommand.Folder, TerminalCommand.Profile) = (program, folder, profile); }
+    }
+
+    [Fact]
+    public void WhoTurnedTheCommandOffKeepsItOff()
+    {
+        var (program, folder) = (TerminalCommand.Program, TerminalCommand.Folder);
+        try
+        {
+            var (data, own) = (Fresh(), Path.Combine(Fresh(), "bin"));
+            (TerminalCommand.Program, TerminalCommand.Folder) = ("/app", own);
+            Preferences.Load(data).Change(s => s.Terminal = false);
+            TerminalCommand.SetUnlessOff(data);
+            Assert.False(TerminalCommand.IsOn);
+            TerminalCommand.SetUnlessOff(Fresh());
+            Assert.True(TerminalCommand.IsOn);
+        }
+        finally { (TerminalCommand.Program, TerminalCommand.Folder) = (program, folder); }
     }
 
     [Theory]

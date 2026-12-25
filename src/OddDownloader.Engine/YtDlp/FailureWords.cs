@@ -3,6 +3,16 @@ namespace OddDownloader.Engine.YtDlp;
 /// <summary>What went wrong and what helps, in plain words. English; the window translates it.</summary>
 public static class FailureWords
 {
+    /// <summary>The short word for programs: "needs-sign-in". It never changes.</summary>
+    public static string Name<T>(T kind) where T : struct, Enum => System.Text.Json.JsonNamingPolicy.KebabCaseLower.ConvertName(kind.ToString());
+
+    /// <summary>Both parts as sentences, for a terminal.</summary>
+    public static string Sentence(FailureKind kind)
+    {
+        var (title, help) = Say(kind);
+        return title + "." + (help.Length == 0 ? "" : " " + help + (help[^1] is '.' or '/' ? "" : "."));
+    }
+
     public static (string Title, string Help) Say(FailureKind kind) => kind switch
     {
         FailureKind.Private => ("This video is private", "Only people its owner has invited can see it."),

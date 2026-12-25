@@ -31,7 +31,7 @@ public sealed class Downloader : IDisposable
     public DownloadQueue Queue { get; }
     public Pictures Pictures { get; }
 
-    public static string Name(Tool tool) => tool switch { Tool.YtDlp => "yt-dlp", Tool.Ffmpeg => "FFmpeg", _ => "Deno" };
+    public static string Name(Tool tool) => tool.Name();
 
     /// <summary>Looks for newer helpers when it is time. Quiet: without a connection the ones that are here go on working.</summary>
     public async Task RefreshHelpersAsync(CancellationToken stop = default)

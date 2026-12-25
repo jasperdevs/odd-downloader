@@ -102,6 +102,7 @@ internal sealed class JobRow : Border
             case JobState.Done when _job.Files.Count > 0:
                 yield return Icon(SymbolRegular.Play20, T("Open"), () => AppSystem.OpenMedia(_job.Files[0]));
                 yield return Icon("\uE838", T("Show in folder"), () => AppSystem.ShowInFolder(_job.Files[0]));
+                yield return Icon("\uE8C8", T("Copy as command, for a terminal"), () => AppSystem.Copy(AsCommand.Line(_job, _host.Settings.RealFolder)));
                 break;
         }
 

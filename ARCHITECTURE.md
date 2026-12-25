@@ -51,9 +51,13 @@ The packages for Linux and macOS are built for .NET 10, because .NET 9 gets no m
 
 ## Command line
 
-On Windows it is `odd-downloader.exe`, next to the app. On Linux and macOS it is the app itself, with `cli` as the first word. The switch in the settings (`TerminalCommand`) adds the folder of the app to the PATH of the person on Windows, and puts a small script into `~/.local/bin` on Linux, or into Homebrew's folder on a Mac when there is one. It goes with the app.
+The command is `odddownloader`, and it can do what the window can. [docs/FEATURES.md](docs/FEATURES.md) has both side by side, and [docs/COMMANDS.md](docs/COMMANDS.md) is made from the commands. Tests keep both true. How commands look and end comes from OddSuite, in `src/Odd.Commands`.
 
-It has the same engine and helpers as the window, and uses its folder. Its list is its own: `command-line/1` for the first one that runs, `command-line/2` for one next to it, each locked while it runs.
+On Windows it is a program of its own, `command/odddownloader.exe`: Windows takes `odddownloader.exe` and `OddDownloader.exe` for the same file, so it can't be next to the app. It is compiled to native code and answers in about 40 ms, where the same program on .NET took about 150. Setup adds its folder to the PATH of the person, and removing the app takes it out again. On Linux and macOS it is the app itself, with `cli` as the first word, behind a small script in `~/.local/bin`. On a Mac that folder is not searched, so the app asks before it adds a line to `~/.zprofile`. The switch in the settings (`TerminalCommand`) turns all of it off.
+
+It has the same engine and helpers as the window, and uses its folder. A download with `get` has a list of its own: `command-line/1` for the first one that runs, `command-line/2` for one next to it, each locked while it runs. `queue`, `add`, `pause`, and the others are about the list of the window. When it is open they ask it through a pipe only this person can use (`WindowLine`), and otherwise they change its file under the same lock the window takes (`QueueControl`).
+
+What stands behind `--` goes on to yt-dlp, but only options from a list (`PassedOn`): none that start other programs, read other settings, take passwords, or hide who is downloading.
 
 ## Measured
 

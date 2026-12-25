@@ -16,6 +16,10 @@ Things to know:
 - The projects of the app are C# 13. OddSnap's `WindowParts.cs` does not compile as a newer preview. The toolkit needs the preview.
 - `Shared/Shims.cs` and `Shims.Desktop.cs` hold small stand-ins for parts of OddSnap that the shared files mention and OddDownloader does not have.
 
+## From OddSuite
+
+`src/Odd.Commands` is a copy of `cli/Odd.Commands` in OddSuite, from commit `5d32958`. Nothing is changed in it: what is missing is changed there, and copied again. Its `OnPath` is not used. `TerminalCommand` does the same, but a test can give it another place than the real one, and on Linux and macOS it writes a script instead of a link, because the command is the app with a first word.
+
 ## Own versions
 
 | File | After | Why it is not the shared one |
