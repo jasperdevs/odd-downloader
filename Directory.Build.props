@@ -15,6 +15,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- When NuGet cannot be asked about known faults of packages, that is no fault of the code. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900</WarningsNotAsErrors>
     <InvariantGlobalization>false</InvariantGlobalization>
     <!-- The look, the toolkit and the window parts come from OddSnap, pinned as a submodule. See docs-internal/SHARED-CODE.md. -->
     <OddSnap>$(MSBuildThisFileDirectory)external\odd-snap\src\</OddSnap>
