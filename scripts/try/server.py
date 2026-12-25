@@ -3,8 +3,9 @@
     python scripts/try/server.py <video.mp4> [port]
 
 /video.mp4 is fine. /cuts/ breaks the connection after every MB, /slow/ gives 200 KB a second, /gone/ is 404,
-/never/ is 403, /often/ is 429, /empty/ is an empty file, /broken/ is text that calls itself a video. The name after that
-is up to you, so it can be as odd as you like."""
+/never/ is 403, /often/ is 429, /empty/ is an empty file, /broken/ is text that calls itself a video. /page/ is a web page with three
+videos, the first with subtitles, and /live/ is a stream that has not ended. The name after that is up to you, so it can
+be as odd as you like."""
 import http.server
 import pathlib
 import sys
@@ -13,6 +14,13 @@ import urllib.parse
 
 DATA = pathlib.Path(sys.argv[1]).read_bytes()
 CODES = {"gone": 404, "never": 403, "often": 429}
+TEXTS = {
+    "page": ("text/html", """<!doctype html><title>Three films</title>
+<video src="/video/One.mp4"><track kind="subtitles" srclang="en" src="/words/en.vtt"></video>
+<video src="/video/Two.mp4"></video><video src="/video/Three.mp4"></video>"""),
+    "words": ("text/vtt", "WEBVTT\n\n00:00.500 --> 00:02.000\nHello there.\n"),
+    "live": ("application/vnd.apple.mpegurl", "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:1\n#EXTINF:4,\n/video/1.ts\n"),
+}
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -33,6 +41,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_response(CODES[kind])
             self.send_header("Content-Length", "0")
             self.end_headers()
+            return
+        if kind in TEXTS:
+            what, text = TEXTS[kind]
+            self.send_response(200)
+            self.send_header("Content-Type", what)
+            self.send_header("Content-Length", str(len(text)))
+            self.end_headers()
+            if body:
+                self.wfile.write(text.encode())
             return
         data = b"" if kind == "empty" else b"This is not a video.\n" * 200 if kind == "broken" else DATA
         start, wanted = 0, self.headers.get("Range", "")

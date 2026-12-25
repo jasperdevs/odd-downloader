@@ -41,6 +41,14 @@ length=$("$probe" -v error -show_entries format=duration -of csv=p=0 "$files"/*.
 echo "The part is $length s long"
 awk -v l="$length" 'BEGIN { exit !(l > 6.5 && l < 7.6) }'
 
+if [ "$(uname)" = Linux ]; then
+    echo "== A full disk"
+    full=$(mktemp -d); sudo mount -t tmpfs -o size=1m,mode=777 tmpfs "$full"
+    ! timeout 60 "$program" cli "$video" --folder "$full" > "$out/full.txt" 2>&1
+    cat "$out/full.txt"
+    grep -qi "no room\|space\|full" "$out/full.txt"
+fi
+
 echo "== The window"
 echo '{"isSetUp":true,"checkForUpdates":false}' > "$data/settings.json"
 "$program" "$video" >> "$out/app.log" 2>&1 &
