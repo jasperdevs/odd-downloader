@@ -115,13 +115,13 @@ const attribute = (text) => escape(text).replace(/"/g, "&quot;");
 
 // The files of the font and of the language are asked for right away, not after the script has found out it needs them.
 const built = await readdir(path.join(docsDir, "assets"));
-const font = built.find((name) => /^onest-latin-wght-normal-.*\.woff2$/.test(name));
+const fonts = [/^onest-latin-wght-normal-.*\.woff2$/, /^Oddface-Regular-.*\.woff2$/].map((file) => built.find((name) => file.test(name))).filter(Boolean);
 const systemFont = /const systemFont = \[([^\]]*)\]/.exec(await readFile(path.join(i18nDir, "index.ts"), "utf8"))[1];
 function early(code) {
   const words = built.find((name) => name.startsWith(`${code}-`) && /^-[\w-]{8}\.js$/.test(name.slice(code.length)));
   if (code !== "en" && !words) throw new Error(`The site has no file for ${code}`);
   return [
-    systemFont.includes(`"${code}"`) || !font ? "" : `<link rel="preload" href="${base}assets/${font}" as="font" type="font/woff2" crossorigin />`,
+    ...(systemFont.includes(`"${code}"`) ? [] : fonts).map((font) => `<link rel="preload" href="${base}assets/${font}" as="font" type="font/woff2" crossorigin />`),
     words ? `<link rel="modulepreload" crossorigin href="${base}assets/${words}" />` : "",
   ].filter(Boolean);
 }

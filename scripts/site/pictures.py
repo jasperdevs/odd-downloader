@@ -63,10 +63,10 @@ def readme():
 
 
 def all_three(looks):
-    """The app on the three systems, side by side."""
+    """The app on the three systems, arranged as in the family's other apps (odd-suite, design/website.md)."""
     size = (2400, 1240)
     picture = background((2400, 1600)).crop((0, 180, 2400, 1420))
-    windows = Image.open(next(looks.rglob("windows-dark-List.png"))).convert("RGBA")
+    windows = Image.open(next(looks.rglob("windows-dark-Downloads.png"))).convert("RGBA")
     linux = Image.open(next(looks.rglob("linux-dark-Downloads.png"))).convert("RGBA")
     mac = Image.open(root / "pictures/films/hero/18.png").convert("RGB")
 
@@ -89,9 +89,9 @@ def all_three(looks):
         if i == 0: draw.line((middle - 7, 40, middle + 7, 40), fill="white", width=2)
         elif i == 1: draw.rectangle((middle - 6, 28, middle + 6, 40), outline="white", width=2)
         else: draw.line((middle - 6, 28, middle + 6, 40), fill="white", width=2), draw.line((middle - 6, 40, middle + 6, 28), fill="white", width=2)
-    put(windows, 1120, (70, 70), 14)
-    put(linux, 1120, (1210, 70), 24)
-    put(as_on_a_mac(mac), 1240, (580, 290), 22)
+    put(windows, 1059, (70, 70), 14)
+    put(linux, 1059, (1270, 70), 24)
+    put(as_on_a_mac(mac), 1239, (580, 291), 22)
     picture.convert("RGB").save(out / "all-three.webp", quality=84, method=6)
 
 

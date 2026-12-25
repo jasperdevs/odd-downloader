@@ -16,6 +16,7 @@ from PIL import Image, ImageDraw, ImageFilter
 root = pathlib.Path(__file__).resolve().parents[2]
 out = root / "site/public/assets/site"
 COLOR, FAINT = (200, 30, 120), (208, 40, 126)
+GREY = (0x26, 0x27, 0x2B)
 UNIT = 1.6875                      # pixels for one unit of the window, in a picture that is 1800 wide
 SIZE, WINDOW = (1800, 1200), (157, 60)
 SIDEBAR = round(220 * UNIT)
@@ -52,13 +53,11 @@ def rounded(size, radius):
 
 
 def as_on_a_mac(picture):
-    """The window with the buttons macOS gives it, and its menu on glass, through which the pink can be seen."""
+    """The window with the buttons macOS gives it, and its menu in plain grey: glass has nothing behind it here."""
     pixels = np.asarray(picture.convert("RGB")).astype(np.int16)
     menu = pixels[:, :SIDEBAR]
     base = pixels[-6, 6]
-    down = np.linspace(0, 1, menu.shape[0])[:, None, None]
-    glass = np.array([62, 26, 46]) * (1 - down) + np.array([42, 27, 35]) * down
-    pixels[:, :SIDEBAR] = np.clip(menu - base + glass, 0, 255)
+    pixels[:, :SIDEBAR] = np.clip(menu - base + GREY, 0, 255)
     done = Image.fromarray(pixels.astype(np.uint8)).convert("RGBA")
     lights = Image.new("RGBA", (300, 120))
     for i, color in enumerate(("#ff5f57", "#febc2e", "#28c840")):
