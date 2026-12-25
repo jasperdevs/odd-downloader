@@ -68,6 +68,40 @@ public class WindowLookTests
         Wait();
     });
 
+    /// <summary>
+    /// How long a click takes until the page behind it is laid out and drawn, also the first time. The numbers go into
+    /// docs-internal/SPEED.md. The limit here has room for a slow machine that does something else as well.
+    /// </summary>
+    [Fact]
+    public void AClickAnswersAtOnce() => Run(() =>
+    {
+        UseLook(true);
+        using var scenes = new Scenes(Data, Path.Combine(AppContext.BaseDirectory, "Pictures"));
+        var window = scenes.Open("Downloads", Wait);
+        var pages = new[] { "GeneralTab", "FilesTab", "SitesTab", "AboutTab", "DownloadsTab" };
+        var rounds = new List<double[]>();
+        for (var round = 0; round < 6; round++)
+        {
+            rounds.Add([.. pages.Select(name =>
+            {
+                var page = (System.Windows.Controls.RadioButton)window.FindName(name);
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                page.IsChecked = true;
+                // Everything up to drawing comes before this.
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+                var time = watch.Elapsed.TotalMilliseconds;
+                Wait();
+                return time;
+            })]);
+        }
+        window.Close();
+        Wait();
+        foreach (var round in rounds) TestContext.Current.SendDiagnosticMessage(string.Join(", ", round.Select(t => t.ToString("0"))) + " ms");
+        if (Environment.GetEnvironmentVariable("ODDDOWNLOADER_TEST_PICTURES") is { Length: > 0 } folder)
+            File.WriteAllLines(Path.Combine(Directory.CreateDirectory(folder).FullName, "clicks.txt"), rounds.Select(round => string.Join(", ", round.Select(t => t.ToString("0", System.Globalization.CultureInfo.InvariantCulture)))));
+        Assert.InRange(rounds.SelectMany(r => r).Order().ElementAt(15), 0, 400);
+    });
+
     /// <summary>With the colors of a Windows contrast theme ("Aquatic"), and with everything as large as it gets.</summary>
     [Theory]
     [InlineData("Downloads")]

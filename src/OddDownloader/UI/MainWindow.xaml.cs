@@ -43,6 +43,7 @@ public partial class MainWindow : Window
             LocalizationService.ApplyTo(this);
             MenuChanged();
             _linkBox?.Focus();
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, PrepareNextPage);
         };
         Activated += (_, _) =>
         {
@@ -98,17 +99,7 @@ public partial class MainWindow : Window
     private void ShowPage(RadioButton tab, bool animate)
     {
         SetMenuOpen(false);
-        if (!_pages.TryGetValue(tab, out var page))
-        {
-            _pages[tab] = page = new ScrollViewer
-            {
-                Content = Build(tab), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Padding = new Thickness(24, 48, 24, 0),
-            };
-            PageHost.Children.Add(page);
-            LocalizationService.ApplyTo(page);
-        }
-
+        var page = PageOf(tab);
         foreach (var other in _pages.Values)
             other.Visibility = ReferenceEquals(other, page) ? Visibility.Visible : Visibility.Collapsed;
         PageTitleText.Text = tab.Content as string ?? "";
@@ -120,6 +111,36 @@ public partial class MainWindow : Window
         MenuChanged();
         if (tab == SitesTab)
             ShowHelpers();
+    }
+
+    private ScrollViewer PageOf(RadioButton tab)
+    {
+        if (_pages.TryGetValue(tab, out var page)) return page;
+        _pages[tab] = page = new ScrollViewer
+        {
+            Content = Build(tab), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Padding = new Thickness(24, 48, 24, 0),
+        };
+        PageHost.Children.Add(page);
+        LocalizationService.ApplyTo(page);
+        return page;
+    }
+
+    /// <summary>
+    /// The first visit to a page takes ten times as long as the next ones, because everything on it is made then. So that
+    /// is done one page at a time while nobody clicks or types: laid out once where it can't be seen, and put away.
+    /// </summary>
+    private void PrepareNextPage()
+    {
+        if (_isClosed || NavItems.Children.OfType<RadioButton>().FirstOrDefault(tab => !_pages.ContainsKey(tab)) is not { } next) return;
+        var page = PageOf(next);
+        page.Visibility = Visibility.Hidden;
+        FitPagesToWidth();
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () =>
+        {
+            if (_currentTab != next) page.Visibility = Visibility.Collapsed;
+            PrepareNextPage();
+        });
     }
 
     private StackPanel Build(RadioButton tab) =>

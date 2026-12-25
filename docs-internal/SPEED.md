@@ -28,4 +28,65 @@ All runs in milliseconds:
 
 Run the workflow [Speed](../.github/workflows/speed.yml), or `scripts/try/speed.ps1` on a clean computer. It takes the newest portable version of each app from its makers and leaves the settings as they come. Only the legal message of Parabolic is turned off, which otherwise covers its window at every start. The apps take turns. The clock stops when nine tenths of the window look as they do 4 seconds later.
 
-How long a download takes is not here. All of these apps let yt-dlp do that, and it depends on the site.
+## The goals
+
+| Goal | Now | |
+|---|---|---|
+| Opens in 0.5 seconds | 491 ms | Met |
+| The first start after installing takes 1.5 seconds | 2.9 seconds | Not met |
+| A click answers within 100 ms | 20 ms at most | Met |
+| No work while nothing downloads | 0 % of the processor, 51 MB with a window and 37 MB without | Met |
+| The main job takes no longer than with yt-dlp by itself | 0.3 instead of 1.0 seconds, see below | Met |
+
+The first start has to load .NET and the app from the disk. Later starts find both in memory. An app that is all native code would do better, but the windows of Windows (WPF) can't be built that way.
+
+The clicks were measured on a PC with an Intel Core Ultra 7 265K that other programs kept busy. From choosing a page until it is laid out and drawn in memory, 3 runs with 30 clicks each. Most took under 10 ms, and the slowest took 20 ms. Before December 24, 2026, the first visit to a page took up to 125 ms. Now the app prepares its pages while nobody clicks or types.
+
+To repeat it, run the test `AClickAnswersAtOnce` of `src/OddDownloader.Windows.Tests` with `ODDDOWNLOADER_TEST_PICTURES` set to a folder. The numbers are in `clicks.txt`.
+
+## The main job
+
+yt-dlp does the download, also in the other apps. So the question is what an app adds to it, or saves.
+
+| A video of 4.4 MB from a server on the same PC | OddDownloader's window | yt-dlp by itself |
+|---|---|---|
+| Paste a link until the choices are there | 588 ms | 1049 ms |
+| Download until the file is there | 273 ms | 1019 ms |
+| Download as MP3 until the file is there | 938 ms | 1472 ms |
+
+Measured on December 24, 2026, on a PC with an Intel Core Ultra 7 265K and Windows 11, with yt-dlp 2026.12.12. The middle of 7 runs that take turns. From a real site, its own answers take most of the time, and those are the same for everybody.
+
+Two things save the time. One yt-dlp is started ahead, because starting it takes half a second. And a download reuses what the site said a moment before. ARCHITECTURE.md has more about both. The started one takes 60 MB, for a minute at most.
+
+On the command line there is less to gain, because it starts for one link and ends. A download there took 1340 ms.
+
+To repeat it, start `python scripts/try/server.py`. Then set `ODDDOWNLOADER_SPEED` to the data folder of an OddDownloader, a bar, and a link, and run the test `BesideYtDlpByItself` of `src/OddDownloader.Tests`.
+
+The main job of the other apps wasn't measured. They have no way to start it without a person at the screen.
+
+## Rust instead of C#
+
+The idea is to move the engine's own heavy work to Rust, wherever that makes it faster or smaller. The heaviest part is reading what yt-dlp says about a link. It was written in Rust, gave the same results on 4,000 odd answers and all recorded ones, and was measured as the apps are built.
+
+| The best of 201 runs, in 3 rounds | C# | Rust |
+|---|---|---|
+| A video, 646 KB, in the app | 2.4 to 3.2 ms | 2.0 to 2.2 ms |
+| A list of 5,000 videos, 2.1 MB, in the app | 8.2 to 9.5 ms | 10.8 to 11.5 ms |
+| A video, on the command line | 3.0 to 3.3 ms | 2.1 to 2.5 ms |
+| A list of 5,000 videos, on the command line | 8.6 to 11.0 ms | 12.0 to 13.1 ms |
+| Added to each package before compression | 0 | 490 KB |
+
+So Rust saves a millisecond with a video, and loses 2 to 3 with a long list. The reading is quicker in Rust, but the results have to be carried over to C# text by text. For a person who waits 600 ms for a site, neither matters. That's why this part stays in C#.
+
+The other parts were measured alone, without the way between the two languages:
+
+| | C# | Rust |
+|---|---|---|
+| Check a helper of 23 MB with SHA-256 | 21.9 ms | 18.9 ms |
+| Unpack a helper | 297 ms | 275 ms |
+| Find 500 links in a text | 0.3 ms | Not tried |
+| Read 4,000 lines of progress | 1.6 ms | Not tried |
+
+Checking and unpacking happen once, when a helper is installed. They'd save 25 ms then.
+
+The code and the way to repeat this are in the branch [rust-reader](https://github.com/jasperdevs/odd-downloader/tree/rust-reader), in `core/measure`. When something heavy is added to the engine, such as work on pictures or sound of its own, it starts in Rust.

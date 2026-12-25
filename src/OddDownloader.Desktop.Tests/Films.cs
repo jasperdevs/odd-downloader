@@ -113,7 +113,10 @@ public class Films
         {
             var done = new TaskCompletionSource();
             string folder = args[args.ToList().IndexOf("--paths") + 1];
-            _all[args[^1]] = (say, folder.StartsWith("home:", StringComparison.Ordinal) ? folder[5..] : folder, done);
+            // What was looked up before comes as the answer from then, and has the link in it.
+            var link = args.ToList().IndexOf("--load-info-json") is >= 0 and var at
+                ? JsonDocument.Parse(await File.ReadAllTextAsync(args[at + 1], stop)).RootElement.GetProperty("webpage_url").GetString()! : args[^1];
+            _all[link] = (say, folder.StartsWith("home:", StringComparison.Ordinal) ? folder[5..] : folder, done);
             await done.Task.WaitAsync(stop);
             return FakeRunner.Good();
         }
