@@ -242,6 +242,9 @@ public sealed record MediaFormat
     public string AudioCodec { get; init; } = "";
     public int? Height { get; init; }
     public int? Width { get; init; }
+
+    /// <summary>The shorter side, which is what "1080p" means, also for a video that stands upright.</summary>
+    public int? Size => Width is > 0 && Height is > 0 ? Math.Min(Width.Value, Height.Value) : Height;
     public double? FramesPerSecond { get; init; }
     public double? Bitrate { get; init; }
     public long? Bytes { get; init; }

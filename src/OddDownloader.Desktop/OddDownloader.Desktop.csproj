@@ -4,7 +4,7 @@
        instead of WPF. What a system does differently comes from OddSnap's own Linux and macOS parts in the submodule. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>$(OddNet)</TargetFramework>
     <LangVersion>13.0</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>OddDownloader</RootNamespace>

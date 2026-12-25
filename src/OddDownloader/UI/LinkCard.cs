@@ -42,7 +42,7 @@ internal sealed class LinkCard : Border
         _host = host;
         Link = link;
         _wholeList = wholeList;
-        _choice = new DownloadChoice { AudioOnly = host.Settings.AudioOnly, MaxHeight = host.Settings.MaxHeight, Audio = host.Settings.Audio };
+        _choice = new DownloadChoice { AudioOnly = host.Settings.AudioOnly, MaxHeight = host.Settings.MaxHeight, AnyCodec = host.Settings.AnyCodec, Audio = host.Settings.Audio };
         this.Styled("SettingCard");
         Child = _content;
         _ = LookUpAsync();
@@ -95,7 +95,7 @@ internal sealed class LinkCard : Border
         var words = new StackPanel { Margin = new Thickness(0, 4, 12, 4) };
         words.Children.Add(OneLine(Link));
         var status = Note(T("Looking at the link"));
-        AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+        Announce(status);
         words.Children.Add(status);
         words.Children.Add(new ProgressBar { IsIndeterminate = true, Margin = new Thickness(0, 8, 0, 0) });
         line.Children.Add(words);
@@ -123,7 +123,7 @@ internal sealed class LinkCard : Border
         heading.FontWeight = FontWeights.SemiBold;
         heading.Margin = new Thickness(0, 4, 0, 0);
         heading.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorCriticalBrush");
-        AutomationProperties.SetLiveSetting(heading, AutomationLiveSetting.Assertive);
+        Announce(heading, AutomationLiveSetting.Assertive);
         words.Children.Add(heading);
         if (help.Length > 0)
             words.Children.Add(Note(T(help)));
@@ -205,7 +205,7 @@ internal sealed class LinkCard : Border
         words.Children.Add(Note(string.Join(" · ", about)));
 
         // The choices: video or audio, and how good.
-        var line = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+        var line = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
         if ((info.IsList || _videos.Count > 0) && _sounds.Count > 0)
         {
             var tabs = WithIndicator(Tabs("Video or audio", _choice.AudioOnly ? 1 : 0, index =>
@@ -224,7 +224,7 @@ internal sealed class LinkCard : Border
         line.Children.Add(_quality);
         words.Children.Add(line);
         _hint = Note("");
-        _hint.Margin = new Thickness(0, 6, 0, 0);
+        _hint.Margin = new Thickness(0, 8, 0, 0);
         words.Children.Add(_hint);
         top.Children.Add(words);
         _content.Children.Add(top);
@@ -280,9 +280,9 @@ internal sealed class LinkCard : Border
         if (_choice.AudioOnly)
             Fill(_quality, _choice.Audio, [.. _sounds.Select(o => (Words.SayAudio(o, share), o.Choice.Audio))]);
         else if (_info.IsList)
-            Fill(_quality, _choice.MaxHeight ?? 0, [(T("Best quality"), 0), .. ChoiceMaker.UsualHeights.Select(h => (T("Up to {0}p", h), h))]);
+            Fill(_quality, _choice with { Audio = default, Part = null }, Words.ListQualities());
         else
-            Fill(_quality, ChoiceMaker.Suggested(_videos, _choice.MaxHeight)?.Height ?? 0, [.. _videos.Select(o => (Words.Say(o, share), o.Height ?? 0))]);
+            Fill(_quality, ChoiceMaker.Suggested(_videos, _choice.MaxHeight, _choice.AnyCodec)?.Height ?? 0, [.. _videos.Select(o => (Words.Say(o, share), o.Height ?? 0))]);
         ShowHint();
     }
 
@@ -296,7 +296,7 @@ internal sealed class LinkCard : Border
         if (_choice.AudioOnly)
             _choice.Audio = _sounds[index].Choice.Audio;
         else if (_info.IsList)
-            _choice.MaxHeight = index == 0 ? null : ChoiceMaker.UsualHeights[index - 1];
+            (_choice.MaxHeight, _choice.AnyCodec) = Words.ListQualities()[index].Value is var chosen ? (chosen.MaxHeight, chosen.AnyCodec) : default;
         // The size of this video, which says nothing about the next one unless the person picked it.
         else if (_quality.IsDropDownOpen || _quality.IsKeyboardFocusWithin)
             _userChose = true;
@@ -314,7 +314,7 @@ internal sealed class LinkCard : Border
         var plain = _videos.FirstOrDefault(o => o.PlaysEverywhere);
         string text = "";
         if (!_choice.AudioOnly && offer is { PlaysEverywhere: false })
-            text = T("Some TVs, older phones and video editors can't play {0}.", offer.Codec.Length > 0 ? offer.Codec : T("this format"))
+            text = T("Some TVs, older phones, and video editors can't play {0}.", offer.Codec.Length > 0 ? offer.Codec : T("this format"))
                 + (plain?.Height is { } height ? " " + T("{0}p plays everywhere.", height) : "");
         else if (!_choice.AudioOnly && offer is not null && _videos.Any(o => !o.PlaysEverywhere && o.Height > offer.Height))
             text = T("Plays everywhere. The larger sizes need a newer player.");
@@ -331,6 +331,7 @@ internal sealed class LinkCard : Border
         AudioOnly = _choice.AudioOnly,
         Audio = _choice.Audio,
         MaxHeight = _choice.AudioOnly ? null : offer is null ? _choice.MaxHeight : offer.Height,
+        AnyCodec = !_choice.AudioOnly && offer is null && _choice.AnyCodec,
         Part = _part,
     };
 
@@ -360,7 +361,7 @@ internal sealed class LinkCard : Border
         var from = TimeBox(T("From"), "0:00");
         var to = TimeBox(T("To"), Times.Say(info.Seconds!.Value));
         var note = Note("");
-        AutomationProperties.SetLiveSetting(note, AutomationLiveSetting.Polite);
+        Announce(note);
         var chapters = new List<CheckBox>();
 
         void Changed()
@@ -548,7 +549,7 @@ internal sealed class LinkCard : Border
         var offer = ChosenOffer;
         if (_info.IsList)
         {
-            _host.Settings.Change(s => (s.MaxHeight, s.Audio) = (_choice.AudioOnly ? s.MaxHeight : _choice.MaxHeight, _choice.Audio));
+            _host.Settings.Change(s => (s.MaxHeight, s.AnyCodec, s.Audio) = _choice.AudioOnly ? (s.MaxHeight, s.AnyCodec, _choice.Audio) : (_choice.MaxHeight, _choice.AnyCodec, _choice.Audio));
             _host.Queue.Add(_host.Queue.MakeJobs(_info, [.. _info.Entries.Where(e => _chosen.Contains(e.Number))], FinalChoice(null)));
         }
         else
@@ -558,7 +559,7 @@ internal sealed class LinkCard : Border
             {
                 s.Audio = _choice.Audio;
                 if (_userChose && !_choice.AudioOnly)
-                    s.MaxHeight = _quality!.SelectedIndex == 0 ? null : offer?.Height;
+                    (s.MaxHeight, s.AnyCodec) = _quality!.SelectedIndex == 0 ? (null, offer is { PlaysEverywhere: false }) : (offer?.Height, false);
             });
             long? bytes = offer?.Bytes is { } size ? (long)(size * ChoiceMaker.PartShare(_info, _part)) : null;
             _host.Queue.Add([_host.Queue.MakeJob(_info, FinalChoice(offer), bytes)]);

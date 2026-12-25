@@ -41,6 +41,8 @@ internal sealed class Scenes : IDisposable
         foreach (var file in Directory.GetFiles(pictures, "*.jpg"))
             File.Copy(file, Path.Combine(_folder, "pictures", Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Picture(Path.GetFileNameWithoutExtension(file)))))[..32]));
 
+        // As in an installed copy, which can be used in a terminal.
+        (TerminalCommand.Program, TerminalCommand.Folders) = ("/app", [Path.Combine(_folder, "bin")]);
         var settings = Preferences.Load(_folder);
         settings.Change(s => (s.IsSetUp, s.Folder, s.MaxHeight) = (true, Path.Combine(_folder, "Downloads"), 1080));
         _host = new Downloader(_folder, settings, new FakeWeb(), new FakeRunner((program, args, say, stop) => download is not null && args.Contains("--paths") ? download(args, say, stop) : AnswerAsync(program, args, say, stop)));

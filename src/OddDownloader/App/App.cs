@@ -70,6 +70,7 @@ public partial class App : Application
     /// </summary>
     private static void RemoveHelpers()
     {
+        try { TerminalCommand.Set(false); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
         foreach (var folder in (string[])["tools", "pictures", "work"])
         {
             try

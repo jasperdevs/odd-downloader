@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using OddDownloader.Engine;
+using OddDownloader.Engine.Links;
 using OddDownloader.Engine.Media;
 using OddDownloader.Engine.Queue;
 using OddDownloader.Engine.Tools;
@@ -27,7 +28,14 @@ internal static class Runner
         switch (line.Command)
         {
             case Command.Help: Console.WriteLine(CommandLine.Help); return 0;
-            case Command.Version: Console.WriteLine(typeof(CommandLine).Assembly.GetName().Version?.ToString(3)); return 0;
+            case Command.Open: return OpenWindow(line.Links);
+        }
+
+        if (line.LinksFrom is { } from)
+        {
+            try { line.Links.AddRange(LinkReader.Find(from == "-" ? await Console.In.ReadToEndAsync(stop.Token) : await File.ReadAllTextAsync(from, stop.Token))); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { Console.Error.WriteLine("The links could not be read: " + e.Message); return 2; }
+            if (line.Links.Count == 0) { Console.Error.WriteLine("There is no link in it."); return 2; }
         }
 
         var web = new Web();
@@ -35,8 +43,34 @@ internal static class Runner
         var tools = new ToolStore(AppFolders.Tools, new ToolSources(web), web, runner);
         var screen = new Screen(line.Quiet);
 
+        void Finished(Job job, IReadOnlyList<string> files)
+        {
+            if (line.Json) Console.WriteLine(OneLine(job.Link, job.Title, files, null));
+            else foreach (var file in files) Console.WriteLine(file);
+        }
+
+        void Missing(string link, string title, Failure failure)
+        {
+            if (line.Json && line.Command != Command.Info) Console.WriteLine(OneLine(link, title, [], failure));
+            else Say(failure, title.Length > 0 ? title : link);
+        }
+
         try
         {
+            if (line.Command == Command.Version)
+            {
+                Console.WriteLine("OddDownloader " + typeof(CommandLine).Assembly.GetName().Version?.ToString(3));
+                foreach (var tool in Enum.GetValues<Tool>()) Console.WriteLine($"{Screen.Name(tool)} {(tools.IsReady(tool) ? tools.State(tool).Current : "comes with the first download")}");
+                return 0;
+            }
+
+            if (line.Command == Command.Forget)
+            {
+                foreach (var place in CommandLineRun.All) CommandLineRun.Forget(place);
+                Console.WriteLine("Forgotten. The files are still there.");
+                return 0;
+            }
+
             if (line.Command == Command.GoBack)
             {
                 var done = tools.GoBack(Tool.YtDlp);
@@ -57,9 +91,12 @@ internal static class Runner
 
             var options = new EngineOptions
             {
-                Folder = Path.GetFullPath(line.Folder ?? AppFolders.Downloads),
+                Folder = Path.GetFullPath(line.Folder ?? AppFolders.Chosen),
                 AtOnce = line.AtOnce ?? 2,
                 SpeedLimit = line.SpeedLimit,
+                Details = !line.Plain,
+                Chapters = !line.Plain,
+                Cover = !line.Plain,
                 SignInBrowser = line.Browser,
                 Subtitles = line.Subtitles.Count > 0,
                 SubtitleLanguages = line.Subtitles,
@@ -67,9 +104,11 @@ internal static class Runner
             var fetcher = new Fetcher(tools, runner, AppFolders.Data);
             fetcher.ToolLoading += screen.Tool;
 
-            // A queue of its own: the window may be open at the same time and has its own list.
-            var queue = new DownloadQueue(fetcher, Path.Combine(AppFolders.Data, "command-line"), options);
+            // A list of its own: the window and other command lines may be running at the same time.
+            using var run = CommandLineRun.Start();
+            var queue = new DownloadQueue(fetcher, run.Folder, options);
             foreach (var old in queue.Jobs) queue.Remove(old.Id);
+            foreach (var other in CommandLineRun.All) if (other != run.Folder) queue.LearnFrom(other);
 
             var failed = 0;
             var jobs = new List<Job>();
@@ -86,7 +125,13 @@ internal static class Runner
                     if (info.IsList)
                     {
                         var wanted = line.Items is null ? null : ItemNumbers.Read(line.Items);
-                        jobs.AddRange(queue.MakeJobs(info, [.. info.Entries.Where(e => wanted is null || wanted.Contains(e.Number))], line.Choice));
+                        List<MediaEntry> chosen = [.. info.Entries.Where(e => wanted is null || wanted.Contains(e.Number))];
+                        if (chosen.Count == 0)
+                        {
+                            Console.Error.WriteLine($"There is no video {line.Items} in this list. It has {info.Entries.Count}.");
+                            failed++;
+                        }
+                        jobs.AddRange(queue.MakeJobs(info, chosen, line.Choice));
                     }
                     else
                     {
@@ -99,21 +144,29 @@ internal static class Runner
                         }
                         var offer = line.Choice.AudioOnly
                             ? ChoiceMaker.AudioOffers(info).FirstOrDefault(o => o.Choice.Audio == line.Choice.Audio)
-                            : ChoiceMaker.VideoOffers(info).FirstOrDefault(o => o.Height is null || o.Height <= (line.Choice.MaxHeight ?? int.MaxValue));
+                            : ChoiceMaker.Expected(ChoiceMaker.VideoOffers(info), line.Choice);
                         jobs.Add(queue.MakeJob(info, line.Choice, offer?.Bytes is { } bytes ? (long)(bytes * ChoiceMaker.PartShare(info, line.Choice.Part)) : null));
                     }
                 }
-                catch (FetchException e) { screen.Clear(); Say(e.Failure, link); failed++; }
+                catch (FetchException e) { screen.Clear(); Missing(link, "", e.Failure); failed++; }
             }
 
             if (line.Command == Command.Info) return failed > 0 ? 1 : 0;
 
+            if (line.Name is { } name)
+            {
+                if (jobs.Count > 1) { Console.Error.WriteLine($"--name is for a single video, and these are {jobs.Count}."); return 2; }
+                if (jobs.Count == 1) jobs[0].Title = name;
+            }
+
             if (!line.Again)
             {
                 foreach (var job in jobs.ToList())
-                    if (queue.AlreadyThere(job.Key) is { } there)
+                    // Only when it is where it was asked for: a script that wants it in another folder gets it there.
+                    if (queue.AlreadyThere(job.Key) is { } there && Path.GetDirectoryName(there) == Path.TrimEndingDirectorySeparator(job.Folder))
                     {
-                        screen.Line("Already there: " + there, keep: true);
+                        screen.Line("Already there:", keep: true);
+                        Finished(job, [there]);
                         jobs.Remove(job);
                     }
             }
@@ -126,8 +179,8 @@ internal static class Runner
                 queue.Ended += job =>
                 {
                     screen.Clear();
-                    if (job.State == JobState.Done) foreach (var file in job.Files) Console.WriteLine(file);
-                    else { Say(new Failure(job.Failure ?? FailureKind.Unknown, job.Remedy, job.FailureDetail), job.Title); Interlocked.Increment(ref failed); }
+                    if (job.State == JobState.Done) Finished(job, job.Files);
+                    else { Missing(job.Link, job.Title, new Failure(job.Failure ?? FailureKind.Unknown, job.Remedy, job.FailureDetail)); Interlocked.Increment(ref failed); }
                     if (Interlocked.Decrement(ref left) == 0) finished.TrySetResult();
                 };
                 queue.Add(jobs);
@@ -150,6 +203,45 @@ internal static class Runner
             Console.Error.WriteLine("This did not work: " + e.Message);
             return 1;
         }
+    }
+
+    /// <summary>What became of one video, for a program that reads along.</summary>
+    internal static string OneLine(string link, string title, IReadOnlyList<string> files, Failure? failure)
+    {
+        using var buffer = new MemoryStream();
+        using (var json = new Utf8JsonWriter(buffer, new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+        {
+            json.WriteStartObject();
+            json.WriteBoolean("done", failure is null);
+            json.WriteString("link", link);
+            if (title.Length > 0) json.WriteString("title", title);
+            json.WriteStartArray("files");
+            foreach (var file in files) json.WriteStringValue(file);
+            json.WriteEndArray();
+            if (failure is not null)
+            {
+                json.WriteString("reason", failure.Kind.ToString());
+                json.WriteString("message", FailureWords.Say(failure.Kind).Title);
+                json.WriteString("detail", failure.Detail);
+            }
+            json.WriteEndObject();
+        }
+        return Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
+    /// <summary>The window, which is a program of its own on Windows and this one on the other systems.</summary>
+    private static int OpenWindow(IReadOnlyList<string> links)
+    {
+        // An AppImage is unpacked while it runs, so it is the image that has to be started.
+        var program = OperatingSystem.IsWindows() ? Path.Combine(AppContext.BaseDirectory, "OddDownloader.exe") : Environment.GetEnvironmentVariable("APPIMAGE") ?? Environment.ProcessPath!;
+        try
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true };
+            foreach (var link in links) start.ArgumentList.Add(link);
+            System.Diagnostics.Process.Start(start)?.Dispose();
+            return 0;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { Console.Error.WriteLine("The window did not open: " + e.Message); return 1; }
     }
 
     private static void Say(object what, object about)

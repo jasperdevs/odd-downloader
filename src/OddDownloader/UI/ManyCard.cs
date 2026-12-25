@@ -19,14 +19,14 @@ internal sealed class ManyCard : Border
     private readonly CancellationTokenSource _stop = new();
     private readonly StackPanel _content = new();
     private bool _audio;
-    private int? _height;
+    private DownloadChoice _picture;
     private AudioKind _kind;
 
     public ManyCard(Downloader host, IReadOnlyList<string> links)
     {
         _host = host;
         _links = links;
-        (_audio, _height, _kind) = (host.Settings.AudioOnly, host.Settings.MaxHeight, host.Settings.Audio);
+        (_audio, _picture, _kind) = (host.Settings.AudioOnly, new DownloadChoice { MaxHeight = host.Settings.MaxHeight, AnyCodec = host.Settings.AnyCodec }, host.Settings.Audio);
         this.Styled("SettingCard");
         Child = _content;
 
@@ -40,20 +40,20 @@ internal sealed class ManyCard : Border
         top.Children.Add(words);
         _content.Children.Add(top);
 
-        var line = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+        var line = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
         var quality = new System.Windows.Controls.ComboBox { MinWidth = 180, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(quality, T("Quality"));
         void FillQuality()
         {
             if (_audio) Fill(quality, _kind, [("MP3", AudioKind.Mp3), ("M4A", AudioKind.M4a), (T("Original"), AudioKind.Original)]);
-            else Fill(quality, _height ?? 0, [(T("Best quality"), 0), .. ChoiceMaker.UsualHeights.Select(h => (T("Up to {0}p", h), h))]);
+            else Fill(quality, _picture, Words.ListQualities());
         }
 
         quality.SelectionChanged += (_, _) =>
         {
             if (quality.SelectedIndex < 0) return;
             if (_audio) _kind = (AudioKind)quality.SelectedIndex;
-            else _height = quality.SelectedIndex == 0 ? null : ChoiceMaker.UsualHeights[quality.SelectedIndex - 1];
+            else _picture = Words.ListQualities()[quality.SelectedIndex].Value;
         };
         var tabs = WithIndicator(Tabs("Video or audio", _audio ? 1 : 0, index => { _audio = index == 1; FillQuality(); }, "Video", "Audio"));
         tabs.Margin = new Thickness(tabs.Margin.Left, 0, 12, 0);
@@ -78,10 +78,10 @@ internal sealed class ManyCard : Border
 
     private async Task RunAsync()
     {
-        _host.Settings.Change(s => (s.AudioOnly, s.MaxHeight, s.Audio) = (_audio, _audio ? s.MaxHeight : _height, _kind));
+        _host.Settings.Change(s => (s.AudioOnly, s.MaxHeight, s.AnyCodec, s.Audio) = (_audio, _picture.MaxHeight, _picture.AnyCodec, _kind));
         _content.Children.Clear();
         var status = Text("");
-        AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+        Announce(status);
         var bar = new ProgressBar { Maximum = _links.Count, Margin = new Thickness(0, 8, 0, 8) };
         var cancel = Do("Cancel", Close);
         cancel.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
@@ -110,7 +110,7 @@ internal sealed class ManyCard : Border
                     var info = await _host.Fetcher.LookUpAsync(link, false, _host.Queue.Options, _stop.Token);
                     if (info.Live == LiveState.LiveNow)
                         throw new FetchException(new Failure(FailureKind.LiveNow, Remedy.WaitUntilOver, ""));
-                    var choice = new DownloadChoice { AudioOnly = _audio, Audio = _kind, MaxHeight = _audio ? null : _height };
+                    var choice = _audio ? new DownloadChoice { AudioOnly = true, Audio = _kind } : _picture with { };
                     IReadOnlyList<Job> jobs = info.IsList ? _host.Queue.MakeJobs(info, info.Entries, choice) : [_host.Queue.MakeJob(info, choice, null)];
                     var fresh = jobs.Where(job => _host.Queue.AlreadyThere(job.Key) is null && !_host.Queue.IsQueued(job.Key)).ToList();
                     had += jobs.Count - fresh.Count;

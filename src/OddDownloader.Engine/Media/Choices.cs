@@ -7,8 +7,11 @@ public sealed record DownloadChoice
 {
     public bool AudioOnly { get; set; }
 
-    /// <summary>The tallest picture wanted, or null for the best there is.</summary>
+    /// <summary>The largest picture wanted, as its shorter side, or null for the best there is.</summary>
     public int? MaxHeight { get; set; }
+
+    /// <summary>Without a <see cref="MaxHeight"/>: the largest picture, also when only newer devices can play it.</summary>
+    public bool AnyCodec { get; set; }
 
     public AudioKind Audio { get; set; } = AudioKind.Mp3;
 
@@ -57,7 +60,7 @@ public static class ChoiceMaker
         // Without sound on its own, a silent picture cannot be given any: yt-dlp takes a file that has both.
         var formats = info.Formats.Any(f => f.HasAudio && !f.HasVideo) || !info.Formats.Any(f => f.HasAudio && f.HasVideo)
             ? info.Formats : [.. info.Formats.Where(f => f.HasAudio)];
-        var heights = formats.Where(f => f.HasVideo && f.Height is > 0).Select(f => f.Height!.Value).Distinct().OrderDescending();
+        var heights = formats.Where(f => f.HasVideo && f.Size is > 0).Select(f => f.Size!.Value).Distinct().OrderDescending();
 
         foreach (var height in heights)
         {
@@ -141,14 +144,23 @@ public static class ChoiceMaker
     }
 
     /// <summary>The offer to show first: the tallest one that plays everywhere, up to the height asked for.</summary>
-    public static Offer? Suggested(IReadOnlyList<Offer> offers, int? wantedHeight)
+    public static Offer? Suggested(IReadOnlyList<Offer> offers, int? wantedHeight, bool anyCodec = false)
     {
         if (offers.Count == 0) return null;
+        if (anyCodec && wantedHeight is null) return offers[0];
         var limit = wantedHeight ?? int.MaxValue;
         return offers.FirstOrDefault(o => (o.Height ?? 0) <= limit && o.PlaysEverywhere)
             ?? offers.FirstOrDefault(o => (o.Height ?? 0) <= limit)
             ?? offers[^1];
     }
+
+    /// <summary>What <see cref="YtDlp.YtDlpArgs"/> makes yt-dlp take for this choice, for the size to expect.</summary>
+    public static Offer? Expected(IReadOnlyList<Offer> offers, DownloadChoice choice) =>
+        choice.MaxHeight is { } most ? offers.FirstOrDefault(o => o.Height is null || o.Height <= most)
+        : (choice.AnyCodec ? null : offers.FirstOrDefault(o => o.PlaysEverywhere && o.Height >= LeastGood)) ?? offers.FirstOrDefault();
+
+    /// <summary>A picture that plays everywhere has to be this large to be taken instead of a larger one that does not.</summary>
+    public const int LeastGood = 700;
 
     /// <summary>How much of the file a part is, for the size shown next to it.</summary>
     public static double PartShare(MediaInfo info, PartChoice? part)
@@ -168,7 +180,7 @@ public static class ChoiceMaker
     /// most frames first, then H.264 before the newer codecs, then the bigger file.
     /// </summary>
     private static MediaFormat? PickVideo(IReadOnlyList<MediaFormat> formats, int height) => formats
-        .Where(f => f.HasVideo && f.Height == height)
+        .Where(f => f.HasVideo && f.Size == height)
         .OrderByDescending(f => Math.Round(f.FramesPerSecond ?? 0))
         .ThenByDescending(f => f.PlaysEverywhere)
         .ThenByDescending(f => f.Bytes ?? 0)

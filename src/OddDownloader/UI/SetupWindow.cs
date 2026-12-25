@@ -35,7 +35,7 @@ internal sealed class SetupWindow : Window
         SetResourceReference(ForegroundProperty, "TextFillColorPrimaryBrush");
 
         var page = new StackPanel { Margin = new Thickness(24, 12, 24, 0) };
-        var logo = Logo(56);
+        var logo = new System.Windows.Controls.Image { Source = AppLogo.Tile, Width = 56, Height = 56 };
         logo.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
         logo.Margin = new Thickness(0, 0, 0, 12);
         page.Children.Add(logo);
@@ -58,9 +58,9 @@ internal sealed class SetupWindow : Window
         })));
         page.Children.Add(Row("Start with", null, Choice(settings.AudioOnly, audio => settings.Change(s => s.AudioOnly = audio), (T("Video"), false), (T("Only the sound"), true))));
 
-        _state.Text = T("OddDownloader needs three free helpers: yt-dlp, FFmpeg and Deno. They are up to 170 MB to download, and come from their makers.");
+        _state.Text = T("OddDownloader needs three free helpers: yt-dlp, FFmpeg, and Deno. They are up to 170 MB to download, and come from their makers.");
         _state.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-        AutomationProperties.SetLiveSetting(_state, AutomationLiveSetting.Polite);
+        Announce(_state);
         page.Children.Add(new StackPanel { Margin = new Thickness(0, 16, 0, 0), MinHeight = 64, Children = { _state, _bar } });
         page.Children.Add(Quiet("Only download what you have the right to.", new Thickness(0, 4, 0, 0), Sizes.SmallText));
 

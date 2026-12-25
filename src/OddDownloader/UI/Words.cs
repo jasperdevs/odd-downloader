@@ -36,11 +36,19 @@ internal static class Words
     private static string SizeOf(Offer offer, double share) =>
         offer.Bytes is { } bytes ? " · " + (offer.SizeIsGuess || share < 1 ? T("about {0}", Size((long)(bytes * share))) : Size(bytes)) : "";
 
+    /// <summary>For several videos at once, where nobody knows yet what each of them offers.</summary>
+    public static (string Text, DownloadChoice Value)[] ListQualities() =>
+    [
+        (T("Plays everywhere"), new DownloadChoice()),
+        (T("Best quality"), new DownloadChoice { AnyCodec = true }),
+        .. ChoiceMaker.UsualHeights.Select(h => (T("Up to {0}p", h), new DownloadChoice { MaxHeight = h })),
+    ];
+
     public static string Say(DownloadChoice choice)
     {
         var text = choice.AudioOnly
             ? choice.Audio switch { AudioKind.Mp3 => "MP3", AudioKind.M4a => "M4A", _ => T("Original sound") }
-            : choice.MaxHeight is { } height ? T("Up to {0}p", height) : T("Best quality");
+            : choice.MaxHeight is { } height ? T("Up to {0}p", height) : choice.AnyCodec ? T("Best quality") : T("Plays everywhere");
         if (choice.Part is not { IsEmpty: false } part)
             return text;
         return text + " · " + (part.Chapters.Count > 0

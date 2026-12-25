@@ -43,23 +43,21 @@ public sealed class Web : IWeb
         return client;
     }
 
+    /// <summary>How long a server may take to answer.</summary>
+    public TimeSpan Patience { get; init; } = TimeSpan.FromSeconds(60);
+
     public async Task<string> RedirectAsync(string address, CancellationToken stop)
     {
-        using var limit = Limit(stop);
-        using var answer = await Standing.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
+        using var answer = await InTimeAsync(limit => Standing.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, limit), stop).ConfigureAwait(false);
         var target = answer.Headers.Location ?? throw new HttpRequestException($"No redirect from {address} ({(int)answer.StatusCode}).");
         return new Uri(new Uri(address), target).AbsoluteUri;
     }
 
-    public async Task<byte[]> BytesAsync(string address, CancellationToken stop)
-    {
-        using var limit = Limit(stop);
-        return await Following.GetByteArrayAsync(address, limit.Token).ConfigureAwait(false);
-    }
+    public Task<byte[]> BytesAsync(string address, CancellationToken stop) => InTimeAsync(limit => Following.GetByteArrayAsync(address, limit), stop);
 
     public async Task SaveAsync(string address, string path, Action<long, long?>? progress, CancellationToken stop)
     {
-        using var answer = await Following.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, stop).ConfigureAwait(false);
+        using var answer = await InTimeAsync(limit => Following.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, limit), stop).ConfigureAwait(false);
         answer.EnsureSuccessStatusCode();
         if (answer.RequestMessage?.RequestUri?.Scheme != Uri.UriSchemeHttps) throw new HttpRequestException("The download left HTTPS.");
         var total = answer.Content.Headers.ContentLength;
@@ -82,11 +80,13 @@ public sealed class Web : IWeb
         }
     }
 
-    private static CancellationTokenSource Limit(CancellationToken stop)
+    /// <summary>.NET says "cancelled" when a server does not answer. That must not look as if the person had cancelled.</summary>
+    private async Task<T> InTimeAsync<T>(Func<CancellationToken, Task<T>> ask, CancellationToken stop)
     {
-        var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        limit.CancelAfter(TimeSpan.FromSeconds(60));
-        return limit;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        limit.CancelAfter(Patience);
+        try { return await ask(limit.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException e) when (!stop.IsCancellationRequested) { throw new HttpRequestException("No answer in time.", e); }
     }
 }
 

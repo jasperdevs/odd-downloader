@@ -15,6 +15,7 @@ public sealed class Preferences
     // What a new download starts with: the last thing that was chosen.
     public bool AudioOnly { get; set; }
     public int? MaxHeight { get; set; }
+    public bool AnyCodec { get; set; }
     public AudioKind Audio { get; set; } = AudioKind.Mp3;
 
     /// <summary>Empty for the Downloads folder of the system.</summary>

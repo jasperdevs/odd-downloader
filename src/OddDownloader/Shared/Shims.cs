@@ -35,6 +35,6 @@ namespace OddSnap.Services
     {
         public static void LogInfo(string context, string message) => OddDownloader.Services.Log.Write("INFO", context, message, null);
         public static void LogWarning(string context, string message, Exception? exception = null) => OddDownloader.Services.Log.Write("WARN", context, message, exception);
-        public static void LogError(string context, Exception exception, string? message = null) => OddDownloader.Services.Log.Write("ERROR", context, message ?? exception.Message, exception);
+        public static void LogError(string context, Exception exception, string? message = null) => OddDownloader.Services.Log.Write("ERROR", context, message ?? "Unexpected.", exception);
     }
 }

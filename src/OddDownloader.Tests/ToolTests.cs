@@ -140,4 +140,21 @@ public sealed class ToolTests : IDisposable
     [InlineData("2026.12.12", "2026.12.22.232701", true)]
     [InlineData("2027.01.05", "2026.12.22.232701", false)]
     public void TheDailyBuildIsNotReplacedByAnOlderMonthlyOne(string offered, string current, bool older) => Assert.Equal(older, ToolStore.IsOlder(Tool.YtDlp, offered, current));
+
+    [Fact]
+    public async Task AServerThatDoesNotAnswerIsNotACancel()
+    {
+        var quiet = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        quiet.Start();
+        try
+        {
+            var address = $"http://127.0.0.1:{((System.Net.IPEndPoint)quiet.LocalEndpoint).Port}/";
+            var web = new Web { Patience = TimeSpan.FromMilliseconds(200) };
+            var stop = TestContext.Current.CancellationToken;
+            await Assert.ThrowsAsync<HttpRequestException>(() => web.BytesAsync(address, stop));
+            await Assert.ThrowsAsync<HttpRequestException>(() => web.RedirectAsync(address, stop));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => web.BytesAsync(address, new CancellationToken(true)));
+        }
+        finally { quiet.Stop(); }
+    }
 }

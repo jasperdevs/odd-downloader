@@ -24,6 +24,30 @@ public partial class AppTests
         Assert.Equal((10, AudioKind.M4a, "firefox", null), (again.AtOnce, again.Audio, again.SignInBrowser, again.SpeedLimit));
     }
 
+    [Fact]
+    public void TheCommandIsAScriptThatCanBeTakenAway()
+    {
+        var (program, folders) = (TerminalCommand.Program, TerminalCommand.Folders);
+        try
+        {
+            var (closed, own) = (Path.Combine(Fresh(), "not there"), Path.Combine(Fresh(), "bin"));
+            (TerminalCommand.Program, TerminalCommand.Folders) = ("/home/a b/Odd's.AppImage", [closed, own]);
+            TerminalCommand.Set(true);
+            Assert.True(TerminalCommand.IsOn);
+            Assert.False(Directory.Exists(closed));
+            Assert.EndsWith("exec '/home/a b/Odd'\\''s.AppImage' cli \"$@\"\n", File.ReadAllText(Path.Combine(own, "odd-downloader")));
+            TerminalCommand.Set(false);
+            Assert.Empty(Directory.GetFiles(own));
+
+            // Somebody else's program with this name stays.
+            File.WriteAllText(Path.Combine(own, "odd-downloader"), "#!/bin/sh\necho mine\n");
+            Assert.Throws<IOException>(() => TerminalCommand.Set(true));
+            TerminalCommand.Set(false);
+            Assert.Contains("mine", File.ReadAllText(Path.Combine(own, "odd-downloader")));
+        }
+        finally { (TerminalCommand.Program, TerminalCommand.Folders) = (program, folders); }
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("{")]

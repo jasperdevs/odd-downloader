@@ -36,7 +36,7 @@ internal sealed partial class TrayIcon
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException) { Log.Write("WARN", "tray", "No system theme.", e); }
 
         const int size = 32;
-        using var stream = Application.GetResourceStream(new Uri("pack://application:,,,/OddDownloader;component/Assets/odddownloader_square.png")).Stream;
+        using var stream = Application.GetResourceStream(new Uri("pack://application:,,,/OddDownloader;component/Assets/odddownloader_on_dark.png")).Stream;
         var frame = new BitmapImage();
         frame.BeginInit();
         frame.CacheOption = BitmapCacheOption.OnLoad;

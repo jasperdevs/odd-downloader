@@ -3,7 +3,7 @@
   <!-- The Linux and macOS version in memory: every window opens in the look of both systems, dark and light, and is
        saved as a picture when ODDDOWNLOADER_TEST_PICTURES names a folder. Runs on every system, without showing a window. -->
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>$(OddNet)</TargetFramework>
     <LangVersion>13.0</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>false</IsPackable>

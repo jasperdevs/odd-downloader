@@ -5,7 +5,7 @@
        not copied. docs-internal/SHARED-CODE.md says which and why. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework>$(OddNet)-windows10.0.19041.0</TargetFramework>
     <!-- Not "preview" as in the rest: OddSnap's WindowParts.cs only compiles as C# 13. -->
     <LangVersion>13.0</LangVersion>
     <UseWPF>true</UseWPF>

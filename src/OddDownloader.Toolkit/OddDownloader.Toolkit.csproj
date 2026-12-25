@@ -4,7 +4,7 @@
        Avalonia, for Linux and macOS. The sources are OddSnap's, from the submodule. OddSnap's own project only shows its
        insides to programs named OddSnap, so this one compiles the same files for OddDownloader. -->
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>$(OddNet)</TargetFramework>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>preview</LangVersion>
     <RootNamespace>OddSnap.Toolkit</RootNamespace>

@@ -75,7 +75,7 @@ internal sealed class JobRow : Border
         _status = Note("");
         words.Children.Add(_status);
         if (_job.State == JobState.Running)
-            words.Children.Add(_bar = new ProgressBar { Maximum = 1, Margin = new Thickness(0, 6, 0, 2) });
+            words.Children.Add(_bar = new ProgressBar { Maximum = 1, Margin = new Thickness(0, 4, 0, 4) });
         row.Children.Add(words);
         Child = row;
         _fileWasThere = _job.State == JobState.Done && _job.Files.Any(File.Exists);

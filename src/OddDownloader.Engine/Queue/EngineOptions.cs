@@ -62,8 +62,10 @@ public sealed record Job
 
     public static string MakeKey(string site, string mediaId, string link, int? listItem, DownloadChoice choice)
     {
-        var what = mediaId.Length > 0 ? site.ToLowerInvariant() + ":" + mediaId : link + "#" + listItem;
-        var form = choice.AudioOnly ? "audio-" + choice.Audio.ToString().ToLowerInvariant() : "video-" + (choice.MaxHeight?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "best");
+        // For a file that is just somewhere on the web the id is its name, and "master" or "video" is everywhere.
+        var isOwnId = mediaId.Length > 0 && site.Length > 0 && site is not "HTML5MediaEmbed";
+        var what = isOwnId ? site.ToLowerInvariant() + ":" + mediaId : link + "#" + listItem;
+        var form = choice.AudioOnly ? "audio-" + choice.Audio.ToString().ToLowerInvariant() : "video-" + (choice.MaxHeight?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? (choice.AnyCodec ? "best" : "plain"));
         var part = choice.Part is { IsEmpty: false } p
             ? "|" + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{p.Start}-{p.End}") + string.Join('/', p.Chapters)
             : "";

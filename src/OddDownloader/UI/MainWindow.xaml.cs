@@ -77,9 +77,8 @@ public partial class MainWindow : Window
         SetResourceReference(ForegroundProperty, "ThemeTextPrimaryBrush");
         Icon = AppLogo.Icon;
         SidebarLogo.Source = AppLogo.Picture;
-        foreach (var logo in (System.Windows.Controls.Image?[])[_aboutLogo, _emptyLogo])
-            if (logo is not null)
-                logo.Source = AppLogo.Picture;
+        if (_aboutLogo is not null)
+            _aboutLogo.Source = AppLogo.Picture;
         UiScale.ApplyToWindow(this, OuterBorder, scaleWindowBounds: true);
         if (_narrow is { } narrow)
             PutSidebarOnGlass(narrow);

@@ -27,11 +27,11 @@ The version number is in `Directory.Build.props`, and nowhere else.
 - Programs are started directly, never through a shell. Links come after `--`, so none can be read as an option. Titles never go through yt-dlp's file name templates: it writes to a fixed name, and OddDownloader names the file.
 - yt-dlp runs with `--ignore-config`, without plugins and without `--exec`.
 - Sign-ins of a browser are used only when someone has turned that on, through yt-dlp's own option. They are not copied, kept or logged.
-- The log has no links and no titles.
+- The log has no links and no titles. Of a problem it keeps the kind and the place in the program, not the message, which can hold a path.
 
 ## Helpers
 
-yt-dlp, FFmpeg and Deno are in `tools/` in the data folder, one folder for each version. `ToolStore` fetches them over HTTPS from their makers when they are first needed, and checks the SHA-256 before anything is unpacked. For yt-dlp it also checks the signature of the list of checksums, with the key in `Tools/Keys`. A new version is started once before it is used, the last good one is kept, and OddDownloader goes back to it when the new one fails.
+yt-dlp, FFmpeg, and Deno are in `tools/` in the data folder, one folder for each version. `ToolStore` fetches them over HTTPS from their makers when they are first needed, and checks the SHA-256 before anything is unpacked. For yt-dlp it also checks the signature of the list of checksums, with the key in `Tools/Keys`. A new version is started once before it is used, the last good one is kept, and OddDownloader goes back to it when the new one fails.
 
 ## Data
 
@@ -41,13 +41,19 @@ yt-dlp, FFmpeg and Deno are in `tools/` in the data folder, one folder for each 
 | macOS | `~/Library/Application Support/OddDownloader` |
 | Linux | `~/.local/share/OddDownloader` |
 
-`settings.json`, `queue.json` (the list), `tools/`, `work/` (half-done downloads), `pictures/` (small pictures of videos), `log.txt`. Uninstalling on Windows removes the helpers, the pictures and what was half done. `ODDDOWNLOADER_DATA` moves all of it.
+`settings.json`, `queue.json` (the list), `tools/`, `work/` (half-done downloads), `pictures/` (small pictures of videos), `log.txt`, `command-line/` (the lists of the command line). Uninstalling on Windows removes the helpers, the pictures and what was half done. `ODDDOWNLOADER_DATA` moves all of it.
 
 ## Packages
 
 Velopack makes them, and updates the app from the releases on GitHub. `scripts/packages/pack.ps1` is for Windows, `pack.sh` for Linux and macOS. The Windows version uses the .NET that is installed, and setup gets it when it is missing. The others bring their own. `.github/workflows/build.yml` installs, uses, updates and removes every package on a clean machine (`scripts/try`). `release.yml` publishes when a tag is pushed.
 
-On Windows the command line is `odd-downloader.exe`, next to the app. On Linux and macOS it is the app itself, with `cli` as the first word.
+The projects are built for .NET 10 when its SDK is there, as on Actions, because .NET 9 gets no more security fixes and the packages for Linux and macOS bring their own .NET. With the SDK of .NET 9, which OddSnap uses, they still build.
+
+## Command line
+
+On Windows it is `odd-downloader.exe`, next to the app. On Linux and macOS it is the app itself, with `cli` as the first word. The switch in the settings (`TerminalCommand`) adds the folder of the app to the PATH of the person on Windows, and puts a small script into `~/.local/bin` on Linux, or into Homebrew's folder on a Mac when there is one. It goes with the app.
+
+It has the same engine and helpers as the window, and uses its folder. Its list is its own: `command-line/1` for the first one that runs, `command-line/2` for one next to it, each locked while it runs.
 
 ## Measured
 

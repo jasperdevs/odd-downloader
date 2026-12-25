@@ -48,5 +48,18 @@ public sealed class Downloader : IDisposable
         }
     }
 
+    /// <summary>Forgets what was downloaded before, here and on the command line. The files stay.</summary>
+    public void ForgetDone()
+    {
+        Queue.ForgetDone();
+        var others = Path.Combine(DataFolder, "command-line");
+        try
+        {
+            if (Directory.Exists(others))
+                foreach (var folder in Directory.GetDirectories(others)) DownloadQueue.ForgetDone(folder);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("WARN", "forget", "Not all of it.", e); }
+    }
+
     public void Dispose() => Queue.Dispose();
 }

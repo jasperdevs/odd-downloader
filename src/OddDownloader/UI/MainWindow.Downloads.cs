@@ -26,7 +26,6 @@ public partial class MainWindow
     private Wpf.Ui.Controls.TextBox? _linkBox;
     private TextBlock? _notice, _helperText;
     private StackPanel? _helper, _empty;
-    private System.Windows.Controls.Image? _emptyLogo;
     private ProgressBar? _helperBar;
     private DockPanel? _activeHead, _endedHead;
     private Button? _pauseAll, _downloadAll;
@@ -67,12 +66,12 @@ public partial class MainWindow
         _notice = Note("");
         _notice.Margin = new Thickness(0, 8, 0, 0);
         _notice.Visibility = Visibility.Collapsed;
-        AutomationProperties.SetLiveSetting(_notice, AutomationLiveSetting.Assertive);
+        Announce(_notice, AutomationLiveSetting.Assertive);
         page.Children.Add(_notice);
 
         // The first time, and when there is a newer one
         _helperText = Note("");
-        _helperBar = new ProgressBar { Margin = new Thickness(0, 6, 0, 0) };
+        _helperBar = new ProgressBar { Margin = new Thickness(0, 8, 0, 0) };
         _helper = new StackPanel { Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed, Children = { _helperText, _helperBar } };
         page.Children.Add(_helper);
 
@@ -100,21 +99,17 @@ public partial class MainWindow
         page.Children.Add(_endedHead);
         page.Children.Add(_ended);
 
-        var logo = Logo(72);
-        logo.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
-        _emptyLogo = logo;
-        TextBlock Line(TextBlock line, double above)
-        {
-            line.Margin = new Thickness(24, above, 24, 0);
-            line.TextAlignment = TextAlignment.Center;
-            return line;
-        }
-
-        var first = Text(T("Copy the address of a video, a song or a playlist, and paste it here"));
+        var none = Text(T("No downloads yet"));
+        none.FontWeight = FontWeights.SemiBold;
+        none.TextAlignment = TextAlignment.Center;
+        var how = Note(T("Copy the address of a video, a song, or a playlist, and paste it here."));
+        how.TextAlignment = TextAlignment.Center;
+        how.Margin = new Thickness(0, 4, 0, 0);
         _empty = new StackPanel
         {
-            Margin = new Thickness(0, 96, 0, 0),
-            Children = { logo, Line(first, 20), Line(Note(T("It works with more than a thousand sites. Only download what you have the right to.")), 4) },
+            Margin = new Thickness(0, 144, 0, 0),
+            MaxWidth = 300,
+            Children = { none, how },
         };
         page.Children.Add(_empty);
 

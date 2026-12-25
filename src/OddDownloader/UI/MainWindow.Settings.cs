@@ -24,7 +24,14 @@ public partial class MainWindow
     private StackPanel BuildGeneral()
     {
         var page = new StackPanel();
-        page.Children.Add(Heading("Downloading", first: true));
+        page.Children.Add(Heading("Appearance", first: true));
+        page.Children.Add(Setting("\uE740", "UI scale", "Make everything in OddDownloader bigger or smaller.",
+            Choice(Settings.UiScale, scale => { Settings.Change(s => s.UiScale = scale); UiScale.Set(scale); },
+                [.. new[] { 0.8, 0.9, 1.0, 1.1, 1.25, 1.4 }.Select(n => (n.ToString("P0"), n))])));
+        page.Children.Add(Setting("\uE7AD", "Disable animations", "Turn off movement and fades.",
+            Switch(Settings.NoAnimations, on => { Settings.Change(s => s.NoAnimations = on); Motion.Disabled = on; })));
+
+        page.Children.Add(Heading("Downloading"));
 
         var where = Note(Settings.RealFolder);
         OddSnap.Services.LocalizationService.SetIsLeftToRight(where, true);
@@ -46,13 +53,48 @@ public partial class MainWindow
         page.Children.Add(Setting("\uEA8F", "Tell me when a download is done", "A small message in the corner, when you are doing something else.",
             Switch(Settings.TellWhenDone, on => Settings.Change(s => s.TellWhenDone = on))));
 
-        page.Children.Add(Heading("Appearance"));
-        page.Children.Add(Setting("\uE740", "UI scale", "Make everything in OddDownloader bigger or smaller.",
-            Choice(Settings.UiScale, scale => { Settings.Change(s => s.UiScale = scale); UiScale.Set(scale); },
-                [.. new[] { 0.8, 0.9, 1.0, 1.1, 1.25, 1.4 }.Select(n => (n.ToString("P0"), n))])));
-        page.Children.Add(Setting("\uE7AD", "Disable animations", "Turn off movement and fades.",
-            Switch(Settings.NoAnimations, on => { Settings.Change(s => s.NoAnimations = on); Motion.Disabled = on; })));
+        Button? forget = null;
+        forget = Do("Forget all", () =>
+        {
+            _host.ForgetDone();
+            forget!.IsEnabled = false;
+        });
+        page.Children.Add(Setting("\uE81C", "Downloaded before", "OddDownloader remembers what you have, and leaves it out of playlists. If it forgets, your files stay.", forget));
+
+        if (TerminalCommand.IsPossible)
+        {
+            page.Children.Add(Heading("Command line"));
+            page.Children.Add(MakeTerminal());
+        }
         return page;
+    }
+
+    private Border MakeTerminal()
+    {
+        var state = Note("");
+        state.Visibility = Visibility.Collapsed;
+        Announce(state);
+        bool changing = false;
+        Wpf.Ui.Controls.ToggleSwitch? box = null;
+        box = Switch(TerminalCommand.IsOn, on =>
+        {
+            if (changing) return;
+            try
+            {
+                TerminalCommand.Set(on);
+                state.Text = on ? T("Open a new terminal and type odd-downloader help.") : "";
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                Log.Write("WARN", "terminal", "The command could not be changed.", e);
+                state.Text = T("Your system does not allow this change.");
+                changing = true;
+                box!.IsChecked = !on;
+                changing = false;
+            }
+            state.Visibility = state.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        });
+        return Setting("\uE765", "Use it in a terminal", "Type odd-downloader and a link. It does all the window does, also in scripts.", box, below: state);
     }
 
     // ── Files ────────────────────────────────────────────────────
@@ -61,7 +103,7 @@ public partial class MainWindow
     {
         var page = new StackPanel();
         page.Children.Add(Heading("In the file", first: true));
-        page.Children.Add(Setting("\uE946", "Details", "Title, author, date and the link it came from.", Switch(Settings.Details, on => Settings.Change(s => s.Details = on))));
+        page.Children.Add(Setting("\uE946", "Details", "Title, author, date, and the link it came from.", Switch(Settings.Details, on => Settings.Change(s => s.Details = on))));
         page.Children.Add(Setting("\uE91B", "Cover", "The picture of the video, for your music player and file manager.", Switch(Settings.Cover, on => Settings.Change(s => s.Cover = on))));
         page.Children.Add(Setting("\uE8FD", "Chapters", "Jump to them in players that show chapters.", Switch(Settings.Chapters, on => Settings.Change(s => s.Chapters = on))));
 
@@ -99,7 +141,7 @@ public partial class MainWindow
         foreach (var (tool, text) in ((Tool, string)[])[(Tool.YtDlp, "Knows the sites and downloads from them."), (Tool.Ffmpeg, "Joins picture and sound, and makes audio files."), (Tool.Deno, "Runs the small programs that YouTube needs, shut off from your files.")])
         {
             var state = Note("");
-            AutomationProperties.SetLiveSetting(state, AutomationLiveSetting.Polite);
+            Announce(state);
             var back = Do("Go back", () =>
             {
                 if (_host.Queue.IsBusy)
@@ -211,8 +253,8 @@ public partial class MainWindow
 
         page.Children.Add(Heading("Updates", first: true));
         _updateText = Note("");
-        AutomationProperties.SetLiveSetting(_updateText, AutomationLiveSetting.Polite);
-        _updateBar = new ProgressBar { Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed };
+        Announce(_updateText);
+        _updateBar = new ProgressBar { Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
         _updateButton = Do("Check now", () => _ = UpdateAsync());
         page.Children.Add(Setting("\uE895", "OddDownloader", "", _updateButton, below: new StackPanel { Children = { _updateText, _updateBar } }));
         page.Children.Add(Setting("\uE81C", "Look for updates when it starts", "It asks GitHub for the newest version, and sends nothing about you.",
@@ -234,7 +276,7 @@ public partial class MainWindow
         var small = Text(T("Only download what you have the right to. OddDownloader is not connected with any of the sites it works with."), "SectionDescription");
         small.Margin = new Thickness(0, 16, 0, 0);
         page.Children.Add(small);
-        page.Children.Add(Text(T("Free and open source under the GPL-3.0. It uses yt-dlp, FFmpeg and Deno, which are the work of others."), "SectionDescription"));
+        page.Children.Add(Text(T("Free and open source under the GPL-3.0. It uses yt-dlp, FFmpeg, and Deno, which are the work of others."), "SectionDescription"));
         return page;
     }
 

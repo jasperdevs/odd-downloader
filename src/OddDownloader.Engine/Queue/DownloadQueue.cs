@@ -68,6 +68,30 @@ public sealed class DownloadQueue : IDisposable
         return path is not null && File.Exists(path) ? path : null;
     }
 
+    /// <summary>Forgets which files were downloaded before. The files stay.</summary>
+    public void ForgetDone()
+    {
+        lock (_lock) { _done.Clear(); Save(); }
+        Changed?.Invoke();
+    }
+
+    /// <summary>The same for a list that is not open here.</summary>
+    public static void ForgetDone(string dataFolder)
+    {
+        var store = new QueueStore(Path.Combine(dataFolder, "queue.json"));
+        var content = store.Load();
+        if (content.Done.Count == 0) return;
+        content.Done.Clear();
+        store.Save(content);
+    }
+
+    /// <summary>Also knows what another list has downloaded.</summary>
+    public void LearnFrom(string dataFolder)
+    {
+        var other = new QueueStore(Path.Combine(dataFolder, "queue.json")).Load().Done;
+        lock (_lock) foreach (var done in other) _done.TryAdd(done.Key, done.Path);
+    }
+
     /// <summary>True when the same thing is waiting or running.</summary>
     public bool IsQueued(string key) { lock (_lock) return _jobs.Exists(j => j.Key == key && j.State is JobState.Waiting or JobState.Running or JobState.Paused); }
 
@@ -140,7 +164,8 @@ public sealed class DownloadQueue : IDisposable
             if (_closing) return;
             while (_running.Count < Math.Clamp(_options.AtOnce, 1, 10))
             {
-                var at = _jobs.FindIndex(j => j.State == JobState.Waiting);
+                // One that was paused and set going again may not have stopped yet. It starts when it has.
+                var at = _jobs.FindIndex(j => j.State == JobState.Waiting && !_running.ContainsKey(j.Id));
                 if (at < 0) break;
                 var job = _jobs[at] = _jobs[at] with { State = JobState.Running, Failure = null, FailureDetail = "", Remedy = Remedy.None };
                 var stop = new CancellationTokenSource();

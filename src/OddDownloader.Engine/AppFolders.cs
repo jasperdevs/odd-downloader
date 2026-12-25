@@ -17,6 +17,20 @@ public static class AppFolders
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OddDownloader");
     }
 
+    /// <summary>The folder that was chosen in the app, or the Downloads folder.</summary>
+    public static string Chosen
+    {
+        get
+        {
+            try
+            {
+                using var settings = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Data, "settings.json")));
+                return settings.RootElement.TryGetProperty("folder", out var folder) && folder.GetString() is { Length: > 0 } path && Path.IsPathFullyQualified(path) ? path : Downloads;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException) { return Downloads; }
+        }
+    }
+
     /// <summary>The Downloads folder of the system, wherever the person has put it.</summary>
     public static string Downloads
     {

@@ -13,12 +13,22 @@ using TextBlock = System.Windows.Controls.TextBlock;
 namespace OddDownloader.UI;
 
 /// <summary>What the pages are put together from. The styles are those of MainWindow.xaml, by name.</summary>
-internal static class Parts
+internal static partial class Parts
 {
     public const string Icons = "Segoe Fluent Icons, Segoe MDL2 Assets";
 
     public static string T(string text) => LocalizationService.Translate(text);
     public static string T(string text, params object?[] with) => LocalizationService.Format(text, with);
+
+    /// <summary>Read out by a screen reader when it appears or changes.</summary>
+    public static void Announce(TextBlock text, AutomationLiveSetting how = AutomationLiveSetting.Polite)
+    {
+        AutomationProperties.SetLiveSetting(text, how);
+        Speak(text);
+    }
+
+    /// <summary>What Windows needs for it. The toolkit does it by itself.</summary>
+    static partial void Speak(TextBlock text);
 
     public static T1 Styled<T1>(this T1 element, string style) where T1 : FrameworkElement
     {
@@ -199,14 +209,17 @@ internal static class Parts
     public static Image Logo(double size) => new() { Source = AppLogo.Picture, Width = size, Height = size };
 }
 
-/// <summary>The logo in its own colors. After OddSnap's AppLogo.</summary>
+/// <summary>The logo. After OddSnap's AppLogo.</summary>
 internal static class AppLogo
 {
     /// <summary>For title bars and the taskbar. The system picks the size it needs.</summary>
     public static BitmapFrame Icon { get; } = Load("odddownloader.ico");
 
-    /// <summary>Without the tile around it, for inside a window: white on dark, and blue on light.</summary>
+    /// <summary>Without the tile around it, for inside a window: white on dark, and black on light.</summary>
     public static BitmapFrame Picture => Theme.IsDark ? OnDark.Value : OnLight.Value;
+
+    /// <summary>With the tile, for the first start.</summary>
+    public static BitmapFrame Tile => Load("odddownloader_tile.png");
 
     private static readonly Lazy<BitmapFrame> OnDark = new(() => Load("odddownloader_on_dark.png")), OnLight = new(() => Load("odddownloader_on_light.png"));
 

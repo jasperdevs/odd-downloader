@@ -31,7 +31,7 @@ internal sealed partial class TrayIcon
         // The menu bar of macOS colors it by itself. The panel of GNOME is always dark.
         bool dark = OddSnap.Toolkit.Desktop.Current.IsDark || (Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "").Contains("GNOME", StringComparison.OrdinalIgnoreCase);
         const int size = 64;
-        using var stream = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/OddDownloader;component/Assets/odddownloader_square.png", UriKind.Absolute)).Stream;
+        using var stream = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/OddDownloader;component/Assets/odddownloader_on_dark.png", UriKind.Absolute)).Stream;
         using var logo = SKImage.FromEncodedData(stream);
         using var surface = SKSurface.Create(new SKImageInfo(size, size, SKColorType.Rgba8888, SKAlphaType.Premul));
         using var tint = new SKPaint { IsAntialias = true, ColorFilter = SKColorFilter.CreateBlendMode(dark && !OperatingSystem.IsMacOS() ? SKColors.White : SKColors.Black, SKBlendMode.SrcIn) };

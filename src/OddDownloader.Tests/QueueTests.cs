@@ -144,6 +144,54 @@ public sealed class QueueTests : IDisposable
     }
 
     [Fact]
+    public async Task PausedAndSetGoingAtOnceRunsOnlyOnce()
+    {
+        var slow = new TaskCompletionSource();
+        var queue = Queue(new FakeRunner(async (_, args, say, stop) =>
+        {
+            var many = Interlocked.Increment(ref _active);
+            _most = Math.Max(_most, many);
+            try
+            {
+                if (Interlocked.Increment(ref _calls) > 1) return Deliver(args, say);
+                _gate.Release();
+                try { await Task.Delay(Timeout.Infinite, stop); } catch (OperationCanceledException) { }
+                await slow.Task; // A program that takes its time to end.
+                throw new OperationCanceledException(stop);
+            }
+            finally { Interlocked.Decrement(ref _active); }
+        }));
+        var job = queue.MakeJob(Video(), new DownloadChoice(), null);
+        queue.Add([job]);
+        await _gate.WaitAsync(TestContext.Current.CancellationToken);
+        var ended = await UntilEnded(queue, 1, () => { queue.Pause(job.Id); queue.Resume(job.Id); slow.SetResult(); });
+        Assert.Equal(JobState.Done, ended[0].State);
+        Assert.Equal((1, 2), (_most, _calls));
+    }
+
+    [Fact]
+    public async Task ForgetsWhatWasDownloadedAndKeepsTheFile()
+    {
+        var queue = Queue(new FakeRunner((_, args, say, _) => Task.FromResult(Deliver(args, say))));
+        var job = queue.MakeJob(Video(), new DownloadChoice(), null);
+        await UntilEnded(queue, 1, () => queue.Add([job]));
+        var file = queue.AlreadyThere(job.Key);
+        Assert.NotNull(file);
+        queue.ForgetDone();
+        Assert.Null(queue.AlreadyThere(job.Key));
+        Assert.True(File.Exists(file));
+        Assert.DoesNotContain("done\":[{", File.ReadAllText(Path.Combine(Data, "queue.json")));
+    }
+
+    [Fact]
+    public void TheNameOfAFileIsNotEnoughToKnowIt()
+    {
+        var choice = new DownloadChoice();
+        Assert.NotEqual(Job.MakeKey("", "master", "https://a.example/1/master.m3u8", null, choice), Job.MakeKey("", "master", "https://a.example/2/master.m3u8", null, choice));
+        Assert.Equal(Job.MakeKey("Vimeo", "1", "https://vimeo.com/1", null, choice), Job.MakeKey("Vimeo", "1", "https://player.vimeo.com/1", null, choice));
+    }
+
+    [Fact]
     public async Task GoesOnAfterARestart()
     {
         var first = Queue(new FakeRunner(async (_, _, _, stop) => { _gate.Release(); await Task.Delay(Timeout.Infinite, stop); throw new InvalidOperationException(); }));

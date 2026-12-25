@@ -116,8 +116,15 @@ public static class YtDlpArgs
         else
         {
             // "-sr" is a picture the site made bigger itself. It is only taken when there is nothing else.
-            args.AddRange(["--format", "bv*[format_id!$=-sr]+ba/b[format_id!$=-sr]/bv*+ba/b"]);
-            // The original language before a dubbed one. The tallest picture up to the one asked for; then smooth before choppy; then H.264 and AAC, which play
+            var formats = "bv*[format_id!$=-sr]+ba/b[format_id!$=-sr]/bv*+ba/b";
+            // When nobody asked for a size, the largest that plays everywhere, unless that one is small.
+            if (choice is { MaxHeight: null, AnyCodec: false })
+            {
+                var plain = string.Create(CultureInfo.InvariantCulture, $"[format_id!$=-sr][vcodec~='^(avc|h264)'][height>={ChoiceMaker.LeastGood}][width>={ChoiceMaker.LeastGood}]");
+                formats = $"bv*{plain}+ba/b{plain}/{formats}";
+            }
+            args.AddRange(["--format", formats]);
+            // The original language before a dubbed one. The largest picture up to the one asked for ("res" is its shorter side); then smooth before choppy; then H.264 and AAC, which play
             // everywhere, before codecs that only newer devices know.
             var height = choice.MaxHeight is > 0 ? "res:" + choice.MaxHeight.Value.ToString(CultureInfo.InvariantCulture) : "res";
             args.AddRange(["--format-sort", $"lang,{height},fps,vcodec:h264,acodec:aac"]);

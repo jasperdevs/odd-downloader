@@ -17,7 +17,7 @@ internal sealed class DoneToast : Window
 {
     private static DoneToast? _open;
     private static int _count;
-    private readonly DispatcherTimer _time = new() { Interval = TimeSpan.FromSeconds(7) };
+    private readonly DispatcherTimer _time = new() { Interval = TimeSpan.FromSeconds(10) };
 
     private DoneToast(Downloader host, Job job, int count, Action showWindow)
     {
@@ -37,7 +37,7 @@ internal sealed class DoneToast : Window
 
         bool good = job.State == JobState.Done;
         var heading = new TextBlock { Text = count > 1 ? T("{0} downloads are done", count) : good ? T("Download done") : T(FailureWords.Say(job.Failure ?? FailureKind.Unknown).Title), FontSize = Sizes.Text, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
-        AutomationProperties.SetLiveSetting(heading, AutomationLiveSetting.Polite);
+        Announce(heading);
         var title = new TextBlock { Text = job.Title, FontSize = Sizes.SmallText, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
         title.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         var close = new Wpf.Ui.Controls.Button { Content = "\uE711", FontFamily = new System.Windows.Media.FontFamily(Icons), FontSize = Sizes.SmallIcon, Width = 28, Height = 28, Padding = default, Appearance = Wpf.Ui.Controls.ControlAppearance.Transparent, BorderThickness = default, VerticalAlignment = VerticalAlignment.Top };
@@ -86,7 +86,7 @@ internal sealed class DoneToast : Window
     {
         var area = WindowPlacement.WorkAreaOf(this);
         // Apple's messages are at the top, the others at the bottom.
-        WindowPlacement.Put(this, area.Right - ActualWidth - 16, OperatingSystem.IsMacOS() ? area.Top + 16 : area.Bottom - ActualHeight - 16);
+        WindowPlacement.Put(this, area.Right - ActualWidth - 8, OperatingSystem.IsMacOS() ? area.Top + 8 : area.Bottom - ActualHeight - 8);
     }
 
     /// <summary>One at a time: when several are done they are counted.</summary>

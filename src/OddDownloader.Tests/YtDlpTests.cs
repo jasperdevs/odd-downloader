@@ -37,8 +37,21 @@ public class YtDlpTests
     {
         Assert.Equal("lang,res:720,fps,vcodec:h264,acodec:aac", After(Download(new DownloadChoice { MaxHeight = 720 }), "--format-sort"));
         Assert.Equal("lang,res,fps,vcodec:h264,acodec:aac", After(Download(new DownloadChoice()), "--format-sort"));
+        // Without a size, H.264 first. With one, or when somebody wants the best, whatever is largest.
+        Assert.Contains("h264", After(Download(new DownloadChoice()), "--format"));
+        Assert.DoesNotContain("h264", After(Download(new DownloadChoice { AnyCodec = true }), "--format"));
+        Assert.DoesNotContain("h264", After(Download(new DownloadChoice { MaxHeight = 2160 }), "--format"));
         Assert.Equal("mp3", After(Download(new DownloadChoice { AudioOnly = true, Audio = AudioKind.Mp3 }), "--audio-format"));
         Assert.DoesNotContain("--audio-format", Download(new DownloadChoice { AudioOnly = true, Audio = AudioKind.Original }));
+    }
+
+    [Fact]
+    public void AnUprightVideoIsCalledByItsShorterSide()
+    {
+        var info = new MediaInfo { Id = "s", Title = "Short", Link = "https://a.example/s", Formats = [.. new[] { 360, 720, 1080 }.Select(w => new MediaFormat { Id = w + "", Width = w, Height = w * 16 / 9, VideoCodec = "avc1.64", AudioCodec = "mp4a.40.2", Extension = "mp4", Bytes = w * 1000 })] };
+        var offers = ChoiceMaker.VideoOffers(info);
+        Assert.Equal([1080, 720, 360], offers.Select(o => o.Height!.Value));
+        Assert.Equal(720_000, ChoiceMaker.Expected(offers, new DownloadChoice { MaxHeight = 720 })!.Bytes);
     }
 
     [Fact]
