@@ -9,7 +9,8 @@ param([Parameter(Mandatory)] [string] $Ours, [Parameter(Mandatory)] [string] $Ou
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $null = New-Item -ItemType Directory -Force $Out
-$work = Join-Path $env:TEMP 'odd-speed'
+# Not the temp folder: there it can have a short name, and Windows tells the long one of a program.
+$work = Join-Path (Resolve-Path $Out) '../speed-apps' | ForEach-Object { [IO.Path]::GetFullPath($_) }
 $null = New-Item -ItemType Directory -Force $work
 
 Add-Type @'
@@ -52,7 +53,7 @@ public static class Windows {
         Paths.Clear();
         var clock = Stopwatch.StartNew();
         Process.Start(new ProcessStartInfo(program) { UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(program) });
-        while (clock.Elapsed.TotalSeconds < 60) { if (Shown(folder)) return clock.Elapsed.TotalMilliseconds; Thread.Sleep(4); }
+        while (clock.Elapsed.TotalSeconds < 40) { if (Shown(folder)) return clock.Elapsed.TotalMilliseconds; Thread.Sleep(4); }
         return double.NaN;
     }
 }
@@ -93,6 +94,7 @@ foreach ($app in $apps) {
     $app.File = Get-ChildItem $app.Folder -Recurse -Filter $app.Program | Sort-Object { $_.FullName.Split('\').Count }, { -$_.Length } | Select-Object -First 1 -ExpandProperty FullName
     $app.Times = @()
     $first = [Windows]::Start($app.File, $app.Folder)
+    $app.Shows = -not [double]::IsNaN($first)
     '{0} {1}: {2}, the first time {3:0} ms' -f $app.Name, $app.Version, $app.File.Substring($work.Length), $first
     Start-Sleep 20
     # To see that what was counted is the app, and not a message.
@@ -104,6 +106,7 @@ foreach ($app in $apps) {
     Stop-App $app
 }
 
+$apps = $apps | Where-Object Shows
 foreach ($run in 1..$Runs) {
     foreach ($app in $apps) {
         $app.Times += [Windows]::Start($app.File, $app.Folder)
