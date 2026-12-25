@@ -421,7 +421,7 @@ public sealed class QueueTests : IDisposable
     [Fact]
     public async Task ClearingLeavesWhatDidNotWork()
     {
-        var queue = Queue(new FakeRunner((_, args, say, _) => Task.FromResult(args.Any(a => a.EndsWith("/1", StringComparison.Ordinal)) ? FakeRunner.Bad("ERROR: [Test] v1: Video unavailable") : Deliver(args, say))));
+        var queue = Queue(new FakeRunner((_, args, say, _) => Task.FromResult(args.Contains("https://a.example/1") ? FakeRunner.Bad("ERROR: [Test] v1: Video unavailable") : Deliver(args, say))));
         await UntilEnded(queue, 2, () => queue.Add([queue.MakeJob(Video(1), new DownloadChoice(), null), queue.MakeJob(Video(2), new DownloadChoice(), null)]));
         Assert.Single(QueueControl.Do(queue, new QueueRequest(QueueControl.Clear, [])).Rows);
         Assert.Equal(JobState.Failed, Assert.Single(queue.Jobs).State);
