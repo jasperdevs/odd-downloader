@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private readonly Downloader _host;
     private readonly Dictionary<RadioButton, ScrollViewer> _pages = [];
     private bool? _narrow;
+    private bool _small;
     private bool _menuOpen, _isClosed;
     private RadioButton _currentTab;
     private int _shownIndex;
@@ -112,9 +113,12 @@ public partial class MainWindow : Window
         MenuChanged();
         if (tab == SitesTab)
             ShowHelpers();
+        if (tab == FilesTab && !_lookingForNew)
+            ShowFollowed();
     }
 
-    private const double ScrollBarWidth = 14;
+    /// <summary>On Windows the scroll bar stands beside the page. Elsewhere it lies over it.</summary>
+    static partial void MakeRoomForScrollBar(ScrollViewer page);
 
     private ScrollViewer PageOf(RadioButton tab)
     {
@@ -124,16 +128,11 @@ public partial class MainWindow : Window
             Content = Build(tab), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Padding = new Thickness(24, 48, 24, 0),
         };
-        // The scroll bar takes its place from the margin, so that nothing moves when it comes.
-        if (OperatingSystem.IsWindows())
-            page.ScrollChanged += (sender, e) =>
-            {
-                if (e.OriginalSource != sender) return;
-                var right = page.ScrollableHeight > 0 ? 24 - ScrollBarWidth : 24;
-                if (page.Padding.Right != right) page.Padding = new Thickness(24, 48, right, 0);
-            };
+        MakeRoomForScrollBar(page);
         PageHost.Children.Add(page);
         LocalizationService.ApplyTo(page);
+        // That puts back the texts from when the page was made, once it is there.
+        if (tab == DownloadsTab) page.Loaded += (_, _) => ShowFolder();
         return page;
     }
 
@@ -187,7 +186,13 @@ public partial class MainWindow : Window
 
     private void UpdateLayoutForWidth()
     {
-        bool narrow = ActualWidth < NarrowBelowWidth * UiScale.Current && Look.SystemMenuWidth == 0;
+        // On a Mac and Linux the system's own look has the menu, and the window can be small all the same.
+        bool small = ActualWidth < NarrowBelowWidth * UiScale.Current, narrow = small && Look.SystemMenuWidth == 0;
+        if (_small != small)
+        {
+            _small = small;
+            if (_folder is not null) ShowFolder();
+        }
         if (_narrow != narrow)
             ApplySidebarMode(narrow);
         FitPagesToWidth();

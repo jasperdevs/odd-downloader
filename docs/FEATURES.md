@@ -39,7 +39,7 @@ Whatever the window can do, a script can do too. A test reads the source of the 
 | "Cancel", "Remove" | `odddownloader remove 3` |
 | "Clear the list", "Clear" what did not work | `odddownloader clear`, `odddownloader clear --failed` |
 | "Convert to" | `odddownloader convert film.mkv --to mp4` |
-| "Open", "Show in folder", "Delete the file", "Open the page", "Copy the link" | Not needed: the command writes the whole path of every file, and `odddownloader queue --json` the link |
+| "Open", "Show in folder", "Move the file to the Recycle Bin", "Open the page", "Copy the link" | Not needed: the command writes the whole path of every file, and `odddownloader queue --json` the link |
 
 ## Settings
 

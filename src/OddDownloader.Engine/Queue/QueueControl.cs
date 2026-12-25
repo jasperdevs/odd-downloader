@@ -12,6 +12,8 @@ public sealed record QueueRow
     public string Title { get; init; } = "";
     public string Link { get; init; } = "";
     public string Folder { get; init; } = "";
+    /// <summary>Only while it waits for a time.</summary>
+    public DateTimeOffset? StartsAt { get; init; }
     /// <summary>From 0 to 1, while it runs.</summary>
     public double? Progress { get; init; }
     public double? BytesPerSecond { get; init; }
@@ -108,6 +110,7 @@ public static class QueueControl
             rows.Add(new QueueRow
             {
                 Number = i + 1, Id = job.Id, State = job.State == JobState.Failed ? "problem" : FailureWords.Name(job.State), Title = job.Title, Link = job.Link, Folder = job.Folder,
+                StartsAt = queue.IsLater(job) ? job.StartAt : null,
                 Progress = progress?.Share, BytesPerSecond = progress?.BytesPerSecond, SecondsLeft = progress?.SecondsLeft,
                 Files = job.Files.Count > 0 ? job.Files : null,
                 Error = job.Failure is { } kind ? FailureWords.Name(kind) : null,

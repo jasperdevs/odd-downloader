@@ -6,8 +6,8 @@ export type Feature = { id: string; ms: number };
 const animated = (id: string, ms: number): Feature => ({ id, ms });
 
 export const featureGroups: { name: Key; features: Feature[] }[] = [
-  { name: "g.choose", features: [animated("quality", 7140), animated("sound", 7530), animated("part", 5810), animated("list", 5670), animated("many", 5040)] },
-  { name: "g.download", features: [animated("queue", 5340), animated("failed", 4770), animated("again", 8140)] },
+  { name: "g.choose", features: [animated("quality", 7000), animated("sound", 8380), animated("part", 5850), animated("list", 5750), animated("many", 6190), animated("search", 4390)] },
+  { name: "g.download", features: [animated("queue", 5300), animated("failed", 4650), animated("again", 7860)] },
   { name: "g.yours", features: [animated("files", 5440), animated("sites", 2870), animated("general", 2870), animated("commands", 7540)] },
 ];
 

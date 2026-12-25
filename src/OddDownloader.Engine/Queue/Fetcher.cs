@@ -243,6 +243,13 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
         }
 
         report?.Invoke(new JobProgress(Step.Finishing, 0.99, 0, null, null));
+        // Many small sites do not say how large the picture is, so the file is asked.
+        if (job.Choice is { AudioOnly: false, OnlySubtitles: false } && files[0].Size is null)
+        {
+            try { files[0] = files[0] with { Size = (await Converter.LookAsync(runner, tools.Program(Tool.Ffmpeg)!, files[0].Path, stop).ConfigureAwait(false)).Size }; }
+            catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception) { }
+        }
+        if (note.Length == 0 && files[0].Date.Length == 0 && NamePattern.Uses(options.Names, "date")) note = "The site gives no date for this one, so the name has none.";
         var placed = await Task.Run(() => Place(job, files, options, stop), stop).ConfigureAwait(false);
         Forget(job);
         tools.Prove(Tool.Ffmpeg);

@@ -45,7 +45,7 @@ public partial class MainWindow
             Choice(Settings.AtOnce, n => Settings.Change(s => s.AtOnce = n), [.. new[] { 1, 2, 3, 4, 5, 6, 8, 10 }.Union([Settings.AtOnce]).Order().Select(n => (n.ToString(), n))])));
         page.Children.Add(Setting("\uE945", "Speed limit", "For each download, so that the rest of your home can use the internet too.",
             Choice(Settings.SpeedLimit ?? 0, n => Settings.Change(s => s.SpeedLimit = n == 0 ? null : n),
-                [(T("No limit"), 0L), .. new long[] { 500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000 }.Union(Settings.SpeedLimit is { } own ? [own] : []).Order().Select(n => (T("{0}/s", Words.Size(n)), n))])));
+                [(T("No limit"), 0L), .. new long[] { 500 << 10, 1 << 20, 2 << 20, 5 << 20, 10 << 20 }.Union(Settings.SpeedLimit is { } own ? [own] : []).Order().Select(n => (T("{0}/s", Words.Size(n)), n))])));
         page.Children.Add(Setting("\uE7E8", "Keep going when the window is closed", "Downloads that are running finish first. Then OddDownloader ends by itself.",
             Switch(Settings.KeepRunning, on => Settings.Change(s => s.KeepRunning = on))));
         page.Children.Add(Setting("\uEA8F", "Tell me when a download is done", "A small message in the corner, when you are doing something else.",
@@ -168,7 +168,7 @@ public partial class MainWindow
         }, [.. usual, (T("Your own"), "")]);
         own.Visibility = usual.Any(u => u.Pattern == Settings.FileNames) ? Visibility.Collapsed : Visibility.Visible;
         Say();
-        return Setting("\uE8AC", "File names", "Your own can have {title}, {author}, {date}, {site}, {quality}, {id}, {number}, and {playlist} in it. A / makes a folder.", box, below: new StackPanel { Children = { own, example } });
+        return Setting("\uE8AC", "File names", "Your own can have {title}, {author}, {date}, {site}, {quality}, {id}, {number}, and {playlist} in it. The date is the day it was put online. A / makes a folder.", box, below: new StackPanel { Children = { own, example } });
     }
 
     /// <summary>Those that videos are dubbed in most, and the one that is set.</summary>
@@ -184,6 +184,10 @@ public partial class MainWindow
     }
 
     private StackPanel? _followed;
+    private bool _lookingForNew;
+
+    /// <summary>From any thread, and also when the command line changed it.</summary>
+    private void FollowedChanged() => Dispatcher.BeginInvoke(() => { if (!_isClosed && !_lookingForNew) ShowFollowed(); });
 
     /// <summary>The lists whose new videos come by themselves.</summary>
     private void ShowFollowed()
@@ -197,8 +201,10 @@ public partial class MainWindow
         now = Do("Look now", async () =>
         {
             now!.IsEnabled = false;
+            _lookingForNew = true;
             state.Text = T("Looking for new videos");
             var found = await Task.Run(() => _host.LookAtFollowedAsync(all: true));
+            _lookingForNew = false;
             if (_isClosed) return;
             ShowFollowed();
             if (_followed.Children[0] is Border { Child: Grid row } && row.Children.OfType<StackPanel>().First().Children[^1] is TextBlock said)

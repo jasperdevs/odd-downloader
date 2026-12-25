@@ -22,6 +22,7 @@ public sealed class Downloader : IDisposable
         _runner = runner as IDisposable;
         Queue = new DownloadQueue(Fetcher, dataFolder, settings.ToOptions());
         Following = new Following(dataFolder);
+        OpenLinks = new OpenLinks(dataFolder);
         Pictures = new Pictures(Path.Combine(dataFolder, "pictures"));
         settings.Changed += () => Queue.Options = settings.ToOptions();
     }
@@ -36,6 +37,7 @@ public sealed class Downloader : IDisposable
     public DownloadQueue Queue { get; }
     public Pictures Pictures { get; }
     public Following Following { get; }
+    public OpenLinks OpenLinks { get; }
 
     /// <summary>When new downloads start, or null for at once. Only until the app is closed.</summary>
     public DateTimeOffset? StartAt { get => _startAt > DateTimeOffset.Now ? _startAt : null; set => _startAt = value; }
@@ -45,9 +47,11 @@ public sealed class Downloader : IDisposable
     /// <summary>What the page says now, for the next download.</summary>
     public DownloadChoice Choice => Queue.Whole(Settings.ToChoice());
 
-    public void Add(IEnumerable<Job> jobs)
+    public void Add(IEnumerable<Job> jobs) => Add(jobs, StartAt);
+
+    /// <summary>With the time that was chosen when the link was given.</summary>
+    public void Add(IEnumerable<Job> jobs, DateTimeOffset? at)
     {
-        var at = StartAt;
         Queue.Add(jobs.Select(job => at is null ? job : job with { StartAt = at }));
     }
 

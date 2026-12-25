@@ -12,6 +12,7 @@ const e={html:`<p>A playlist with 80 videos is 80 times copy, paste, and wait. I
 <p>If you copied the link of a video that is part of a playlist, you get that video. Choose <strong>Show the whole list</strong> to see the rest.</p>
 <h3 id="later-when-there-are-new-videos">Later, when there are new videos</h3>
 <p>Paste the same link again. What you already have is not ticked, so you only get the new ones.</p>
+<p>Or let OddDownloader do that. Tick <strong>From now on, also get new videos of this list</strong> before you download. While it is open, it looks every 6 hours.</p>
 <p><picture><source media="(prefers-reduced-motion: reduce)" srcset="/odd-downloader/assets/site/again-still.webp" /><img src="/odd-downloader/assets/site/again.webp" alt="OddDownloader leaves out a video that is already there" width="1200" height="800" loading="lazy" decoding="async" /></picture></p>
 <h2 id="with-a-command">With a command</h2>
 <p>yt-dlp does the same in a terminal. The first line takes the whole list, the second one only some of it:</p>

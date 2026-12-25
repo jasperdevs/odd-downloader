@@ -96,7 +96,8 @@ internal sealed class JobRow : Border
         switch (_job.State)
         {
             case JobState.Waiting:
-                yield return Icon("\uE898", T(_wasLater ? "Start now" : "Download this one next"), () => _host.Queue.MoveToFront(id));
+                yield return _wasLater ? Icon(SymbolRegular.Play20, T("Start now"), () => _host.Queue.MoveToFront(id))
+                    : Icon("\uE898", T("Download this one next"), () => _host.Queue.MoveToFront(id));
                 yield return Icon(SymbolRegular.Pause20, T("Pause"), () => _host.Queue.Pause(id));
                 break;
             case JobState.Running:
@@ -136,7 +137,7 @@ internal sealed class JobRow : Border
             {
                 Id = Guid.NewGuid().ToString("N"), State = JobState.Waiting, Files = [], EndedAt = null, Note = "", Source = null, StartAt = _host.StartAt, AddedAt = DateTimeOffset.UtcNow,
             }]));
-            if (_job is { Choice: { AudioOnly: false, OnlySubtitles: false }, ListItem: null, Source: null }) yield return MenuLine("Get the subtitles", () => _host.Queue.Add([_job with
+            if (_job is { Choice: { AudioOnly: false, OnlySubtitles: false }, Source: null }) yield return MenuLine("Get the subtitles", () => _host.Queue.Add([_job with
             {
                 Id = Guid.NewGuid().ToString("N"), State = JobState.Waiting, Files = [], EndedAt = null, Note = "", Height = null, Pick = null, ExpectedBytes = null, AddedAt = DateTimeOffset.UtcNow, Choice = new DownloadChoice { OnlySubtitles = true },
             }]));
@@ -147,7 +148,7 @@ internal sealed class JobRow : Border
         yield return MenuLine("Copy as command, for a terminal", () => AppSystem.Copy(AsCommand.Line(_job, _host.Settings.RealFolder)));
         if (there is null) yield break;
         yield return null;
-        yield return MenuLine("Delete the file", () =>
+        yield return MenuLine(OperatingSystem.IsWindows() ? "Move the file to the Recycle Bin" : "Move the file to the Trash", () =>
         {
             if (AppSystem.ToTrash(_job.Files.Where(File.Exists))) _host.Queue.Remove(_job.Id);
         });
@@ -174,7 +175,7 @@ internal sealed class JobRow : Border
                 _status.Text = (_job.StartAt is { } at && _wasLater ? T("Starts at {0}", Clock.Say(at)) : T("Waiting")) + " · " + About();
                 break;
             case JobState.Paused:
-                _status.Text = T("Paused") + " · " + About();
+                _status.Text = T("Paused") + (_host.Queue.Progress(_job.Id)?.Share is > 0 and var share ? " · " + share.ToString("P0", OddSnap.Services.LocalizationService.CurrentCulture) : "") + " · " + About();
                 break;
             case JobState.Done when !_fileWasThere:
                 _status.Text = T("The file was moved or deleted");

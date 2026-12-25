@@ -26,9 +26,93 @@ public class WindowLookTests
         var window = scenes.Open(name, Wait);
         Wait();
         AppThread.PutSidebarToTheEdges(window);
+        Scenes.ShowTheirFolder(window);
+        AppThread.Settle();
         AppThread.Save(window, $"{(mac ? "mac" : "linux")}-{(dark ? "dark" : "light")}-{name}");
         Assert.True(window.IsVisible);
         Assert.InRange(window.ActualWidth, 40, 1920);
+        window.Close();
+        AppThread.Settle();
+    });
+
+    /// <summary>The answer is there at once here, as it is for a link that was pasted a moment before.</summary>
+    [Fact]
+    public void ACardGoesWhenItsVideoIsInTheList() => AppThread.Run(() =>
+    {
+        AppThread.UseLook(mac: true, dark: true);
+        using var scenes = new Scenes(AppThread.DataFolder, Path.Combine(AppContext.BaseDirectory, "Pictures"));
+        var window = (OddDownloader.UI.MainWindow)scenes.Open("Empty", Wait);
+        window.AddText(Scenes.Elephants, typed: false);
+        Wait();
+        Assert.Single(scenes.Host.Queue.Jobs);
+        Assert.Empty(Scenes.Find<OddDownloader.UI.LinkCard>(window));
+        window.AddText(string.Join('\n', Enumerable.Range(1, 9).Select(n => "https://videos.example/" + n)), typed: false);
+        Wait();
+        Assert.Empty(Scenes.Find<OddDownloader.UI.LinkCard>(window));
+        window.Close();
+        AppThread.Settle();
+    });
+
+    /// <summary>Who closes the window too early finds the link again, with what was chosen for it.</summary>
+    [Fact]
+    public void ALinkIsNotLostWhenTheWindowCloses() => AppThread.Run(() =>
+    {
+        AppThread.UseLook(mac: true, dark: true);
+        using var scenes = new Scenes(AppThread.DataFolder, Path.Combine(AppContext.BaseDirectory, "Pictures"));
+        scenes.Slow = new();
+        var window = (OddDownloader.UI.MainWindow)scenes.Open("Empty", Wait);
+        window.BringBackLinks();
+        scenes.Host.Settings.Change(s => s.AudioOnly = true);
+        window.AddText(Scenes.Elephants, typed: false);
+        // The same one again is not a second one, but another kind of file is.
+        window.AddText(Scenes.Elephants, typed: false);
+        scenes.Host.Settings.Change(s => s.Audio = OddDownloader.Engine.Media.AudioKind.Flac);
+        window.AddText(Scenes.Elephants, typed: false);
+        window.AddText(string.Join('\n', Enumerable.Range(1, 9).Select(n => "https://videos.example/" + n)), typed: false);
+        Wait();
+        Assert.True(window.IsLooking);
+        Assert.Empty(scenes.Host.Queue.Jobs);
+        window.Close();
+        Wait();
+        Assert.Equal(11, scenes.Host.OpenLinks.Load().Count);
+
+        // What the page says by then is for other links.
+        scenes.Host.Settings.Change(s => s.AudioOnly = false);
+        window = new OddDownloader.UI.MainWindow(scenes.Host) { ShowActivated = false };
+        window.Show();
+        window.BringBackLinks();
+        scenes.Slow.SetResult();
+        for (var i = 0; i < 20 && window.IsLooking; i++) Wait();
+        Wait();
+        Assert.Equal(11, scenes.Host.Queue.Jobs.Count);
+        Assert.All(scenes.Host.Queue.Jobs, j => Assert.True(j.Choice.AudioOnly));
+        Assert.Contains(scenes.Host.Queue.Jobs, j => j.Choice.Audio == OddDownloader.Engine.Media.AudioKind.Mp3);
+        Assert.Empty(scenes.Host.OpenLinks.Load());
+
+        // One that did not work stays until somebody takes it away.
+        window.AddText(Scenes.Gone, typed: false);
+        Wait();
+        Assert.Equal(OddDownloader.Engine.YtDlp.FailureKind.Removed, Assert.Single(scenes.Host.OpenLinks.Load()).Problem?.Kind);
+        window.Close();
+        AppThread.Settle();
+    });
+
+    /// <summary>A list that is followed is on the page for files at once, and can be stopped there.</summary>
+    [Fact]
+    public void AFollowedListIsOnThePageAtOnce() => AppThread.Run(() =>
+    {
+        AppThread.UseLook(mac: false, dark: true);
+        using var scenes = new Scenes(AppThread.DataFolder, Path.Combine(AppContext.BaseDirectory, "Pictures"));
+        var window = (OddDownloader.UI.MainWindow)scenes.Open("Files", Wait);
+        bool Offered() => Scenes.Find<Wpf.Ui.Controls.Button>(window).Single(b => b.Content as string == "Look now").IsEnabled;
+        Assert.False(Offered());
+        var list = scenes.Host.Fetcher.LookUpAsync(Scenes.Films, true, scenes.Host.Queue.Options, CancellationToken.None).GetAwaiter().GetResult();
+        scenes.Host.Following.Add(list, new(), scenes.Host.Settings.RealFolder);
+        Wait();
+        Assert.True(Offered());
+        scenes.Host.Following.Remove(scenes.Host.Following.All[0].Id);
+        Wait();
+        Assert.False(Offered());
         window.Close();
         AppThread.Settle();
     });

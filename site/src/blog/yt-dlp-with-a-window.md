@@ -23,7 +23,7 @@ A small installer doesn't tell the whole story. OddDownloader and Open Video Dow
 
 ## OddDownloader
 
-Paste a link, choose, download. It takes files that play everywhere unless you ask for more, and keeps its list when you restart. If something goes wrong, it says why in plain words. It's new, so fewer people have tried it than the others. And it's only in English so far.
+Choose once, then paste links, and each one downloads. It takes files that play everywhere unless you ask for more, and keeps its list when you restart. It can search, follow a channel, and leave out sponsor parts. If something goes wrong, it says why in plain words. It's new, so fewer people have tried it than the others. And it's only in English so far.
 
 ![The list of downloads in OddDownloader](queue)
 
@@ -51,7 +51,7 @@ Only for Linux, and as simple as it gets: a link, video or sound, a size.
 
 - You want simple, on any system: OddDownloader, or Open Video Downloader.
 - You want many options: Parabolic or Media Downloader.
-- You want to search inside the app: ytDownloader.
+- You want to search inside the app: OddDownloader or ytDownloader.
 - You use Linux and need very little: Video Downloader.
 
 If a site doesn't work in one of them, it probably doesn't in the others, until yt-dlp is fixed. So choose the one you like to look at, and [update it when something fails](/blog/why-video-downloads-fail/).

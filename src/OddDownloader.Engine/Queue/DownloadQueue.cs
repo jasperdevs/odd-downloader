@@ -116,7 +116,7 @@ public sealed class DownloadQueue : IDisposable
         Link = from?.Link ?? "",
         MediaId = from?.MediaId ?? "",
         Site = from?.Site ?? "",
-        Title = Path.GetFileNameWithoutExtension(file),
+        Title = from is { Title.Length: > 0 } ? from.Title : Path.GetFileNameWithoutExtension(file),
         Picture = from?.Picture,
         Seconds = from?.Seconds,
         Choice = choice,
@@ -369,8 +369,9 @@ public sealed class DownloadQueue : IDisposable
         lock (_lock)
         {
             _running.Remove(job.Id);
-            _progress.Remove(job.Id);
             var paused = _pausing.Remove(job.Id);
+            // How far a paused one came is still worth knowing.
+            if (!paused || ended is not null) _progress.Remove(job.Id);
             var at = _jobs.FindIndex(j => j.Id == job.Id);
             removed = at < 0;
             // Paused and set going again before it had stopped: its state is already what it should be.

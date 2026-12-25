@@ -8,6 +8,6 @@
 - **Follow:** new videos of a playlist or a channel come by themselves.
 - **Copied links:** turn it on, and links you copy anywhere come in by themselves.
 - **Convert:** make another format from a finished file.
-- **Your way:** presets, names by a pattern, a time to start, sponsor parts left out, and your own options for yt-dlp.
+- **Your way:** presets, names by a pattern, a time to start, and your own options for yt-dlp. Sponsor parts can be cut out.
 - **Goes on where it stopped:** pause, resume, and restart whenever you like.
 - **In a terminal:** type `odddownloader` and a link. It does all the window does, also in scripts.

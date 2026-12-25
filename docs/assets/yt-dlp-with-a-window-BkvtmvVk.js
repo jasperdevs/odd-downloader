@@ -55,7 +55,7 @@ const e={html:`<p>yt-dlp downloads from more than a thousand sites, but it lives
 </tbody></table></div>
 <p>A small installer doesn&#39;t tell the whole story. OddDownloader and Open Video Downloader get their helpers after installing. For OddDownloader, that is up to 170 MB. Parabolic brings them along.</p>
 <h2 id="odddownloader">OddDownloader</h2>
-<p>Paste a link, choose, download. It takes files that play everywhere unless you ask for more, and keeps its list when you restart. If something goes wrong, it says why in plain words. It&#39;s new, so fewer people have tried it than the others. And it&#39;s only in English so far.</p>
+<p>Choose once, then paste links, and each one downloads. It takes files that play everywhere unless you ask for more, and keeps its list when you restart. It can search, follow a channel, and leave out sponsor parts. If something goes wrong, it says why in plain words. It&#39;s new, so fewer people have tried it than the others. And it&#39;s only in English so far.</p>
 <p><picture><source media="(prefers-reduced-motion: reduce)" srcset="/odd-downloader/assets/site/queue-still.webp" /><img src="/odd-downloader/assets/site/queue.webp" alt="The list of downloads in OddDownloader" width="1200" height="800" loading="lazy" decoding="async" /></picture></p>
 <h2 id="parabolic">Parabolic</h2>
 <p>A good-looking app with many options, from cropping covers to SponsorBlock. It&#39;s at home on Linux with GNOME, and exists for Windows and Mac too. The newest version is from May 2026, and its maker says a new one is being written.</p>
@@ -71,7 +71,7 @@ const e={html:`<p>yt-dlp downloads from more than a thousand sites, but it lives
 <ul>
 <li>You want simple, on any system: OddDownloader, or Open Video Downloader.</li>
 <li>You want many options: Parabolic or Media Downloader.</li>
-<li>You want to search inside the app: ytDownloader.</li>
+<li>You want to search inside the app: OddDownloader or ytDownloader.</li>
 <li>You use Linux and need very little: Video Downloader.</li>
 </ul>
 <p>If a site doesn&#39;t work in one of them, it probably doesn&#39;t in the others, until yt-dlp is fixed. So choose the one you like to look at, and <a href="/odd-downloader/blog/why-video-downloads-fail/">update it when something fails</a>.</p>

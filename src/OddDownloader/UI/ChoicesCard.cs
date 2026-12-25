@@ -47,10 +47,11 @@ internal sealed class ChoicesCard : Border
         _moreButton = Icon("\uE712", T("Presets, and when to start"), () => ShowMore(_more.Visibility != Visibility.Visible));
         _moreButton.VerticalAlignment = VerticalAlignment.Top;
         _moreButton.Margin = new Thickness(0, 6, 0, 0);
-        var top = new DockPanel();
-        DockPanel.SetDock(_moreButton, Dock.Right);
-        top.Children.Add(_moreButton);
+        // A grid, so that the button comes last with the Tab key too.
+        var top = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } } };
+        Grid.SetColumn(_moreButton, 1);
         top.Children.Add(_line);
+        top.Children.Add(_moreButton);
         BuildMore();
         Child = new StackPanel { Children = { top, _more } };
         Refresh();
@@ -149,16 +150,20 @@ internal sealed class ChoicesCard : Border
 
         _start = new ComboBox { MinWidth = 120 };
         Fill(_start, false, [(T("At once"), false), (T("At a time"), true)]);
-        _time = new Wpf.Ui.Controls.TextBox { Width = 88, Height = Sizes.ControlHeight, PlaceholderText = Clock.Say(DateTimeOffset.Now.Date.AddHours(23)), ClearButtonEnabled = false, MaxLength = 8, Margin = new Thickness(8, 0, 0, 0), Visibility = Visibility.Collapsed };
+        _time = new Wpf.Ui.Controls.TextBox { Width = 88, Height = Sizes.ControlHeight, Text = Clock.Late, PlaceholderText = Clock.Late, ClearButtonEnabled = false, MaxLength = 8, Margin = new Thickness(8, 0, 0, 0), Visibility = Visibility.Collapsed };
         AutomationProperties.SetName(_time, T("Time"));
         _start.SelectionChanged += (_, _) =>
         {
             var later = _start.SelectedIndex == 1;
             _time.Visibility = later ? Visibility.Visible : Visibility.Collapsed;
-            if (later) _time.Focus();
             TimeChanged();
+            if (!later) return;
+            _time.Focus();
+            _time.SelectAll();
         };
         _time.TextChanged += (_, _) => TimeChanged();
+        // What is no time does not stay, so that nobody thinks it counts.
+        _time.LostFocus += (_, _) => { if (Clock.Next(_time.Text) is null) _time.Text = _lastTime; };
         var start = Named("Start", _start);
         start.Children.Add(_time);
         line.Children.Add(start);
@@ -190,18 +195,23 @@ internal sealed class ChoicesCard : Border
         _more.Children.Add(_startNote);
     }
 
+    private string _lastTime = Clock.Late;
+
     private void TimeChanged()
     {
         var later = _start!.SelectedIndex == 1;
-        _host.StartAt = later ? Clock.Next(_time!.Text) : null;
-        _startNote.Text = !later ? "" : _host.StartAt is { } at ? T("New downloads wait until {0}. OddDownloader has to be open then.", Clock.Say(at))
-            : _time!.Text.Trim().Length == 0 ? T("Write a time, such as {0}.", _time.PlaceholderText) : T("This is not a time. Write one such as {0}.", _time.PlaceholderText);
+        var good = Clock.Next(_time!.Text) is not null;
+        if (good) _lastTime = _time.Text;
+        // While something else is written, the last good time goes on counting.
+        _host.StartAt = later ? Clock.Next(_lastTime) : null;
+        _startNote.Text = !later || _host.StartAt is not { } at ? "" : good ? T("New downloads wait until {0}. OddDownloader has to be open then.", Clock.Say(at))
+            : T("Write a time, such as {0}. Until then, new downloads wait until {1}.", Clock.Late, Clock.Say(at));
         _startNote.Visibility = later ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>The time has come, so the next ones start at once again.</summary>
     public void Tick()
     {
-        if (_start?.SelectedIndex == 1 && _host.StartAt is null && Clock.Next(_time!.Text) is not null) _start.SelectedIndex = 0;
+        if (_start?.SelectedIndex == 1 && _host.StartAt is null) _start.SelectedIndex = 0;
     }
 }

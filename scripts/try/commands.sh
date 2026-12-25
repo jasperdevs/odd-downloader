@@ -29,6 +29,11 @@ code 0 "$video" --dry-run --json; has '"alreadyThere":false' "$files/out.txt"
 code 0 "$video" -o "$files/b" --quiet -- --remux-video mkv; has '\.mkv' "$files/out.txt"
 code 2 "$video" -- --exec calc; code 2 "$video" -- --proxy x
 
+echo "== Every kind of file"
+for kind in mkv webm; do code 0 "$video" --format $kind --quality 360 -o "$files/kinds" --names "{site}/{title} $kind" --quiet; [ -s "$(tr -d '\r' < "$files/out.txt")" ]; has "\.$kind" "$files/out.txt"; done
+for kind in m4a opus flac wav; do code 0 convert "$file" --to $kind -o "$files/kinds" --quiet; [ -s "$(tr -d '\r' < "$files/out.txt")" ]; done
+code 1 "$video" --only-subtitles -o "$files/kinds"; code 2 "$video" --only-subtitles --audio mp3; code 2 convert "$file" --to exe
+
 echo "== Pipes, two at once, with JSON"
 (printf 'some text\n%s\nhttps://media.w3.org/nothing/there.mp4\n' "$video" | "$odd" - --json -o "$files/pipe" > "$files/pipe.txt" 2> "$files/pipe-err.txt" || echo $? > "$files/pipe-code.txt") & one=$!
 "$odd" "$other" --audio mp3 -o - --quiet < /dev/null > "$files/piped.mp3"
@@ -41,7 +46,8 @@ code 0 queue
 code 0 add "$video" "$other" --quality 360 --again; code 0 queue --json; has '"state":"waiting"' "$files/out.txt"
 code 0 pause 1; has paused "$files/out.txt"; code 0 resume 1; code 0 first 2; code 1 pause 9
 code 3 remove 1; code 0 remove 1 --dry-run; code 0 remove 1 2 --yes; code 0 queue; [ ! -s "$files/out.txt" ]
-code 0 clear; code 0 forget
+code 0 add "$video" --at 23:30 --again; code 0 queue --json; has '"startsAt":' "$files/out.txt"; code 0 remove 1 --yes
+code 0 clear; code 0 forget; code 0 presets; code 0 follow
 
 echo "== Settings, helpers, log"
 code 0 settings --json; has '"at-once"' "$files/out.txt"

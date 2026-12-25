@@ -1,6 +1,6 @@
 # OddDownloader
 
-> OddDownloader is a free, open-source video and audio downloader for Windows 10 and 11, macOS, and Linux. Paste a link, choose what you want, and get a file that plays everywhere. It works with more than a thousand sites. It is a window and a command line around yt-dlp, with FFmpeg and Deno, which it downloads, checks, and keeps up to date. It is made by the maker of OddSnap, and does not get around copy protection or paywalls.
+> OddDownloader is a free, open-source video and audio downloader for Windows 10 and 11, macOS, and Linux. Paste a link, and the video is on its way, in the quality you chose. It works with more than a thousand sites. It is a window and a command line around yt-dlp, with FFmpeg and Deno, which it downloads, checks, and keeps up to date. It is made by the maker of OddSnap, and does not get around copy protection or paywalls.
 
 - [Website](https://jasperdevs.github.io/odd-downloader/)
 - [Downloads and what changed](https://jasperdevs.github.io/odd-downloader/downloads/)
@@ -11,15 +11,16 @@
 
 ## Features
 
-- **The size you want**: See the sizes a video really has and how large the file will be, before you download it.
-- **Only the sound**: Music, talks, and podcasts as MP3, as M4A, or exactly as the site has it.
+- **The size you want**: Choose the quality and the format before you paste. If a video does not have that size, OddDownloader says so and takes the closest.
+- **Only the sound**: Music, talks, and podcasts as MP3, M4A, Opus, FLAC, WAV, or exactly as the site has it.
 - **Only a part**: Type from when to when, or tick the chapters you want. Only that part is downloaded.
-- **Whole playlists**: See everything in a playlist, channel, or post, and pick what you want.
-- **Many links at once**: Copy as many links as you like and paste them together. One choice goes for all.
+- **Whole playlists**: See everything in a playlist or a channel, and pick what you want. New videos can come by themselves from then on.
+- **Many links at once**: Paste as many links as you like. One choice goes for all, and what didn't work is there to try again.
+- **Search**: No link yet? Type some words, and pick from what YouTube or SoundCloud finds.
 - **Pause and go on**: Pause, change the order, or restart your computer. Every download goes on where it stopped.
 - **Errors you can understand**: If something doesn't work, you read why and what you can do. The technical part is one click away.
 - **Nothing twice**: OddDownloader knows what you have, leaves it out, and never writes over a file.
-- **Everything in the file**: Title, cover, chapters, and subtitles go into the file, so your player shows them.
+- **Everything in the file**: Title, cover, chapters, and subtitles go into the file. Choose how files are named, and what happens to sponsor parts.
 - **Keeps up with the sites**: Sites change all the time. yt-dlp is updated by itself, checked before it is used, and you can go back.
 - **Your pace**: Choose how many run at the same time, and leave some speed for the rest of your home.
 - **Commands**: Type odddownloader and a link. It does all the window does, also in scripts.
@@ -74,7 +75,7 @@ With the sites yt-dlp knows, which are more than a thousand. All of them are tre
 
 ### Why does it download something first?
 
-OddDownloader is a window around three free programs: yt-dlp, FFmpeg, and Deno. The first knows the sites. The second joins picture and sound. The third runs the small scripts some sites need. They come from their makers on the first start, up to 170 MB. Each file is checked before it is used.
+OddDownloader is a window around three free programs: yt-dlp, FFmpeg, and Deno. The first knows the sites. The second joins picture and sound. The third runs the small scripts some sites need. They come from their makers with your first download, up to 170 MB. Each file is checked before it is used.
 
 ### Am I allowed to download a video?
 
@@ -86,7 +87,7 @@ In your Downloads folder, unless you pick another one in settings. A playlist ge
 
 ### Which files do I get?
 
-MP4 with H.264 and AAC when the site has it, because nearly everything plays that. Larger sizes are often only there in newer formats, and then OddDownloader says so before you download. Sound comes as MP3, as M4A, or exactly as the site has it.
+MP4 with H.264 and AAC when the site has it, because nearly everything plays that. You can also choose MKV or WebM, and a size up to the largest the site has. Sound comes as MP3, M4A, Opus, FLAC, WAV, or exactly as the site has it.
 
 ### Can it download a whole playlist?
 

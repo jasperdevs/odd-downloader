@@ -10,7 +10,7 @@ The talk you need is 12 minutes long, and the recording of the day is seven hour
 
 ## By time
 
-1. Paste the link into [OddDownloader](/downloads/).
+1. Open [OddDownloader](/downloads/), turn off **Auto**, and paste the link.
 2. Choose **Only a part**.
 3. Type when it starts and when it ends, such as 1:20:00 and 1:32:30.
 4. Press **Download**.

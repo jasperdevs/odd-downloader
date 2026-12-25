@@ -1,18 +1,19 @@
 import { PageHeader } from "../components/Page";
 import { language, linked, t, type Key } from "../i18n";
 
-const updatedAt = new Date(2026, 11, 24);
+const updatedAt = new Date(2026, 11, 25);
 
 // Each section's paragraphs. The one about IP addresses has a list in the middle, and the contact one a link.
 const sections: [Key, Key[]][] = [
   ["pv.collect.t", ["pv.collect.1", "pv.collect.2"]],
   ["pv.files.t", ["pv.files.1", "pv.files.2", "pv.files.3"]],
   ["pv.inside.t", ["pv.inside.1"]],
+  ["pv.copied.t", ["pv.copied.1"]],
   ["pv.signin.t", ["pv.signin.1"]],
   ["pv.updates.t", ["pv.updates.1", "pv.updates.2"]],
 ];
 
-const servers: Key[] = ["pv.third.s1", "pv.third.s2", "pv.third.s3", "pv.third.s4"];
+const servers: Key[] = ["pv.third.s1", "pv.third.s2", "pv.third.s3", "pv.third.s4", "pv.third.s5", "pv.third.s6"];
 
 const closing: [Key, Key][] = [
   ["pv.children.t", "pv.children.1"],

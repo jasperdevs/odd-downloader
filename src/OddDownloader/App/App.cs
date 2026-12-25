@@ -202,6 +202,7 @@ public partial class App : Application
     private void Begin()
     {
         ShowWindow();
+        _window!.BringBackLinks();
         // On Windows setup does this. The others have no setup.
         if (!OperatingSystem.IsWindows() && !TerminalCommand.IsOn)
             TerminalCommand.SetUnlessOff(AppFolders.Data);
@@ -249,7 +250,7 @@ public partial class App : Application
             _window = new MainWindow(_host!);
             _window.Closing += (_, e) =>
             {
-                if (_quitting || !_host!.Settings.KeepRunning || !_host.Queue.IsBusy)
+                if (_quitting || !_host!.Settings.KeepRunning || !_host.Queue.IsBusy && !_window.IsLooking)
                     return;
                 e.Cancel = true;
                 _window.Hide();
@@ -259,6 +260,7 @@ public partial class App : Application
                     Pause = () => { if (_host.Queue.IsBusy) _host.Queue.PauseAll(); else _host.Queue.ResumeAll(); },
                 };
             };
+            _window.Looked += QuitWhenOver;
             _window.Closed += (_, _) =>
             {
                 _window = null;
@@ -292,11 +294,16 @@ public partial class App : Application
         bool hidden = _window is not { IsVisible: true };
         if (_host!.Settings.TellWhenDone && (hidden || _window is { IsActive: false }))
             DoneToast.Tell(_host, job, ShowWindow);
-        if (!hidden || _host.Queue.IsBusy)
+        QuitWhenOver();
+    }
+
+    private async void QuitWhenOver()
+    {
+        if (_quitting || _tray is null || _host!.Queue.IsBusy)
             return;
         // Nobody sees it, and there is nothing left to do. The message can still be clicked for a while.
         await Task.Delay(TimeSpan.FromSeconds(12));
-        if (_window is not { IsVisible: true } && !_host.Queue.IsBusy && _host.Queue.Jobs.All(j => j.State != JobState.Paused))
+        if (_window is { IsVisible: false, IsLooking: false } && !_host.Queue.IsBusy && _host.Queue.Jobs.All(j => j.State != JobState.Paused))
             Quit();
     }
 

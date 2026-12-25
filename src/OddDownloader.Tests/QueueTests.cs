@@ -179,6 +179,7 @@ public sealed class QueueTests : IDisposable
             var part = Path.Combine(Work(args), "x.part");
             if (second) { Assert.True(File.Exists(part)); return Deliver(args, say); }
             File.WriteAllText(part, "half");
+            say?.Invoke("ODD-LOAD\tdownloading\t50\t100\tNA\t10\t5\tNA\tNA");
             _gate.Release();
             await Task.Delay(Timeout.Infinite, stop);
             throw new InvalidOperationException();
@@ -187,8 +188,9 @@ public sealed class QueueTests : IDisposable
         queue.Add([job]);
         await _gate.WaitAsync(TestContext.Current.CancellationToken);
         queue.Pause(job.Id);
-        await Until(() => queue.Progress(job.Id) is null);
-        Assert.Equal(JobState.Paused, queue.Jobs[0].State);
+        await Until(() => queue.Jobs[0].State == JobState.Paused);
+        // How far it was can still be seen.
+        Assert.InRange(queue.Progress(job.Id)?.Share ?? 0, 0.1, 0.9);
         second = true;
         Assert.Equal(JobState.Done, (await UntilEnded(queue, 1, () => queue.Resume(job.Id)))[0].State);
     }
@@ -378,6 +380,31 @@ public sealed class QueueTests : IDisposable
     }
 
     [Fact]
+    public async Task ASiteThatSaysLittleIsNotGuessedAt()
+    {
+        const string small = """{"streams":[{"codec_type":"video","codec_name":"h264","width":854,"height":480}]}""";
+        var runner = new FakeRunner((program, args, say, _) => Task.FromResult(program.Contains("ffprobe") ? FakeRunner.Good(small) : Deliver(args, say))) { SeesProbes = true };
+        var queue = Queue(runner);
+        queue.Options = queue.Options with { Names = "{date} {title}" };
+        var ended = Assert.Single(await UntilEnded(queue, 1, () => queue.Add([queue.MakeJob(Video(), new DownloadChoice { MaxHeight = 720 }, null)])));
+        Assert.Equal((JobState.Done, 480), (ended.State, ended.Height));
+        Assert.Contains("no date", ended.Note);
+        Assert.Equal("Film 1.mp4", Path.GetFileName(ended.Files[0]));
+    }
+
+    [Fact]
+    public void LinksThatWereNotLookedAtYetAreKept()
+    {
+        var links = new OpenLinks(Data);
+        Assert.Empty(links.Load());
+        links.Save([new OpenLink { Link = "https://a.example/1", Choice = new DownloadChoice { AudioOnly = true, Audio = AudioKind.Flac } }, new OpenLink { Link = "https://a.example/2", Problem = new Failure(FailureKind.Removed, Remedy.None, "gone") }]);
+        var back = new OpenLinks(Data).Load();
+        Assert.Equal((AudioKind.Flac, null, FailureKind.Removed), (back[0].Choice!.Audio, back[0].Problem, back[1].Problem!.Kind));
+        File.WriteAllText(Path.Combine(Data, "links.json"), "{ half");
+        Assert.Empty(new OpenLinks(Data).Load());
+    }
+
+    [Fact]
     public async Task WhatStartsLaterWaitsAndCanStartNow()
     {
         var queue = Queue(new FakeRunner((_, args, say, _) => Task.FromResult(Deliver(args, say))));
@@ -386,6 +413,7 @@ public sealed class QueueTests : IDisposable
         var ended = await UntilEnded(queue, 2, () => queue.Add([later, soon, queue.MakeJob(Video(3), new DownloadChoice(), null)]));
         Assert.DoesNotContain(ended, j => j.Link == later.Link);
         var waiting = Assert.Single(queue.Jobs, j => j.State == JobState.Waiting);
+        Assert.Equal(later.StartAt, QueueControl.Do(queue, new QueueRequest(QueueControl.Show, [])).Rows.Single(r => r.Id == waiting.Id).StartsAt);
         await UntilEnded(queue, 1, () => queue.MoveToFront(waiting.Id));
         Assert.All(queue.Jobs, j => Assert.Equal(JobState.Done, j.State));
     }

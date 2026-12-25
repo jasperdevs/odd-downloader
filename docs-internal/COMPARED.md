@@ -43,10 +43,11 @@ Read on 2026-12-25 from the pages, the sources, and the reports of [4K Video Dow
 | Playlist backwards, or as an .m3u file | Parabolic, 4K | Players sort by the numbers in the names |
 | The whole channel, starting from one video | 4K | Pasting the address of the channel does it |
 | Log in to a site inside the app | 4K | We never see passwords. The sign-in of the browser can be used |
+| A light or dark of its own | Parabolic, ytDownloader | It goes by the system, as everything in OddSuite does |
 | Other languages than English | All three | The texts are ready to be translated. A machine's words that nobody here can check would be worse than plain English |
 
 ## Where they are still better
 
 - 4K and Parabolic speak many languages.
-- 4K shows larger pictures when choosing from a playlist, and it opens a site's own page to look around in.
+- 4K shows the pictures of a playlist larger, and it opens a site's own page to look around in.
 - Parabolic is in the Linux stores, and OddDownloader is not. It is also not signed yet, so Windows and macOS ask before they open it.

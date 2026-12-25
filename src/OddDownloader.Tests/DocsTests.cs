@@ -37,7 +37,7 @@ public sealed partial class DocsTests
         (typeof(QueueRow), "`queue`, `add`, `pause`, `resume`, `first`, `remove`, `clear`: one line for each download", new()
         {
             ["number"] = "Its place in the list", ["id"] = "Its name, which stays the same when others go. Every command takes it instead of the number", ["state"] = "`waiting`, `running`, `paused`, `done`, or `problem`", ["title"] = "The title", ["link"] = "The page", ["folder"] = "Where it goes",
-            ["progress"] = "From 0 to 1, while it runs", ["bytesPerSecond"] = "How fast it is", ["secondsLeft"] = "How long it still takes", ["files"] = "The whole paths, when it is done", ["error"] = "A short word", ["message"] = "The same as a sentence",
+            ["startsAt"] = "Only while it waits for a time", ["progress"] = "From 0 to 1, while it runs", ["bytesPerSecond"] = "How fast it is", ["secondsLeft"] = "How long it still takes", ["files"] = "The whole paths, when it is done", ["error"] = "A short word", ["message"] = "The same as a sentence",
         }),
         (typeof(SettingRow), "`settings`: one line for each setting", new() { ["name"] = "What you type", ["value"] = "What it is now", ["title"] = "What the window calls it", ["values"] = "What it can be" }),
         (typeof(PartRow), "`update`, `helpers`, `go-back`: one line for the app and each helper", new() { ["name"] = "`OddDownloader`, `yt-dlp`, `FFmpeg`, or `Deno`", ["version"] = "The one that is here", ["before"] = "The one before it", ["newest"] = "The newest there is", ["isNew"] = "`true` when it was just updated" }),

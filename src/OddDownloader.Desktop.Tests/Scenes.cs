@@ -28,6 +28,9 @@ internal sealed class Scenes : IDisposable
 
     internal Downloader Host => _host;
 
+    /// <summary>While this is there, every question about a link waits for it.</summary>
+    internal TaskCompletionSource? Slow { get; set; }
+
     /// <param name="download">Plays yt-dlp while something downloads. Without it, everything stays at 42 %.</param>
     public Scenes(string folder, string pictures, Func<IReadOnlyList<string>, Action<string>?, CancellationToken, Task<RunResult>>? download = null)
     {
@@ -54,7 +57,7 @@ internal sealed class Scenes : IDisposable
 #endif
         var settings = Preferences.Load(_folder);
         settings.Change(s => (s.Folder, s.MaxHeight) = (Path.Combine(_folder, "Downloads"), 1080));
-        _host = new Downloader(_folder, settings, new FakeWeb(), new FakeRunner((program, args, say, stop) => download is not null && args.Contains("--paths") ? download(args, say, stop) : AnswerAsync(program, args, say, stop)));
+        _host = new Downloader(_folder, settings, new FakeWeb(), new FakeRunner((program, args, say, stop) => download is not null && args.Contains("--paths") ? download(args, say, stop) : SlowlyAsync(program, args, say, stop)));
         Directory.CreateDirectory(settings.Folder);
     }
 
@@ -75,7 +78,7 @@ internal sealed class Scenes : IDisposable
         }
         : new
         {
-            _type = "video", id = "elephants-dream", title = "Elephants Dream", uploader = "Blender Studio", duration = 654, extractor_key = "Example", webpage_url = Elephants, thumbnail = Picture("machine"),
+            _type = "video", id = link[(link.LastIndexOf('/') + 1)..], title = "Elephants Dream", uploader = "Blender Studio", duration = 654, extractor_key = "Example", webpage_url = link, thumbnail = Picture("machine"),
             chapters = new[] { new { title = "The machine", start_time = 0, end_time = 131 }, new { title = "The telephone room", start_time = 131, end_time = 325 }, new { title = "The dancing birds", start_time = 325, end_time = 512 }, new { title = "Credits", start_time = 512, end_time = 654 } },
             formats = new[]
             {
@@ -84,6 +87,12 @@ internal sealed class Scenes : IDisposable
                 new { format_id = "251", ext = "webm", vcodec = "none", acodec = "opus", abr = 141, tbr = 141, filesize = 11_300_000, protocol = "https" },
             },
         });
+
+    private async Task<RunResult> SlowlyAsync(string program, IReadOnlyList<string> args, Action<string>? say, CancellationToken stop)
+    {
+        if (Slow is { } slow && !args.Contains("--paths")) await slow.Task.WaitAsync(stop);
+        return await AnswerAsync(program, args, say, stop);
+    }
 
     private static async Task<RunResult> AnswerAsync(string program, IReadOnlyList<string> args, Action<string>? say, CancellationToken stop)
     {
@@ -173,6 +182,13 @@ internal sealed class Scenes : IDisposable
 
         settle();
         return window;
+    }
+
+    /// <summary>The pictures of the other systems are mostly drawn on Windows, whose paths would look odd there.</summary>
+    internal static void ShowTheirFolder(DependencyObject window)
+    {
+        foreach (var text in Find<System.Windows.Controls.TextBlock>(window).Where(t => t.Text.EndsWith(@"…\Downloads", StringComparison.Ordinal)).ToList())
+            text.Text = "~/Downloads";
     }
 
     private static void Press(System.Windows.Controls.Primitives.ButtonBase button) => button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));

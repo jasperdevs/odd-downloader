@@ -15,15 +15,17 @@ import StickerPile from "../components/StickerPile";
 import Yours from "../components/Yours";
 import { featureText, highlights } from "../data/features";
 import { here, isForThisProcessor, isProgram, systemOf, systems } from "../data/systems";
+import numbers from "../data/numbers.json";
 import { blog, start, t } from "../i18n";
 
 const facts = [1, 2, 3, 4, 5, 6] as const;
 const questions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] as const;
 
-function GetButtons({ href }: { href: string }) {
+/** Without an address there is no release yet. */
+function GetButtons({ href }: { href?: string }) {
   return (
     <div className="get">
-      <a href={href} className="button primary"><DownloadIcon />{t("home.download")}</a>
+      {href ? <a href={href} className="button primary"><DownloadIcon />{t("home.download")}</a> : <button type="button" disabled className="button primary">{t("home.soon")}</button>}
       <a href="https://github.com/jasperdevs/odd-downloader" target="_blank" rel="noopener noreferrer" className="button"><GitHubIcon />GitHub</a>
     </div>
   );
@@ -33,7 +35,8 @@ export default function Home() {
   const releases = useReleases();
   // The page with the downloads is for everybody else: a Mac doesn't say which kind it is, and Linux needs a word of help.
   const installer = here === "Windows" && releases?.[0]?.assets.find((asset) => systemOf(asset.name) === here && isProgram(asset) && isForThisProcessor(asset.name));
-  const download = installer ? installer.browser_download_url : `${start}downloads/`;
+  // Until GitHub has answered, what was saved with the website says whether there is a release.
+  const download = installer ? installer.browser_download_url : (releases ? releases.length : Object.keys(numbers.newest).length) > 0 ? `${start}downloads/` : undefined;
 
   const [question, setQuestion] = useState(0);
   const list = useRef<HTMLDivElement>(null);

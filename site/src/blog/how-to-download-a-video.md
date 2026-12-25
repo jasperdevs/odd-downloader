@@ -20,8 +20,10 @@ If there is no button, a downloader can often read the page and save the video. 
 
 1. [Get OddDownloader](/downloads/) and open it.
 2. Copy the address of the video from your browser.
-3. Press **Paste**. You see the title, the length, and the sizes the video really has.
-4. Pick a size, then press **Download**.
+3. Choose the quality and the format, or leave them as they are.
+4. Press **Paste a link**. The download starts.
+
+Would you like to see the title, the length, and the sizes first? Turn off **Auto**, and OddDownloader asks before it downloads.
 
 ![Choosing the size of a video in OddDownloader](quality)
 

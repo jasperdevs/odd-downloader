@@ -618,6 +618,7 @@ With `--json` every result is one object on a line of its own. These names stay 
 | `title` | The title |
 | `link` | The page |
 | `folder` | Where it goes |
+| `startsAt` | Only while it waits for a time |
 | `progress` | From 0 to 1, while it runs |
 | `bytesPerSecond` | How fast it is |
 | `secondsLeft` | How long it still takes |

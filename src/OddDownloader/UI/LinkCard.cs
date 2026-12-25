@@ -25,8 +25,13 @@ internal sealed class LinkCard : Border
     private readonly Downloader _host;
     private readonly CancellationTokenSource _stop = new();
     private readonly StackPanel _content = new();
-    private readonly bool _auto, _quiet;
+    private readonly bool _quiet;
     private bool _wholeList;
+
+    // With Auto: what the page said when the link was given. It can say something else by the time the link is known.
+    private DownloadChoice? _asked;
+    private readonly DateTimeOffset? _askedFor;
+    private Failure? _problem;
 
     // What is chosen now. The rest is what the page says.
     private MediaInfo? _info;
@@ -46,10 +51,30 @@ internal sealed class LinkCard : Border
     {
         _host = host;
         Link = link;
-        (_auto, _wholeList, _quiet) = (auto, wholeList, quiet);
+        (_wholeList, _quiet) = (wholeList, quiet);
+        if (auto) (_asked, _askedFor) = (host.Choice, host.StartAt);
         this.Styled("SettingCard");
         Child = _content;
-        _ = LookUpAsync();
+    }
+
+    /// <summary>One that was still open when the app was closed.</summary>
+    public LinkCard(Downloader host, OpenLink before) : this(host, before.Link, wholeList: before.WholeList) =>
+        (_asked, _askedFor, _problem) = (before.Choice, before.StartAt, before.Problem);
+
+    /// <summary>For the next start, or null for one that nobody asked for. An end without a reason is a computer that went off, so that one is looked at again.</summary>
+    public OpenLink? Open => _quiet && _info is null ? null : new OpenLink { Link = Link, Choice = _asked, StartAt = _askedFor, WholeList = _wholeList, Problem = _problem is { Kind: FailureKind.Unknown, Detail: "" } ? null : _problem };
+
+    /// <summary>It is downloaded without another click when it is known.</summary>
+    public bool IsOnItsWay => _asked is not null && _info is null && _problem is null;
+
+    /// <summary>The same link, for the same kind of file.</summary>
+    public bool IsSame(string link, DownloadChoice? asked) => Link == link && (_asked is null || asked is null || Job.MakeKey("", "", link, null, _asked) == Job.MakeKey("", "", link, null, asked));
+
+    /// <summary>Only now, because what is known already ends the card at once, and somebody has to listen by then.</summary>
+    public void Start()
+    {
+        if (_problem is { } before) ShowFailure(before);
+        else _ = LookUpAsync();
     }
 
     public string Link { get; }
@@ -59,6 +84,12 @@ internal sealed class LinkCard : Border
 
     /// <summary>The person wants to see the settings about sites.</summary>
     public event Action? SitesWanted;
+
+    /// <summary>Something that is worth a line, because the card that did it is gone.</summary>
+    public event Action<string>? Told;
+
+    /// <summary>What is behind the link can be seen now, or why it can't.</summary>
+    public event Action? Known;
 
     public bool CanDownload => _download is { IsEnabled: true };
 
@@ -79,7 +110,9 @@ internal sealed class LinkCard : Border
 
     private async Task LookUpAsync()
     {
+        _problem = null;
         ShowLooking();
+        Known?.Invoke();
         try
         {
             var info = await _host.Fetcher.LookUpAsync(Link, _wholeList, _host.Queue.Options, _stop.Token);
@@ -89,12 +122,15 @@ internal sealed class LinkCard : Border
                 throw new FetchException(new Failure(FailureKind.LiveNow, Remedy.WaitUntilOver, ""));
             _info = info;
             _videos = ChoiceMaker.VideoOffers(info);
-            if (_auto && !info.IsList && !IsThere)
+            if (_asked is not null && !info.IsList && !IsThere)
             {
                 Take();
                 return;
             }
+            // From here on the person decides, and the page says how.
+            _asked = null;
             Show(info);
+            Known?.Invoke();
         }
         catch (OperationCanceledException) { }
         catch (FetchException e) { ShowFailure(e.Failure); }
@@ -129,6 +165,8 @@ internal sealed class LinkCard : Border
             Close();
             return;
         }
+        _problem = failure;
+        Known?.Invoke();
         _content.Children.Clear();
         _content.Children.Add(FailureView(failure, OneLine(Link), Close, () => _ = LookUpAsync(), () => SitesWanted?.Invoke()));
     }
@@ -223,16 +261,23 @@ internal sealed class LinkCard : Border
         words.Children.Add(Note(string.Join(" · ", about)));
 
         // The sizes that this video has. What kind of file it becomes is chosen above, for all links.
-        _quality = new System.Windows.Controls.ComboBox { MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
+        _quality = new System.Windows.Controls.ComboBox { MinWidth = 220, Margin = new Thickness(0, 8, 8, 0) };
         AutomationProperties.SetName(_quality, T("Quality"));
         _quality.SelectionChanged += (_, _) => QualityChanged();
         _sound = Note("");
-        _sound.Margin = new Thickness(0, 8, 0, 0);
+        _sound.Margin = new Thickness(0, 8, 16, 0);
+        _sound.VerticalAlignment = VerticalAlignment.Center;
+        // The main button is up here, because a list or chapters below can be longer than the window.
+        var go = new WrapPanel();
         if (!info.IsList)
         {
-            words.Children.Add(_quality);
-            words.Children.Add(_sound);
+            go.Children.Add(_quality);
+            go.Children.Add(_sound);
         }
+        _download = Do("Download", Download, main: true);
+        _download.Margin = new Thickness(0, 8, 0, 0);
+        go.Children.Add(_download);
+        words.Children.Add(go);
         _hint = Note("");
         _hint.Margin = new Thickness(0, 8, 0, 0);
         words.Children.Add(_hint);
@@ -243,16 +288,12 @@ internal sealed class LinkCard : Border
             _content.Children.Add(MakeList(info));
         else
             _follow = null;
-        var part = info is { IsList: false, Seconds: > 1 } ? MakePart(info) : null;
+        var part = info is { IsList: false, Seconds: null or > 1 } ? MakePart(info) : null;
         if (part is not null)
             _content.Children.Add(part);
 
-        // Below: the answers.
-        var answers = new DockPanel { Margin = new Thickness(0, 12, 0, 4) };
-        _download = Do("Download", Download, main: true);
-        DockPanel.SetDock(_download, Dock.Right);
-        answers.Children.Add(_download);
-        var more = new WrapPanel();
+        // Below: what is wanted less often.
+        var more = new WrapPanel { Margin = new Thickness(0, 12, 0, 4) };
         if (part is not null)
             more.Children.Add(Toggle("Only a part", part));
         if (!info.IsList && (info.SubtitleLanguages.Count > 0 || info.HasAutomaticSubtitles))
@@ -268,8 +309,8 @@ internal sealed class LinkCard : Border
             more.Children.Add(list);
         }
 
-        answers.Children.Add(more);
-        _content.Children.Add(answers);
+        if (more.Children.Count > 0)
+            _content.Children.Add(more);
         FillQuality();
         CountChosen();
     }
@@ -290,14 +331,14 @@ internal sealed class LinkCard : Border
 
     // ── Quality ──────────────────────────────────────────────────
 
-    private bool IsAudio => _info is { IsList: false } && _videos.Count == 0 && _info.Formats.Count > 0 || _host.Settings.AudioOnly && _info?.Formats.Any(f => f.HasAudio) != false;
+    private bool IsAudio => _info is { IsList: false } && _videos.Count == 0 && _info.Formats.Count > 0 || (_asked?.AudioOnly ?? _host.Settings.AudioOnly) && _info?.Formats.Any(f => f.HasAudio) != false;
 
     /// <summary>What the page says, with the size that was picked here and the part.</summary>
     private DownloadChoice Final
     {
         get
         {
-            var choice = _host.Choice with { AudioOnly = IsAudio, Part = _part };
+            var choice = (_asked ?? _host.Choice) with { AudioOnly = IsAudio, Part = _part };
             return _picked is { } height && !choice.AudioOnly ? choice with { MaxHeight = height, AnyCodec = false } : choice;
         }
     }
@@ -369,7 +410,7 @@ internal sealed class LinkCard : Border
     {
         var all = new StackPanel { Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
         var from = TimeBox(T("From"), "0:00");
-        var to = TimeBox(T("To"), Times.Say(info.Seconds!.Value));
+        var to = TimeBox(T("To"), info.Seconds is { } whole ? Times.Say(whole) : T("the end"));
         var note = Note("");
         Announce(note);
         var chapters = new List<CheckBox>();
@@ -389,12 +430,12 @@ internal sealed class LinkCard : Border
             bool wrong = from.Text.Trim().Length > 0 && start is null || to.Text.Trim().Length > 0 && end is null;
             if (wrong)
                 Say(T("Write times like 1:30 or 1:02:03."), false);
-            else if ((start ?? 0) >= (end ?? info.Seconds!.Value) || start > info.Seconds)
+            else if ((start ?? 0) >= (end ?? info.Seconds ?? double.MaxValue) || start > info.Seconds)
                 Say(T("The part has to end after it starts, and be inside the video."), false);
             else
             {
                 Say("", true);
-                SetPart(new PartChoice { Start = start is > 0 ? start : null, End = end < info.Seconds ? end : null });
+                SetPart(new PartChoice { Start = start is > 0 ? start : null, End = info.Seconds is null || end < info.Seconds ? end : null });
                 return;
             }
         }
@@ -483,6 +524,8 @@ internal sealed class LinkCard : Border
         line.Children.Add(_count);
         all.Children.Add(line);
 
+        // They tell videos apart better than names. Those of a site that has none are left out.
+        _withPictures = info.Entries.Any(e => e.Picture is not null);
         var list = new StackPanel();
         void ShowMore()
         {
@@ -495,7 +538,10 @@ internal sealed class LinkCard : Border
         }
 
         ShowMore();
-        all.Children.Add(new ScrollViewer { MaxHeight = 264, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list });
+        var view = new ScrollViewer { MaxHeight = _withPictures ? 7 * PictureRow : 264, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list };
+        view.ScrollChanged += (_, _) => LoadPictures(view.VerticalOffset + view.ViewportHeight);
+        LoadPictures(7 * PictureRow);
+        all.Children.Add(view);
         _follow = new CheckBox { Content = T("From now on, also get new videos of this list"), IsChecked = _host.Following.Has(info.Link), Margin = new Thickness(0, 8, 0, 0) };
         _follow.ToolTip = T("OddDownloader looks for them every few hours while it is open. Files shows what you follow.");
         _follow.Click += (_, _) => CountChosen();
@@ -503,9 +549,24 @@ internal sealed class LinkCard : Border
         return all;
     }
 
+    private const double PictureRow = 44;
+    private readonly Queue<Func<Task>> _pictures = [];
+    private bool _withPictures;
+    private int _loaded;
+
+    /// <summary>Only those that somebody gets to see: a list can have thousands.</summary>
+    private void LoadPictures(double down)
+    {
+        while (_pictures.Count > 0 && _loaded < down / PictureRow + 2)
+        {
+            _loaded++;
+            _ = _pictures.Dequeue()();
+        }
+    }
+
     private DockPanel MakeRow(MediaEntry entry, bool able)
     {
-        var row = new DockPanel { MinHeight = 32 };
+        var row = new DockPanel { MinHeight = _withPictures ? PictureRow : 32 };
         var side = entry.Live switch
         {
             LiveState.LiveNow => T("Live now"),
@@ -518,7 +579,18 @@ internal sealed class LinkCard : Border
         DockPanel.SetDock(time, Dock.Right);
         row.Children.Add(time);
         var name = $"{entry.Number}. {(entry.Title.Length > 0 ? entry.Title : T("Video {0}", entry.Number))}";
-        var box = new CheckBox { Content = OneLine(name), IsChecked = _chosen.Contains(entry.Number), IsEnabled = able, VerticalAlignment = VerticalAlignment.Center };
+        UIElement content = OneLine(name);
+        if (_withPictures)
+        {
+            var coming = new TaskCompletionSource<System.Windows.Media.Imaging.BitmapSource?>();
+            _pictures.Enqueue(async () => coming.TrySetResult(await _host.Pictures.GetAsync(entry.Picture, 128)));
+            var picture = Picture(64, 36, "\uE714", coming.Task);
+            picture.Margin = new Thickness(0, 0, 12, 0);
+            ((TextBlock)content).VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(picture, Dock.Left);
+            content = new DockPanel { Children = { picture, content } };
+        }
+        var box = new CheckBox { Content = content, IsChecked = _chosen.Contains(entry.Number), IsEnabled = able, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(box, name);
         box.Click += (_, _) =>
         {
@@ -569,7 +641,10 @@ internal sealed class LinkCard : Border
         {
             var jobs = _host.Queue.MakeJobs(_info, [.. _info.Entries.Where(e => _chosen.Contains(e.Number))], choice);
             if (_follow?.IsChecked == true)
+            {
+                if (!_host.Following.Has(_info.Link)) Told?.Invoke(T("You follow this list now. New videos come while OddDownloader is open. Files shows what you follow."));
                 _host.Following.Add(_info, choice, _host.Queue.MakeJobs(_info, [.. _info.Entries.Take(1)], choice)[0].Folder);
+            }
             else if (_host.Following.All.FirstOrDefault(f => f.Link == _info.Link) is { } before)
                 _host.Following.Remove(before.Id);
             _host.Add(jobs);
@@ -577,7 +652,7 @@ internal sealed class LinkCard : Border
         else
         {
             var known = choice.AudioOnly ? ChoiceMaker.AudioBytes(_info, choice) : ChoiceMaker.Expected(_videos, choice)?.Bytes;
-            _host.Add([_host.Queue.MakeJob(_info, choice, known is { } size ? (long)(size * ChoiceMaker.PartShare(_info, _part)) : null)]);
+            _host.Add([_host.Queue.MakeJob(_info, choice, known is { } size ? (long)(size * ChoiceMaker.PartShare(_info, _part)) : null)], _asked is null ? _host.StartAt : _askedFor);
         }
 
         Close();

@@ -36,8 +36,12 @@ internal sealed class FakeRunner(Func<string, IReadOnlyList<string>, Action<stri
     {
         // The Mac unpacks with its own program. Here .NET does it.
         if (program == "/usr/bin/ditto") { ZipFile.ExtractToDirectory(arguments[2], arguments[3], true); return Task.FromResult(Good()); }
+        // What is in a finished file is only asked when nobody said it. Most tests do not care.
+        if (!SeesProbes && Path.GetFileName(program).StartsWith("ffprobe", StringComparison.Ordinal)) return Task.FromResult(Good("{}"));
         return answer(program, arguments, onOutput, stop);
     }
+
+    public bool SeesProbes { get; init; }
 
     public static RunResult Good(params string[] lines) => new(0, lines, []);
     public static RunResult Bad(params string[] errors) => new(1, [], errors);

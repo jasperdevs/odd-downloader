@@ -139,7 +139,12 @@ public partial class MainWindow
         _modes.Margin = new Thickness(0, 0, 16, 0);
         row.Children.Add(_modes);
 
-        _auto = Switch(_host.Settings.Auto, on => { if (_host.Settings.Auto != on) _host.Settings.Change(s => s.Auto = on); });
+        _auto = Switch(_host.Settings.Auto, on =>
+        {
+            if (_host.Settings.Auto == on) return;
+            _host.Settings.Change(s => s.Auto = on);
+            Say(T(on ? "A link that you paste is downloaded at once now." : "You see the video first now, and download it with a click."));
+        });
         _auto.VerticalAlignment = VerticalAlignment.Center;
         _auto.ToolTip = T("A link that you paste is downloaded at once, with the choices below. Without it, you see the video first.");
         AutomationProperties.SetName(_auto, T("Auto"));
@@ -172,7 +177,7 @@ public partial class MainWindow
     private void ShowFolder()
     {
         var folder = _host.Settings.RealFolder;
-        _folderText!.Text = Words.Short(folder);
+        _folderText!.Text = _small && System.IO.Path.GetFileName(folder) is { Length: > 0 } last ? last : Words.Short(folder);
         _folder!.ToolTip = T("Files go to {0}. Click to change it.", folder);
         AutomationProperties.SetName(_folder, T("Save to {0}", folder));
     }
@@ -383,24 +388,33 @@ public partial class MainWindow
         ToTop();
     }
 
-    private void AddMany(IReadOnlyList<string> links)
+    private void AddMany(IReadOnlyList<string> links, OpenLink? before = null)
     {
         if (links.Count == 0) return;
-        var many = new ManyCard(_host, links);
+        var many = new ManyCard(_host, links, before);
+        many.Known += CardsChanged;
         many.Closed += card => { _cards.Children.Remove(card); CardsChanged(); };
         _cards.Children.Insert(0, many);
         CardsChanged();
+        many.Start();
     }
 
     private void AddCard(string link, bool auto, bool wholeList = false, bool quiet = false)
     {
-        if (_cards.Children.OfType<LinkCard>().Any(card => card.Link == link && !wholeList))
+        if (_cards.Children.OfType<LinkCard>().Any(card => !wholeList && card.IsSame(link, auto ? _host.Choice : null)))
             return;
-        var card = new LinkCard(_host, link, auto, wholeList, quiet);
+        AddCard(new LinkCard(_host, link, auto, wholeList, quiet));
+    }
+
+    private void AddCard(LinkCard card)
+    {
         card.Closed += closed => { _cards.Children.Remove(closed); CardsChanged(); };
         card.SitesWanted += () => Open("Sites");
+        card.Known += CardsChanged;
+        card.Told += Say;
         _cards.Children.Insert(0, card);
         CardsChanged();
+        card.Start();
     }
 
     internal void Search(string words)
@@ -421,9 +435,34 @@ public partial class MainWindow
             page.ScrollToTop();
     }
 
+    /// <summary>The links that were still open when the app was closed.</summary>
+    internal void BringBackLinks()
+    {
+        var before = _host.OpenLinks.Load();
+        foreach (var group in before.Where(l => l.Together).GroupBy(l => (Key: Job.MakeKey("", "", "", null, l.Choice ?? new()), l.StartAt)))
+            AddMany([.. group.Select(l => l.Link)], group.First());
+        foreach (var link in before.Where(l => !l.Together).Reverse())
+            AddCard(new LinkCard(_host, link));
+        _broughtBack = true;
+        CardsChanged();
+    }
+
+    private bool _broughtBack;
+
+    /// <summary>Links are looked at whose videos are downloaded without another click.</summary>
+    public bool IsLooking => _cards.Children.OfType<LinkCard>().Any(c => c.IsOnItsWay) || _cards.Children.OfType<ManyCard>().Any(c => c.IsOnItsWay);
+
+    /// <summary>One of those links is known now, or did not work.</summary>
+    public event Action? Looked;
+
     private void CardsChanged()
     {
-        _downloadAll!.Visibility = _cards.Children.OfType<LinkCard>().Count() > 1 ? Visibility.Visible : Visibility.Collapsed;
+        if (_isClosed) return;
+        // Not before the old ones are here again, or they would be forgotten.
+        if (_broughtBack)
+            _host.OpenLinks.Save(_cards.Children.OfType<UIElement>().SelectMany(c => c switch { LinkCard { Open: { } one } => [one], ManyCard many => many.Open, _ => Enumerable.Empty<OpenLink>() }));
+        if (!IsLooking) Looked?.Invoke();
+        _downloadAll!.Visibility = _cards.Children.OfType<LinkCard>().Count(c => c.CanDownload) > 1 ? Visibility.Visible : Visibility.Collapsed;
         Sync();
     }
 
@@ -441,6 +480,7 @@ public partial class MainWindow
     {
         _noticing.Tick += (_, _) => Notice();
         _host.Queue.Changed += AskSync;
+        _host.Following.Changed += FollowedChanged;
         _host.Fetcher.ToolLoading += HelperLoading;
         _host.Tools.Changed += HelperChanged;
         _tick.Tick += (_, _) => Tick();
@@ -474,9 +514,16 @@ public partial class MainWindow
     private void UnhookQueue()
     {
         _noticing.Stop();
+        // They are written down, and nobody waits for these any more.
+        foreach (var card in _cards.Children.OfType<UIElement>().ToList())
+        {
+            if (card is LinkCard link) link.Close();
+            else if (card is ManyCard many) many.Close();
+        }
         _host.Settings.Changed -= ChoicesChanged;
         _tick.Stop();
         _host.Queue.Changed -= AskSync;
+        _host.Following.Changed -= FollowedChanged;
         _host.Fetcher.ToolLoading -= HelperLoading;
         _host.Tools.Changed -= HelperChanged;
     }
@@ -511,9 +558,12 @@ public partial class MainWindow
         Arrange(_active, going);
         Arrange(_failed, failed);
         Arrange(_ended, shown);
+        if (over.Count > 0 && shown.Count == 0) _ended.Children.Add(Note(T("Nothing found")));
 
         bool busy = going.Any(j => j.State is JobState.Running or JobState.Waiting);
         _pauseAll!.Content = T(busy ? "Pause all" : "Resume all");
+        // Nothing is on its way when all of them wait for a time or are paused.
+        ((TextBlock)_activeHead.Children[1]).Text = T(going.Any(j => j.State == JobState.Running || j.State == JobState.Waiting && !_host.Queue.IsLater(j)) ? "Downloading" : "Waiting");
         _activeHead.Visibility = going.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _failedHead!.Visibility = failed.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _endedHead.Visibility = over.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

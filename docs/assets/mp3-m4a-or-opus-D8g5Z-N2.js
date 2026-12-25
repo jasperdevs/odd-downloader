@@ -31,9 +31,9 @@ const o={html:`<p>You want only the sound of a video, and there are three button
 <p>If the site has AAC, M4A is the original in a box that players know, so nothing is converted.</p>
 <h2 id="how-to-do-it">How to do it</h2>
 <ol>
-<li>Paste the link into <a href="/odd-downloader/downloads/">OddDownloader</a>.</li>
-<li>Choose <strong>Audio</strong>.</li>
-<li>Pick a format and press <strong>Download</strong>.</li>
+<li>Open <a href="/odd-downloader/downloads/">OddDownloader</a> and choose <strong>Audio</strong>.</li>
+<li>Pick a format.</li>
+<li>Press <strong>Paste a link</strong>.</li>
 </ol>
 <p><picture><source media="(prefers-reduced-motion: reduce)" srcset="/odd-downloader/assets/site/sound-still.webp" /><img src="/odd-downloader/assets/site/sound.webp" alt="Choosing only the sound in OddDownloader" width="1200" height="800" loading="lazy" decoding="async" /></picture></p>
 <p>The title, the author, and the picture go into the file, so your music player shows them. Do you only want one song of a long concert? You can also <a href="/odd-downloader/blog/download-part-of-a-video/">download only a part</a>.</p>

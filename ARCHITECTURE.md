@@ -29,6 +29,14 @@ Starting yt-dlp takes about half a second, and asking a large site several more.
 - One yt-dlp is started ahead when somebody comes to the window, and another one while a link is looked up. It waits where it reads its options (`--config-locations -`), and gets them as text (`ProgramRunner`). After a minute without work it ends, because it takes 60 MB. It also ends when the app does, however that happens.
 - A download gets what yt-dlp said about the link a moment before (`--load-info-json`, `Answers`), so the site is not asked again. That is only in memory for five minutes, never with a sign-in, and only a moment in the work folder. When it does not work, the download asks the site as usual.
 
+## The first page
+
+`ChoicesCard` writes what is chosen into the settings, and `Preferences.ToChoice` makes the `DownloadChoice` of every new link from them. So the page, a preset, a followed list, and the command line all choose the same way.
+
+With Auto, a `LinkCard` keeps the choices from the moment the link came in, goes away as soon as it knows the video, and the download is in the list. `OpenLinks` writes down every link until then, so closing the window loses none. A playlist always asks which videos. `ManyCard` looks at many links, two at a time, and `FoundCard` shows what a search found.
+
+`Following` keeps the playlists and channels somebody follows. While the app is open it looks at them every 6 hours, and new videos go into the list. `Converter` makes other kinds of files with FFmpeg, also into a temporary file first. `NamePattern` fills in a pattern for names after the download, so nothing of it reaches yt-dlp.
+
 ## Safety
 
 - Programs are started directly, never through a shell. Links come after `--`, so none can be read as an option. Titles never go through yt-dlp's file name templates: it writes to a fixed name, and OddDownloader names the file.
@@ -48,7 +56,7 @@ yt-dlp, FFmpeg, and Deno are in `tools/` in the data folder, one folder for each
 | macOS | `~/Library/Application Support/OddDownloader` |
 | Linux | `~/.local/share/OddDownloader` |
 
-`settings.json`, `queue.json` (the list), `tools/`, `work/` (half-done downloads), `pictures/` (small pictures of videos), `log.txt`, `command-line/` (the lists of the command line). Uninstalling on Windows removes the helpers, the pictures and what was half done. `ODDDOWNLOADER_DATA` moves all of it.
+`settings.json`, `queue.json` (the list), `links.json` (links that were not looked at yet when the window closed), `tools/`, `work/` (half-done downloads), `pictures/` (small pictures of videos), `log.txt`, `command-line/` (the lists of the command line). Uninstalling on Windows removes the helpers, the pictures and what was half done. `ODDDOWNLOADER_DATA` moves all of it.
 
 ## Packages
 

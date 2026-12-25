@@ -6,6 +6,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+ENGINE = ROOT / "src/OddDownloader.Engine"
 SOURCES = [*(ROOT / "src/OddDownloader/UI").glob("*.cs"), ROOT / "src/OddDownloader.Engine/YtDlp/FailureWords.cs", *(ROOT / "src/OddDownloader.Desktop").glob("*.cs")]
 LIST = ROOT / "src/OddDownloader/Localization/en.json"
 # Names, keys and what is written for the log or the program itself.
@@ -28,6 +29,11 @@ def texts():
                     found.add(text)
                 elif raw in SMALL.findall(line) and re.search(r"[a-z]", text):
                     found.add(text)
+    # What the engine hands to the window to say.
+    for source, about in ((ENGINE / "Queue/Fetcher.cs", "note"), (ENGINE / "Files/NamePattern.cs", "return")):
+        for line in source.read_text(encoding="utf-8").splitlines():
+            if about in line:
+                found.update(text for text in LITERAL.findall(line) if re.match(r"[A-Z].*\.$", text) and " " in text)
     for name, text in re.findall(r'(Content|Text|ToolTip|AutomationProperties\.Name)="([^"{]*[a-z][^"]*)"', (ROOT / "src/OddDownloader/UI/MainWindow.xaml").read_text(encoding="utf-8")):
         found.add(text)
     return sorted({t for t in found if t != "OddDownloader" and not t.startswith("&#")}, key=str.lower)

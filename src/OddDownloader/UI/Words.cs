@@ -44,7 +44,7 @@ internal static class Words
     {
         var kind = extension?.TrimStart('.').ToUpperInvariant() is { Length: > 0 } end ? end == "WEBM" ? "WebM" : end == "OPUS" ? "Opus" : end : job.Choice.AudioOnly ? Say(job.Choice.Audio) : Say(job.Choice.Video);
         var text = job.Choice.AudioOnly ? kind + (job.Choice is { AudioRate: { } rate } && ChoiceMaker.HasRate(job.Choice.Audio) ? " · " + T("{0} kbit/s", rate) : "")
-            : (job.Height ?? job.Choice.MaxHeight) is { } height ? $"{kind} · {height}p" : kind;
+            : (job.Height ?? (job.State == JobState.Done ? null : job.Choice.MaxHeight)) is { } height ? $"{kind} · {height}p" : kind;
         if (job.Choice.OnlySubtitles) return T("Subtitles");
         if (job.Choice.Part is not { IsEmpty: false } part) return text;
         return text + " · " + (part.Chapters.Count > 0
@@ -98,9 +98,8 @@ internal static class Words
 
     private static string Left(double seconds) => seconds switch
     {
-        < 10 => T("a few seconds left"),
         // In steps of five, so that it doesn't flicker.
-        < 60 => T("{0} s left", Math.Ceiling(seconds / 5) * 5),
+        < 60 => T("{0} s left", Math.Max(5, Math.Ceiling(seconds / 5) * 5)),
         < 3600 => T("{0} min left", Math.Round(seconds / 60)),
         _ => T("{0} h left", Math.Round(seconds / 3600, 1)),
     };

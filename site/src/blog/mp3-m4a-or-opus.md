@@ -30,9 +30,9 @@ If the site has AAC, M4A is the original in a box that players know, so nothing 
 
 ## How to do it
 
-1. Paste the link into [OddDownloader](/downloads/).
-2. Choose **Audio**.
-3. Pick a format and press **Download**.
+1. Open [OddDownloader](/downloads/) and choose **Audio**.
+2. Pick a format.
+3. Press **Paste a link**.
 
 ![Choosing only the sound in OddDownloader](sound)
 

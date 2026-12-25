@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using Odd.Commands;
 using OddDownloader.Engine;
@@ -65,5 +66,5 @@ internal static class TheList
 
     private static string Name(QueueRow row) => row.Title.Length > 0 ? row.Title : row.Link;
 
-    private static string State(QueueRow row) => row.State == "running" && row.Progress is { } share ? $"{share * 100:0} %" : row.State;
+    private static string State(QueueRow row) => row.State == "running" && row.Progress is { } share ? $"{share * 100:0} %" : row.StartsAt is { } at ? at.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture) : row.State;
 }

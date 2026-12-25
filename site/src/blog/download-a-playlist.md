@@ -27,6 +27,8 @@ If you copied the link of a video that is part of a playlist, you get that video
 
 Paste the same link again. What you already have is not ticked, so you only get the new ones.
 
+Or let OddDownloader do that. Tick **From now on, also get new videos of this list** before you download. While it is open, it looks every 6 hours.
+
 ![OddDownloader leaves out a video that is already there](again)
 
 ## With a command

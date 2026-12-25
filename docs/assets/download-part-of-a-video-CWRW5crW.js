@@ -1,7 +1,7 @@
 const e={html:`<p>The talk you need is 12 minutes long, and the recording of the day is seven hours. You don&#39;t have to download all of it and cut it afterwards.</p>
 <h2 id="by-time">By time</h2>
 <ol>
-<li>Paste the link into <a href="/odd-downloader/downloads/">OddDownloader</a>.</li>
+<li>Open <a href="/odd-downloader/downloads/">OddDownloader</a>, turn off <strong>Auto</strong>, and paste the link.</li>
 <li>Choose <strong>Only a part</strong>.</li>
 <li>Type when it starts and when it ends, such as 1:20:00 and 1:32:30.</li>
 <li>Press <strong>Download</strong>.</li>

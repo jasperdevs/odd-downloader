@@ -30,6 +30,7 @@ public class Films
         {
             // Without a system below it nothing calls this by itself.
             window.Tick();
+            Scenes.ShowTheirFolder(window);
             AppThread.Settle();
             string file = $"{_steps.Count:00}.png", folder = Path.Combine(Folder!, name);
             Directory.CreateDirectory(folder);
@@ -65,7 +66,8 @@ public class Films
 
         public T Find<T>(Func<T, bool> which) where T : DependencyObject => Scenes.Find<T>(window).First(which);
         public FrameworkElement Button(string name) => Find<Wpf.Ui.Controls.Button>(b => b.IsVisible && (b.Content as string == name || AutomationProperties.GetName(b) == name));
-        public ComboBox Quality => Find<ComboBox>(b => AutomationProperties.GetName(b) == "Quality");
+        /// <summary>One of the lists in the card with the choices, or in that of a link.</summary>
+        public ComboBox List(string name) => Find<ComboBox>(b => b.IsVisible && AutomationProperties.GetName(b) == name);
         public CheckBox Box(string name) => Find<CheckBox>(b => AutomationProperties.GetName(b).Contains(name, StringComparison.Ordinal));
         public RadioButton Tab(string name) => Find<RadioButton>(b => b.IsVisible && b.Content as string == name);
 
@@ -81,21 +83,25 @@ public class Films
             box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         });
 
-        /// <summary>Opens the menu with the qualities and takes one of them.</summary>
-        public void Choose(int index, int ms)
+        /// <summary>Opens a list and takes one of what is in it.</summary>
+        public void Choose(string name, int index, int ms)
         {
-            var box = Quality;
-            var at = Middle(box);
-            Click(box, 500, () => box.IsDropDownOpen = true, menu: true);
+            var box = List(name);
+            Click(box, 600, () => box.IsDropDownOpen = true, menu: true);
+            var menu = PopupSurface.All.Last();
+            var corner = Avalonia.VisualExtensions.TranslatePoint(menu.View, default, Avalonia.Controls.TopLevel.GetTopLevel(menu.View)!)!.Value;
+            // The lines share the height, but for a little space above and below them.
+            const double space = 6;
+            double[] line = [corner.X + 56, corner.Y + space + (index + 0.5) * (menu.View.Bounds.Height - 2 * space) / box.Items.Count];
             box.IsDropDownOpen = false;
             box.SelectedIndex = index;
             Wait();
-            Show(ms, [at[0] - 20, at[1] + 28 + index * 32], menu: false);
+            Show(ms, line, menu: false);
         }
 
         public void Paste(string text, int ms)
         {
-            var paste = Middle(Button("Paste"));
+            var paste = Middle(Find<Wpf.Ui.Controls.Button>(b => b.IsVisible && AutomationProperties.GetName(b).StartsWith("Paste ", StringComparison.Ordinal)));
             window.AddText(text, typed: false);
             Wait();
             Show(ms, paste);
@@ -138,7 +144,7 @@ public class Films
         }
     }
 
-    public static readonly TheoryData<string> Names = ["hero", "quality", "sound", "part", "list", "many", "queue", "failed", "files", "sites", "general", "again"];
+    public static readonly TheoryData<string> Names = ["hero", "quality", "sound", "part", "list", "many", "queue", "failed", "files", "sites", "general", "again", "search"];
 
     [Theory]
     [MemberData(nameof(Names))]
@@ -179,27 +185,32 @@ public class Films
         switch (name)
         {
             case "hero":
-                film.Show(900);
-                film.Paste(link, 1300);
-                film.Choose(3, 900);
-                film.Click(film.Button("Download"), 300);
+                film.Show(1100);
+                film.Choose("Quality", 5, 900);
+                film.Paste(link, 300);
                 Load(link, 0.02, 0.98, 14, 160, 81_600_000);
                 loads.End(link, 81_600_000, "Elephants Dream");
                 Wait(24);
                 film.Show(2200);
                 break;
             case "quality":
-                film.Paste(link, 900);
-                film.Choose(0, 2000);
-                film.Choose(2, 2000);
+                film.Show(700);
+                film.Choose("Quality", 2, 1500);
+                film.Choose("Format", 1, 2200);
                 break;
             case "sound":
-                film.Paste(link, 900);
-                film.Click(film.Tab("Audio"), 1300, () => film.Tab("Audio").IsChecked = true);
-                film.Choose(1, 1000);
-                film.Choose(2, 1700);
+                film.Show(700);
+                film.Click(film.Tab("Audio"), 1100, () => film.Tab("Audio").IsChecked = true);
+                film.Choose("Format", 1, 1100);
+                film.Paste(link, 300);
+                Load(link, 0.1, 0.95, 5, 160, 10_600_000);
+                loads.End(link, 10_600_000, "Elephants Dream", "m4a");
+                Wait(24);
+                film.Show(1900);
                 break;
             case "part":
+                scenes.Host.Settings.Change(s => s.Auto = false);
+                Wait();
                 film.Paste(link, 800);
                 film.Click(film.Button("Only a part"), 1000);
                 film.Tick(film.Box("telephone"), 700);
@@ -212,9 +223,26 @@ public class Films
                 film.Click(film.Button("Download 3 videos"), 1800);
                 break;
             case "many":
+                scenes.Host.Settings.Change(s => s.Auto = false);
+                Wait();
                 film.Show(700);
-                film.Paste(string.Join('\n', Enumerable.Range(1, 12).Select(n => "https://videos.example/" + n)), 1100);
+                film.Click(film.Tab("Many links"), 900, () => film.Tab("Many links").IsChecked = true);
+                film.Paste(string.Join('\n', Enumerable.Range(1, 12).Select(n => "https://videos.example/" + n)), 1200);
                 film.Click(film.Tab("Audio"), 1900, () => film.Tab("Audio").IsChecked = true);
+                break;
+            case "search":
+                var words = film.Find<Wpf.Ui.Controls.TextBox>(b => b.IsVisible && AutomationProperties.GetName(b).StartsWith("Link, or", StringComparison.Ordinal));
+                film.Show(700);
+                foreach (var typed in (string[])["op", "open", "open fi", "open films"])
+                {
+                    words.Text = typed;
+                    Wait(3);
+                    film.Show(typed.Length == 10 ? 700 : 180, typed.Length == 2 ? film.Middle(words) : null, click: typed.Length == 2);
+                }
+
+                film.Window.Search(words.Text);
+                Wait(24);
+                film.Show(1900, click: false);
                 break;
             case "queue":
                 scenes.FillQueue();

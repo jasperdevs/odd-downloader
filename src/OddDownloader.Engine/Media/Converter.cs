@@ -128,17 +128,22 @@ public static class Converter
     public static double? Done(string line) => line.StartsWith(ProgressMark, StringComparison.Ordinal)
         && long.TryParse(line.AsSpan(ProgressMark.Length), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var microseconds) && microseconds >= 0 ? microseconds / 1e6 : null;
 
+    /// <summary>What is in a file. Throws an IOException when it is not a video or a sound.</summary>
+    public static async Task<FileParts> LookAsync(IProgramRunner runner, string ffmpeg, string file, CancellationToken stop)
+    {
+        var probe = Path.Combine(Path.GetDirectoryName(ffmpeg) ?? "", OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
+        var known = await runner.RunAsync(probe, Probe(file), null, stop).ConfigureAwait(false);
+        if (known.ExitCode != 0) throw new IOException(known.Errors.LastOrDefault() ?? "This is not a video or a sound.");
+        try { return FileParts.Parse(string.Join('\n', known.Output)); }
+        catch (JsonException e) { throw new IOException("This is not a video or a sound.", e); }
+    }
+
     /// <summary>Makes the new file, and throws an IOException with what FFmpeg said when that did not work.</summary>
     /// <param name="ffmpeg">The program. ffprobe is beside it.</param>
     /// <param name="report">How much is done, from 0 to 1, or null when nobody knows.</param>
     public static async Task<FileParts> RunAsync(IProgramRunner runner, string ffmpeg, string from, string to, DownloadChoice choice, bool everywhere, Action<double?>? report, CancellationToken stop)
     {
-        var probe = Path.Combine(Path.GetDirectoryName(ffmpeg) ?? "", OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
-        var known = await runner.RunAsync(probe, Probe(from), null, stop).ConfigureAwait(false);
-        if (known.ExitCode != 0) throw new IOException(known.Errors.LastOrDefault() ?? "This is not a video or a sound.");
-        FileParts parts;
-        try { parts = FileParts.Parse(string.Join('\n', known.Output)); }
-        catch (JsonException e) { throw new IOException("This is not a video or a sound.", e); }
+        var parts = await LookAsync(runner, ffmpeg, from, stop).ConfigureAwait(false);
         if (choice.AudioOnly ? parts.Audio.Length == 0 : parts.Video.Length == 0) throw new IOException(choice.AudioOnly ? "There is no sound in this file." : "There is no picture in this file.");
 
         report?.Invoke(null);

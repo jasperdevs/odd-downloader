@@ -80,7 +80,7 @@ internal static class SettingNames
     {
         if (text is "off" or "0") return "off";
         var unit = text.ToUpperInvariant().TrimEnd('B').TrimEnd();
-        var times = unit.Length == 0 ? 0 : unit[^1] switch { 'K' => 1e3, 'M' => 1e6, 'G' => 1e9, _ => 1 };
+        var times = unit.Length == 0 ? 0 : unit[^1] switch { 'K' => 1 << 10, 'M' => 1 << 20, 'G' => 1 << 30, _ => 1 };
         return double.TryParse(times > 1 ? unit[..^1] : unit, NumberStyles.AllowDecimalPoint | NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out var number) && number * times is >= 1000 and < 1e12
             ? ((long)(number * times)).ToString(CultureInfo.InvariantCulture) : null;
     }

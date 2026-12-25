@@ -7,9 +7,10 @@ const e={html:`<p>A video you can only stream is gone when the site takes it dow
 <ol>
 <li><a href="/odd-downloader/downloads/">Get OddDownloader</a> and open it.</li>
 <li>Copy the address of the video from your browser.</li>
-<li>Press <strong>Paste</strong>. You see the title, the length, and the sizes the video really has.</li>
-<li>Pick a size, then press <strong>Download</strong>.</li>
+<li>Choose the quality and the format, or leave them as they are.</li>
+<li>Press <strong>Paste a link</strong>. The download starts.</li>
 </ol>
+<p>Would you like to see the title, the length, and the sizes first? Turn off <strong>Auto</strong>, and OddDownloader asks before it downloads.</p>
 <p><picture><source media="(prefers-reduced-motion: reduce)" srcset="/odd-downloader/assets/site/quality-still.webp" /><img src="/odd-downloader/assets/site/quality.webp" alt="Choosing the size of a video in OddDownloader" width="1200" height="800" loading="lazy" decoding="async" /></picture></p>
 <p>The file is in your Downloads folder. It&#39;s an MP4 that phones, TVs, and video editors can open. If a larger size only exists in a newer format, OddDownloader tells you so first. <a href="/odd-downloader/blog/downloaded-video-wont-play/">Why that matters</a> is a story of its own.</p>
 <h2 id="3-use-a-command">3. Use a command</h2>

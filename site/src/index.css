@@ -274,7 +274,7 @@ main:has(.page-header) { isolation: isolate; }
 .race p { max-width: 43rem; font-size: 0.9375rem; }
 .race a { color: inherit; }
 .race .button { margin-top: 20px; }
-.race .button:disabled { opacity: 0.5; cursor: default; }
+.button:disabled { opacity: 0.5; cursor: default; pointer-events: none; }
 
 /* Commands to copy. */
 .commands { padding: clamp(20px, 3vw, 40px); border-radius: var(--radius-card); background: var(--brand-dark); color: #fff; }

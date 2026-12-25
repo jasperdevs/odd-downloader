@@ -25,6 +25,9 @@ internal static class Clock
         return new DateTimeOffset(DateTime.SpecifyKind(next > today ? next : next.AddDays(1), DateTimeKind.Local));
     }
 
+    /// <summary>A time to begin with, as it is written here, and in a way that <see cref="Next"/> can read.</summary>
+    public static string Late { get; } = Say(DateTimeOffset.Now.Date.AddHours(23)) is var usual && Next(usual) is not null ? usual : "23:00";
+
     /// <summary>"23:30", or "11:30 PM" where people write it like that.</summary>
     public static string Say(DateTimeOffset at) => at.LocalDateTime.ToString("t", CultureInfo.CurrentCulture);
 }

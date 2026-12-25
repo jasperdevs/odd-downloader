@@ -21,7 +21,7 @@ CORNER = round(16 * UNIT)
 LOGO = re.search(r'LOGO = "([^"]+)"', (root / "site/src/components/shapes.ts").read_text(encoding="utf-8"))[1]
 # What a picture shows of the scene, as left, top and width: closer where all of it happens in one corner of the window.
 # The sidebar ends at 528, and it is either there as a whole or not at all.
-CLOSER = {**dict.fromkeys(("quality", "sound", "part", "many", "failed"), (534, 40, 1230)), "queue": (534, 130, 1230), "list": (534, 130, 1230), "again": (534, 80, 1230)}
+CLOSER = {**dict.fromkeys(("quality", "sound", "many", "failed", "search"), (534, 40, 1230)), **dict.fromkeys(("part", "queue", "list", "again"), (534, 270, 1230))}
 
 
 def logo(size, color):
