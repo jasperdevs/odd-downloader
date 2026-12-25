@@ -76,6 +76,9 @@ try {
     '== Starts'
     foreach ($n in 1..3) { Invoke-App '--check-start' "start-$n" | Out-Null }
 
+    # A new Windows 11 asks about privacy first, over all windows. Only on a machine of the Actions, which is thrown away.
+    if ($env:GITHUB_ACTIONS) { Get-Process WWAHost, UserOOBEBroker -ErrorAction Ignore | Stop-Process -Force -ErrorAction Ignore }
+    Save-Look '0-nothing-open' 3
     '== First start'
     Start-Process $program
     Save-Look '1-first-start' 6
@@ -124,7 +127,9 @@ try {
     $before = Get-Brightness '3-from-the-terminal'
     Set-DarkApps $true
     Save-Look '3-dark' 3
-    if ($before - (Get-Brightness '3-dark') -lt 20) { throw 'The window did not turn dark.' }
+    # Where the picture is the same without and with a window, something of Windows lies over it, and nothing can be seen.
+    if ((Get-FileHash "$Pictures/0-nothing-open.png").Hash -eq (Get-FileHash "$Pictures/3-from-the-terminal.png").Hash) { 'Not checked whether the window turns dark: something lies over it.' }
+    elseif ($before - (Get-Brightness '3-dark') -lt 20) { throw 'The window did not turn dark.' }
     Set-DarkApps $false
     odddownloader pause | Out-Host
     odddownloader remove ((odddownloader queue --json | ConvertFrom-Json).id | Select-Object -First 1) --yes

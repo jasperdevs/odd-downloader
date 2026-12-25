@@ -52,7 +52,15 @@ alive "when it was asked"
 stop
 grep -q '"atOnce": 4' "$data/settings.json"
 rm -f "$data/queue.json"
-bash "$(dirname "$0")/commands.sh" "$HOME/.local/bin/odddownloader" "$(mktemp -d)"
+command="$HOME/.local/bin/odddownloader"
+if [ -n "${APPIMAGE_EXTRACT_AND_RUN:-}" ]; then
+    # Without FUSE the AppImage unpacks itself at every start, and says so between what the command writes.
+    unpacked=$(mktemp -d); (cd "$unpacked" && "$program" --appimage-extract > /dev/null 2>&1)
+    command="$unpacked/odddownloader"
+    printf '#!/bin/sh\nexec "%s" cli "$@"\n' "$unpacked/squashfs-root/AppRun" > "$command"; chmod +x "$command"
+    "$command" --version
+fi
+bash "$(dirname "$0")/commands.sh" "$command" "$(mktemp -d)"
 
 echo "== Downloads"
 files=$(mktemp -d)

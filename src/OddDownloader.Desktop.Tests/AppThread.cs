@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using OddSnap;
 using OddSnap.Desktop.Tests;
 using OddSnap.Services;
+using OddSnap.Toolkit;
 using SkiaSharp;
 using System.Windows;
 
@@ -70,6 +71,8 @@ internal static class AppThread
     {
         bool isNew = System.Windows.Application.Current is null || SystemLook.IsMac != mac;
         SystemLook.IsMac = OddSnap.Helpers.HotkeyFormatter.IsMacStyle = mac;
+        // As on macOS 26 and later. Nothing is behind the window here, so its glass is drawn in one plain grey.
+        Quiet.Glass = mac ? GlassKind.Liquid : GlassKind.None;
         LocalizationService.ForgetLanguages();
         Quiet.IsDark = dark;
         Quiet.Accent = mac ? System.Drawing.Color.FromArgb(0, 122, 255) : System.Drawing.Color.FromArgb(0x35, 0x84, 0xE4);
@@ -83,6 +86,19 @@ internal static class AppThread
 
         OddSnap.Presentation.Theme.OnSystemThemeChanged();
         App.ApplyFluentControlTheme();
+        Settle();
+    }
+
+    /// <summary>The sidebar as macOS 27 has it, up to the edges, wherever the picture is made. All pictures of the family are like that.</summary>
+    public static void PutSidebarToTheEdges(Window window)
+    {
+        if (!SystemLook.IsMac || window.FindName("SidebarPane") is not System.Windows.Controls.Border pane) return;
+        bool narrow = window.FindName("TitleText") is FrameworkElement { Visibility: Visibility.Visible };
+        (pane.Margin, pane.CornerRadius, pane.Padding) = (default, default, new Thickness(10, narrow ? 10 : 52, 10, 0));
+        // There the menu is the system's own, and the chosen page has its blue.
+        pane.Resources["NavSelectedBrush"] = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0, 122, 255));
+        pane.Resources["NavSelectedTextBrush"] = System.Windows.Media.Brushes.White;
+        pane.Resources["NavSelectedWeight"] = FontWeights.Normal;
         Settle();
     }
 

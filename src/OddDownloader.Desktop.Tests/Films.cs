@@ -152,9 +152,8 @@ public class Films
             using var scenes = new Scenes(AppThread.DataFolder, Path.Combine(AppContext.BaseDirectory, "Pictures"), loads.RunAsync);
             var window = new MainWindow(scenes.Host) { ShowActivated = false };
             window.Show();
-            // On a Mac the menu of the system is there, and the title is not.
-            ((TextBlock)window.FindName("TitleText")).Visibility = Visibility.Collapsed;
             Wait();
+            AppThread.PutSidebarToTheEdges(window);
             var film = new Film(name, window);
             Play(name, film, loads, scenes);
             film.End();

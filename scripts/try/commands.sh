@@ -4,6 +4,7 @@
 #
 #   scripts/try/commands.sh <odddownloader> <folder for its files>
 set -euo pipefail
+trap 'echo "commands.sh stopped in line $LINENO" >&2; tail -n 20 "$files/out.txt" "$files/err.txt" >&2 || true' ERR
 export LC_ALL=C.UTF-8 MSYS2_ARG_CONV_EXCL='*'
 odd=$1; mkdir -p "$2"; files=$(cd "$2" && { pwd -W 2>/dev/null || pwd; })
 video=https://media.w3.org/2010/05/sintel/trailer.mp4

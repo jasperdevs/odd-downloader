@@ -25,6 +25,7 @@ public class WindowLookTests
         using var scenes = new Scenes(AppThread.DataFolder, Path.Combine(AppContext.BaseDirectory, "Pictures"));
         var window = scenes.Open(name, Wait);
         Wait();
+        AppThread.PutSidebarToTheEdges(window);
         AppThread.Save(window, $"{(mac ? "mac" : "linux")}-{(dark ? "dark" : "light")}-{name}");
         Assert.True(window.IsVisible);
         Assert.InRange(window.ActualWidth, 40, 1920);
