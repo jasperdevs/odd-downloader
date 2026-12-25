@@ -8,6 +8,7 @@ videos, the first with subtitles, and /live/ is a stream that has not ended. Wit
 video, /stream/x.m3u8 is one that goes on, and /stream/short.m3u8 ends after a while. The name after that is up to you,
 so it can be as odd as you like."""
 import http.server
+import socketserver
 import pathlib
 import sys
 import time
@@ -101,7 +102,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(part)
 
 
+class Server(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        """Without asking for the name of this computer first, which can take half a minute on a Mac."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 if __name__ == "__main__":
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[2]) if len(sys.argv) > 2 else 8765), Handler)
+    server = Server(("127.0.0.1", int(sys.argv[2]) if len(sys.argv) > 2 else 8765), Handler)
     server.handle_error = lambda *_: None
     server.serve_forever()
