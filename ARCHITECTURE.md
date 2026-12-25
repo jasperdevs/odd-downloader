@@ -77,3 +77,5 @@ On a clean Windows computer of GitHub Actions, both apps with `scripts/try/measu
 | Processor, idle | 0.0 % | 0.0 % |
 
 How long it takes to open is in [docs-internal/SPEED.md](docs-internal/SPEED.md), next to other apps. Two things keep that short: the settings, the list, and the texts are read while the styles are made, and .NET notes in the folder `start` what a start needs, so that another processor has it ready the next time. The helpers are not in the installer: they are up to 170 MB to download, and about 330 MB on the disk.
+
+The engine is C#, although the engines of the Odd apps are meant to be in Rust. Nearly all of the work is done by yt-dlp and FFmpeg. The heaviest part of our own takes a few milliseconds. It was written in Rust, compared, and was no faster in the finished app. The numbers are in [docs-internal/SPEED.md](docs-internal/SPEED.md#rust-instead-of-c).
