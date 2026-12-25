@@ -4,7 +4,7 @@
 
 - [Website](https://jasperdevs.github.io/odd-downloader/)
 - [Downloads and what changed](https://jasperdevs.github.io/odd-downloader/downloads/)
-- There is no version to download yet. The first one is almost ready.
+- Newest version: [Windows](https://github.com/jasperdevs/odd-downloader/releases/latest/download/OddDownloader-Setup-x64.exe), [Mac with Apple silicon](https://github.com/jasperdevs/odd-downloader/releases/latest/download/OddDownloader-Mac-arm64.dmg), [Mac with Intel](https://github.com/jasperdevs/odd-downloader/releases/latest/download/OddDownloader-Mac-x64.dmg), [Linux](https://github.com/jasperdevs/odd-downloader/releases/latest/download/OddDownloader-Linux-x64.AppImage)
 - [Privacy](https://jasperdevs.github.io/odd-downloader/privacy/)
 - [Blog](https://jasperdevs.github.io/odd-downloader/blog/)
 - [Source code, GPL-3.0](https://github.com/jasperdevs/odd-downloader)
