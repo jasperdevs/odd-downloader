@@ -35,7 +35,11 @@ internal static class Runner
 
     public static CommandLine Commands(IReadOnlyList<string>? passedOn = null)
     {
-        var get = new Command("get LINK...", "Downloads videos, playlists, or only their sound.", run => new Getting(run, passedOn ?? []).GetAsync())
+        var get = new Command("get LINK...", "Downloads videos, playlists, or only their sound.", async run =>
+            {
+                using var getting = new Getting(run, passedOn ?? [], gets: true);
+                await getting.GetAsync();
+            })
         {
             Options = [Audio, Quality, Option.Output, Name, Items, Playlist, From, To, Chapter, Subtitles, Speed, AtOnce, SignIn, Plain, Again, Links, Option.DryRun, Option.Yes, Option.Json, Option.Quiet],
             Examples =

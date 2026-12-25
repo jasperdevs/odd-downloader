@@ -22,6 +22,7 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
     private static readonly TimeSpan BetweenRepairs = TimeSpan.FromHours(3);
     private static readonly TimeSpan LongestLookup = TimeSpan.FromMinutes(6);
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+    private readonly Answers _answers = new(clock ?? TimeProvider.System);
     private readonly SemaphoreSlim _repair = new(1, 1);
     private DateTimeOffset _repairedAt = DateTimeOffset.MinValue;
 
@@ -30,21 +31,37 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
 
     public ToolStore Tools => tools;
 
+    /// <summary>After a link was looked up it is mostly downloaded. With this, yt-dlp is started for that meanwhile.</summary>
+    public bool StaysReady { get; init; }
+
+    /// <summary>For when a link is likely to come soon: starts yt-dlp ahead, if it is there.</summary>
+    public Task GetReadyAsync() => Task.Run(() =>
+    {
+        if (tools.Program(Tool.YtDlp) is { } program) runner.Prepare(program);
+    });
+
     /// <summary>What the link leads to.</summary>
     public async Task<MediaInfo> LookUpAsync(string link, bool wholeList, EngineOptions options, CancellationToken stop)
     {
         if (!LinkReader.TryClean(link, out var clean)) throw new FetchException(new Failure(FailureKind.BadLink, Remedy.None, link));
+        string? answer = null;
         var info = await WithCareAsync(clean, options, async (program, setup, ct) =>
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
             limit.CancelAfter(LongestLookup);
             RunResult result;
-            try { result = await runner.RunAsync(program, YtDlpArgs.Probe(clean, setup, wholeList), null, limit.Token).ConfigureAwait(false); }
+            try
+            {
+                var looking = runner.RunAsync(program, YtDlpArgs.Probe(clean, setup, wholeList), null, limit.Token);
+                if (StaysReady) _ = Task.Run(() => runner.Prepare(program), CancellationToken.None);
+                result = await looking.ConfigureAwait(false);
+            }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return (null, new Failure(FailureKind.NoNetwork, Remedy.TryAgain, "No answer in time.")); }
 
             var json = result.Output.LastOrDefault(line => line.StartsWith('{'));
             if (json is not null)
             {
+                answer = json;
                 try { return (MediaInfo.Parse(json), null); }
                 catch (Exception e) when (e is JsonException or InvalidOperationException) { return ((MediaInfo?)null, new Failure(FailureKind.SiteChanged, Remedy.UpdateHelpers, e.Message)); }
             }
@@ -61,6 +78,7 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
         // A list of one is a video: a post with a single clip.
         if (info.IsList && info.Entries is [{ IsList: false, Link.Length: > 0 } only] && only.Link != clean)
             return await LookUpAsync(only.Link, false, options, stop).ConfigureAwait(false);
+        if (!info.IsList && options.SignInBrowser is null) _answers.Keep(info.Link, answer!);
         return info;
     }
 
@@ -134,6 +152,20 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
                 }
             }
 
+            // The site was asked a moment ago. When that is not good enough, it is asked again below.
+            if (job.ListItem is null && options.SignInBrowser is null && _answers.Find(job.Link) is { } answer && await WriteAsync(answer, work, ct).ConfigureAwait(false) is { } file)
+            {
+                try
+                {
+                    var quick = await runner.RunAsync(program, YtDlpArgs.Download(request with { AnswerFile = file }, setup), Read, ct, keepOutput: false).ConfigureAwait(false);
+                    lock (finished) finished.RemoveAll(f => !File.Exists(f.Path));
+                    if (finished.Count > 0 && quick.ExitCode == 0) return (finished, null);
+                }
+                finally { try { File.Delete(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
+                _answers.Forget(job.Link);
+                lock (finished) finished.Clear();
+            }
+
             var result = await runner.RunAsync(program, YtDlpArgs.Download(request, setup), Read, ct, keepOutput: false).ConfigureAwait(false);
             lock (finished) finished.RemoveAll(f => !File.Exists(f.Path));
             if (finished.Count > 0 && result.ExitCode == 0) return (finished, null);
@@ -147,6 +179,13 @@ public sealed class Fetcher(ToolStore tools, IProgramRunner runner, string dataF
         Forget(job);
         tools.Prove(Tool.Ffmpeg);
         return placed;
+    }
+
+    private static async Task<string?> WriteAsync(string answer, string work, CancellationToken stop)
+    {
+        var file = Path.Combine(work, "answer.json");
+        try { await File.WriteAllTextAsync(file, answer, stop).ConfigureAwait(false); return file; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>Removes what a download left behind. Only for one that is not going on.</summary>

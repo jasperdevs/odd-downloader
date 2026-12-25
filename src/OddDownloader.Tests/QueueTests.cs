@@ -86,6 +86,56 @@ public sealed class QueueTests : IDisposable
         Assert.Null(later.AlreadyThere(job.Key));
     }
 
+    /// <summary>What the site said is used for the download, once more asked when it is no good, and never with a sign-in.</summary>
+    [Theory]
+    [InlineData(true, null, "answer")]
+    [InlineData(false, null, "answer link")]
+    [InlineData(true, "firefox", "link")]
+    public async Task ADownloadDoesNotAskTheSiteAgain(bool isGood, string? browser, string expected)
+    {
+        const string json = """{"id":"v1","title":"Film","extractor_key":"Test","webpage_url":"https://a.example/1","formats":[{"format_id":"1","ext":"mp4","height":720,"vcodec":"avc1","acodec":"mp4a","url":"https://b.example/?until=soon"}]}""";
+        var asked = new List<string>();
+        var runner = new FakeRunner((_, args, say, _) =>
+        {
+            if (args.Contains("--dump-single-json")) return Task.FromResult(FakeRunner.Good(json));
+            var isAnswer = args[^2] == "--load-info-json";
+            asked.Add(isAnswer ? "answer" : "link");
+            if (isAnswer) Assert.Equal(json, File.ReadAllText(args[^1]));
+            Assert.Equal(!isAnswer, args.Contains("https://a.example/1"));
+            return Task.FromResult(isAnswer && !isGood ? FakeRunner.Bad("ERROR: unable to download video data: HTTP Error 403: Forbidden") : Deliver(args, say));
+        });
+        var fetcher = new Fetcher(Tools(runner), runner, Data, new QuickClock());
+        var options = new EngineOptions { Folder = Out, SignInBrowser = browser };
+        var queue = new DownloadQueue(fetcher, Data, options, new QuickClock());
+        var info = await fetcher.LookUpAsync("https://a.example/1", false, options, TestContext.Current.CancellationToken);
+        var ended = Assert.Single(await UntilEnded(queue, 1, () => queue.Add([queue.MakeJob(info, new DownloadChoice(), null)])));
+        Assert.Equal((JobState.Done, expected), (ended.State, string.Join(' ', asked)));
+        Assert.Empty(Directory.GetFiles(Data, "answer.json", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void AnswersAreForgottenSoon()
+    {
+        var clock = new SetClock();
+        var answers = new Answers(clock);
+        answers.Keep("a", "1"); answers.Keep("a", "2");
+        Assert.Equal("2", answers.Find("a"));
+        answers.Keep("b", new string('x', 7_999_999));
+        Assert.Equal(("2", 7_999_999), (answers.Find("a"), answers.Find("b")!.Length));
+        answers.Keep("c", "3");
+        Assert.Null(answers.Find("a"));
+        answers.Forget("b");
+        Assert.Null(answers.Find("b"));
+        clock.Now += Answers.Longest + TimeSpan.FromSeconds(1);
+        Assert.Null(answers.Find("c"));
+    }
+
+    private sealed class SetClock : TimeProvider
+    {
+        public DateTimeOffset Now = DateTimeOffset.UnixEpoch.AddYears(60);
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
     [Fact]
     public async Task GoesOnAsLongAsEveryTryComesFurther()
     {

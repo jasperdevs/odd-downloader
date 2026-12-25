@@ -32,6 +32,9 @@ public sealed record DownloadRequest
     public required string WorkFolder { get; init; }
     public required DownloadChoice Choice { get; init; }
 
+    /// <summary>What yt-dlp said about this link a moment ago, or null to ask the site.</summary>
+    public string? AnswerFile { get; init; }
+
     /// <summary>The place in a list, when the link is the list itself (a post with several videos).</summary>
     public int? ListItem { get; init; }
 
@@ -56,10 +59,30 @@ public static class YtDlpArgs
 {
     public const string FileMark = "ODD-FILE";
     public const string ProgressMark = "ODD-LOAD";
+    private const string FromAnswer = "--load-info-json";
     public const string StepMark = "ODD-STEP";
 
     /// <summary>What yt-dlp writes for a field it does not have.</summary>
     public const string Missing = "NA";
+
+    /// <summary>For a yt-dlp that is started ahead. It then reads the real options as text, as if they were in its file of settings.</summary>
+    public static readonly string[] Waiting = ["--ignore-config", "--config-locations", "-"];
+
+    /// <summary>The same options for a yt-dlp that is waiting, or null when they are not for one.</summary>
+    internal static string? AsText(IReadOnlyList<string> arguments)
+    {
+        // Only what ends with a link. In a file of settings "--" would also hide what comes behind it, and a link with http in front is never an option.
+        if (arguments.Count < 3 || !(arguments[^2] == FromAnswer || (arguments[^2] == "--" && arguments[^1].StartsWith("http", StringComparison.OrdinalIgnoreCase)))) return null;
+        var text = new StringBuilder();
+        for (var i = 0; i < arguments.Count; i++)
+        {
+            if (i == arguments.Count - 2 && arguments[i] == "--") continue;
+            if (arguments[i].Contains('\0')) return null;
+            // As Python's shlex.quote writes it: nothing means anything between single quotes.
+            text.Append('\'').Append(arguments[i].Replace("'", "'\"'\"'", StringComparison.Ordinal)).Append("'\n");
+        }
+        return text.ToString();
+    }
 
     public static List<string> Version() => ["--ignore-config", "--version"];
 
@@ -164,7 +187,8 @@ public static class YtDlpArgs
             args.AddRange(["--limit-rate", limit.ToString(CultureInfo.InvariantCulture)]);
 
         args.AddRange(PassedOn.Read(request.More));
-        End(args, request.Link);
+        if (request.AnswerFile is { } answer) args.AddRange([FromAnswer, answer]);
+        else End(args, request.Link);
         return args;
     }
 

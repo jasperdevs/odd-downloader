@@ -11,7 +11,7 @@ using OddDownloader.Services;
 namespace OddDownloader.Cli;
 
 /// <summary>Everything that starts with a link: get, add, and info.</summary>
-internal sealed class Getting
+internal sealed class Getting : IDisposable
 {
     private readonly Run _run;
     private readonly EngineOptions _options;
@@ -26,7 +26,7 @@ internal sealed class Getting
     internal static (IWeb Web, IProgramRunner Runner)? Played { get; set; }
 
     /// <summary>Reads all options, so that a mistake is said before anything is done.</summary>
-    public Getting(Run run, IReadOnlyList<string> passedOn)
+    public Getting(Run run, IReadOnlyList<string> passedOn, bool gets = false)
     {
         _run = run;
         _target = Target.Read(Value(Option.Output.Name));
@@ -65,9 +65,14 @@ internal sealed class Getting
         var web = Played?.Web ?? new Web();
         var runner = Played?.Runner ?? new ProgramRunner();
         _tools = new ToolStore(AppFolders.Tools, new ToolSources(web), web, runner);
-        _fetcher = new Fetcher(_tools, runner, AppFolders.Data);
+        _fetcher = new Fetcher(_tools, runner, AppFolders.Data) { StaysReady = gets && !run.Has(Option.DryRun) };
+        _runner = runner as IDisposable;
         _fetcher.ToolLoading += progress => TheApp.Loading(run, progress);
     }
+
+    private readonly IDisposable? _runner;
+
+    public void Dispose() => _runner?.Dispose();
 
     private bool IsSingle => _name is not null || _target.File is not null || _target.Pipe;
 

@@ -17,11 +17,14 @@ public sealed class Downloader : IDisposable
         Web = web ?? new Web();
         runner ??= new ProgramRunner();
         Tools = new ToolStore(Path.Combine(dataFolder, "tools"), new ToolSources(Web), Web, runner);
-        Fetcher = new Fetcher(Tools, runner, dataFolder);
+        Fetcher = new Fetcher(Tools, runner, dataFolder) { StaysReady = true };
+        _runner = runner as IDisposable;
         Queue = new DownloadQueue(Fetcher, dataFolder, settings.ToOptions());
         Pictures = new Pictures(Path.Combine(dataFolder, "pictures"));
         settings.Changed += () => Queue.Options = settings.ToOptions();
     }
+
+    private readonly IDisposable? _runner;
 
     public string DataFolder { get; }
     public Preferences Settings { get; }
@@ -61,5 +64,9 @@ public sealed class Downloader : IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("WARN", "forget", "Not all of it.", e); }
     }
 
-    public void Dispose() => Queue.Dispose();
+    public void Dispose()
+    {
+        Queue.Dispose();
+        _runner?.Dispose();
+    }
 }

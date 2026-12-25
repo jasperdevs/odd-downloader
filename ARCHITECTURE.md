@@ -22,6 +22,13 @@ The version number is in `Directory.Build.props`, and nowhere else.
 4. `DownloadQueue` runs a few at once. Each job works in its own folder under the data folder, and the finished file is moved to where it belongs. A name that is taken gets a number. Nothing is ever overwritten.
 5. When it fails, `FailureReader` turns the output into one of about twenty reasons, each with a sentence and a remedy.
 
+### Without waiting twice
+
+Starting yt-dlp takes about half a second, and asking a large site several more. So:
+
+- One yt-dlp is started ahead when somebody comes to the window, and another one while a link is looked up. It waits where it reads its options (`--config-locations -`), and gets them as text (`ProgramRunner`). After a minute without work it ends, because it takes 60 MB. It also ends when the app does, however that happens.
+- A download gets what yt-dlp said about the link a moment before (`--load-info-json`, `Answers`), so the site is not asked again. That is only in memory for five minutes, never with a sign-in, and only a moment in the work folder. When it does not work, the download asks the site as usual.
+
 ## Safety
 
 - Programs are started directly, never through a shell. Links come after `--`, so none can be read as an option. Titles never go through yt-dlp's file name templates: it writes to a fixed name, and OddDownloader names the file.

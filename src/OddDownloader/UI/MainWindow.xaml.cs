@@ -44,7 +44,12 @@ public partial class MainWindow : Window
             MenuChanged();
             _linkBox?.Focus();
         };
-        Activated += (_, _) => DoneToast.CloseAll();
+        Activated += (_, _) =>
+        {
+            DoneToast.CloseAll();
+            // Who comes to this window mostly has a link to paste.
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => _ = _host.Fetcher.GetReadyAsync());
+        };
         KeyDown += OnKeyDown;
         HookQueue();
         Closed += (_, _) =>

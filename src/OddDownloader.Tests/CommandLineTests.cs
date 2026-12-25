@@ -54,7 +54,8 @@ public sealed class CommandLineTests : IDisposable
 
     private async Task<RunResult> AnswerAsync(string program, IReadOnlyList<string> args, Action<string>? say, CancellationToken stop)
     {
-        var link = args[^1];
+        // It gets the link, or what it said about it a moment ago.
+        var link = args[^2] == "--load-info-json" ? JsonDocument.Parse(File.ReadAllText(args[^1])).RootElement.GetProperty("webpage_url").GetString()! : args[^1];
         if (link == Gone) return FakeRunner.Bad("ERROR: [T] gone: Video unavailable. This video has been removed by the uploader");
         if (!args.Contains("--paths")) return FakeRunner.Good(Json(link));
         _args = args;
@@ -130,7 +131,7 @@ public sealed class CommandLineTests : IDisposable
         Assert.Contains("*0:00:10-0:00:20", args);
         Assert.Contains("--limit-rate 2000000", args);
         Assert.Contains("--sub-langs en,en-.*,de,de-.*", args);
-        Assert.EndsWith($"--concurrent-fragments 8 --sponsorblock-remove sponsor -- {Film}", args);
+        Assert.Contains("--concurrent-fragments 8 --sponsorblock-remove sponsor --load-info-json ", args);
         await Do([Film, "--plain", "--chapter", "End"]);
         args = string.Join(' ', _args);
         Assert.DoesNotContain("--embed", args);
