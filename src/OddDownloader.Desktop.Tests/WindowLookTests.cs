@@ -35,6 +35,58 @@ public class WindowLookTests
         AppThread.Settle();
     });
 
+    /// <summary>It comes in, stays about four seconds and goes, all by itself.</summary>
+    [Fact]
+    public void AMessageComesAndGoes() => AppThread.Run(() =>
+    {
+        AppThread.UseLook(mac: false, dark: true);
+        OddSnap.Toolkit.Desktop.Current = System.Reflection.DispatchProxy.Create<OddSnap.Toolkit.IDesktop, Moving>();
+        try
+        {
+            MessageComesAndGoes();
+        }
+        finally
+        {
+            OddSnap.Toolkit.Desktop.Current = AppThread.Quiet;
+        }
+    });
+
+    /// <summary>Everything else is tested without animations.</summary>
+    public class Moving : System.Reflection.DispatchProxy
+    {
+        protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args) =>
+            method!.Name == "get_ReducesMotion" ? false : method.Invoke(AppThread.Quiet, args);
+    }
+
+    private static void MessageComesAndGoes()
+    {
+        using var scenes = new Scenes(AppThread.DataFolder, Path.Combine(AppContext.BaseDirectory, "Pictures"));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var window = scenes.Open("Toast", () => { });
+        var seen = new List<(double Time, double Top, double Opacity)>();
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        while (!closed && watch.Elapsed.TotalSeconds < 15)
+        {
+            // Timers only run inside of a frame.
+            var turn = new Avalonia.Threading.DispatcherFrame();
+            using (new Timer(_ => Avalonia.Threading.Dispatcher.UIThread.Post(() => turn.Continue = false), null, 10, Timeout.Infinite))
+                Avalonia.Threading.Dispatcher.UIThread.PushFrame(turn);
+            AppThread.Settle();
+            if (!closed) seen.Add((watch.Elapsed.TotalSeconds, window.Top, window.Opacity));
+        }
+        var stayed = watch.Elapsed.TotalSeconds;
+        var said = $"{stayed:0.00} s, " + string.Join(" ", seen.Where(s => s.Opacity < 1).Select(s => $"{s.Time:0.00}:{s.Top:0}/{s.Opacity:0.00}"));
+        TestContext.Current.SendDiagnosticMessage(said);
+        if (Environment.GetEnvironmentVariable("ODDDOWNLOADER_TEST_PICTURES") is { Length: > 0 } folder)
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(folder).FullName, "message.txt"), said);
+        Assert.True(closed);
+        Assert.InRange(stayed, 3.9, 7);
+        var rest = seen.First(s => s.Opacity == 1).Top;
+        Assert.Contains(seen, s => s.Time < 2 && s.Opacity is > 0 and < 1 && s.Top != rest);
+        Assert.Contains(seen, s => s.Time > 3 && s.Opacity is > 0 and < 1 && s.Top != rest);
+    }
+
     /// <summary>The answer is there at once here, as it is for a link that was pasted a moment before.</summary>
     [Fact]
     public void ACardGoesWhenItsVideoIsInTheList() => AppThread.Run(() =>
