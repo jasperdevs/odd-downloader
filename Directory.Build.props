@@ -1,7 +1,7 @@
 <Project>
   <!-- The one place for the version number. A release is a tag with this number: v0.1.0. -->
   <PropertyGroup>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Authors>jasperdevs</Authors>
     <Product>OddDownloader</Product>
     <Copyright>GPL-3.0</Copyright>
