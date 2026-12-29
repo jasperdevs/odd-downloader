@@ -672,10 +672,14 @@ dependencies = [
 name = "odd-settings"
 version = "0.1.1"
 dependencies = [
+ "libc",
  "odd-base",
+ "odd-commands",
  "odd-tools",
  "serde",
  "serde_json",
+ "unicode-normalization",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

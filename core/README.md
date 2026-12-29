@@ -32,6 +32,7 @@ The same in Rust, so that both stay alike until the switch:
 - A time whose rest is .9995 or more is written wrong for yt-dlp: 1.9996 s becomes `0:00:011` (`YtDlpArgs.Clock`).
 - `Times.Read("-Infinity")` is a time.
 - `C:*.txt` looks in the current folder, and then for `C:\name` (`Run.Files`).
+- `"sounds": "Chime,Pop"` is read as `Off` (`Preferences`).
 - "Copy as command" does not quote a word that ends in a line break.
 - `--files-from -` keeps a byte order mark in front of the first name.
 
@@ -39,3 +40,4 @@ Better in Rust:
 
 - A title with half an emoji no longer loses the finished file (`OutputReader.TryFile`).
 - Ctrl+C ends an open question, `ü` can be typed into `-`, and `-o NUL` says a sentence.
+- Settings no longer start again when another program has `settings.json` for a moment (`Preferences.Load`). It waits up to a second.

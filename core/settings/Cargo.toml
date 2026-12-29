@@ -1,0 +1,38 @@
+[package]
+name = "odd-settings"
+description = "What the person has chosen, and what the window and the command line share"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+odd-base.workspace = true
+odd-commands.workspace = true
+odd-tools.workspace = true
+serde.workspace = true
+# "raw_value": every field is read by itself, in the way of .NET.
+serde_json = { workspace = true, features = ["raw_value"] }
+unicode-normalization = "0.1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Registry",
+    "Win32_System_Time",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+odd-tools = { workspace = true, features = ["made-up"] }
+
+[lints]
+workspace = true
