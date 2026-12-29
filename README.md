@@ -193,14 +193,14 @@ OddDownloader is in English for now. The texts are in [`src/OddDownloader/Locali
 
 ## Build from source
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and [Rust](https://rustup.rs).
 
 ```bash
 git clone --recurse-submodules https://github.com/jasperdevs/odd-downloader.git
 cd odd-downloader
 dotnet run --project src/OddDownloader            # Windows
 dotnet run --project src/OddDownloader.Desktop    # Linux and macOS
-dotnet test src/OddDownloader.Tests               # the engine and the command line
+(cd core && cargo test --workspace)               # the engine and the command line
 ```
 
 All three come from the same code. [ARCHITECTURE.md](ARCHITECTURE.md) explains how that works.

@@ -26,7 +26,7 @@
     <ProjectReference Include="..\OddDownloader.Toolkit\OddDownloader.Toolkit.csproj" />
     <!-- OddSnap's stand-in for a system where nothing happens. -->
     <Compile Include="$(OddSnap)OddSnap.Desktop.Tests\QuietDesktop.cs" Link="OddSnap\QuietDesktop.cs" />
-    <Compile Include="..\OddDownloader.Tests\Fakes.cs" Link="Fakes.cs" />
+    <Compile Include="..\OddDownloader.Windows.Tests\Fakes.cs" Link="Fakes.cs" />
     <None Include="Pictures\*.jpg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

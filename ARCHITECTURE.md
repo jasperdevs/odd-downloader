@@ -13,8 +13,6 @@ src/OddDownloader.Windows.Tests  every window of the Windows version, in memory
 external/odd-snap                OddSnap, pinned. See docs-internal/SHARED-CODE.md
 ```
 
-`src/OddDownloader.Engine`, `src/OddDownloader.Cli`, `src/Odd.Commands`, and `src/OddDownloader.Tests` are the engine and the command line as they were in C#. No package has them. They are only there to compare with, until they are deleted.
-
 ## The window and the engine
 
 The window is C#, and `odd_engine` beside it does the rest. `core/border` and `core/csharp` carry calls between the two. `DownloadHost` opens one downloader in the engine for as long as the app runs, and everything else is a call to it.

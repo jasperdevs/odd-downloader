@@ -46,11 +46,9 @@ jobs:
           dotnet restore OddDownloader.sln
           dotnet list OddDownloader.sln package --vulnerable --include-transitive | tee packages.txt
           ! grep -q "has the following vulnerable packages" packages.txt
-      - name: Engine and command line in Rust
+      - name: Engine and command line
         run: cargo test --workspace --locked
         working-directory: core
-      - name: Engine and command line
-        run: dotnet test src/OddDownloader.Tests --logger "console;verbosity=normal"
       - name: Windows of Linux and macOS, in memory
         run: dotnet test src/OddDownloader.Desktop.Tests --logger "console;verbosity=normal"
         env:
@@ -118,7 +116,8 @@ jobs:
       - name: Package
         run: |
           dotnet tool install -g vpk --version 0.0.1298
-          export PATH="$PATH:$HOME/.dotnet/tools"
+          export PATH="$PATH:$HOME/.dotnet/tools:$HOME/.local/bin"
+          if [ "$RUNNER_OS" = Linux ]; then python3 -m pip install --user cargo-zigbuild==0.25.0 ziglang==0.17.1; fi
           OLD_VERSION=0.0.1 scripts/packages/pack.sh ${{ matrix.rid }} dist
       - uses: actions/upload-artifact@v4
         with: { name: 'Package-${{ matrix.rid }}', path: dist/, if-no-files-found: error }

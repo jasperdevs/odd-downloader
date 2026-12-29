@@ -4,7 +4,7 @@ use odd_base::output::{self, LoadLine, ProgressMeter, Step};
 use odd_base::yt_dlp_args::{self, DownloadRequest, YtDlpSetup};
 
 fn recorded(name: &str) -> MediaInfo {
-    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/OddDownloader.Tests/Recorded/");
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/recorded/");
     MediaInfo::parse(&std::fs::read_to_string(format!("{folder}{name}.json")).unwrap()).unwrap()
 }
 

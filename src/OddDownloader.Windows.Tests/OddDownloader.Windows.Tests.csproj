@@ -21,7 +21,6 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <ProjectReference Include="..\OddDownloader\OddDownloader.csproj" />
-    <Compile Include="..\OddDownloader.Tests\Fakes.cs" Link="Fakes.cs" />
     <Compile Include="..\OddDownloader.Desktop.Tests\Scenes.cs" Link="Scenes.cs" />
     <None Include="..\OddDownloader.Desktop.Tests\Pictures\*.jpg" Link="Pictures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

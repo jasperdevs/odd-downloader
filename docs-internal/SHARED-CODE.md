@@ -18,7 +18,7 @@ Things to know:
 
 ## From OddSuite
 
-`src/Odd.Commands` is a copy of `cli/Odd.Commands` in OddSuite, from commit `5d32958`. Nothing is changed in it: what is missing is changed there, and copied again. Its `OnPath` is not used. `TerminalCommand` does the same, but a test can give it another place than the real one, and on Linux and macOS it writes a script instead of a link, because the command is the app with a first word.
+`core/commands` does what `cli/Odd.Commands` in OddSuite does (commit `5d32958`), in Rust: the same help, the same mistakes, the same exit codes. `core/border` and `core/csharp`, the way between C# and Rust, are copies from OddSuite. Nothing is changed in them: what is missing is changed there, and copied again.
 
 ## Own versions
 
