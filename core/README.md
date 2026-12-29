@@ -36,6 +36,7 @@ The same in Rust, so that both stay alike until the switch:
 - The command line changes the list without the window's lock (`TheList.AskAsync`), other than ARCHITECTURE.md says. A window that starts at that moment can write over the change.
 - Converting to "Original" sound gives a file without an extension.
 - An earlier start time does not shorten a wait that is already set: up to a minute late.
+- Without `OddDownloader.exe` in the folder above, `open` and `update` start the command itself, so `open LINK` downloads unseen (`TheApp`).
 - "Copy as command" does not quote a word that ends in a line break.
 - `--files-from -` keeps a byte order mark in front of the first name.
 
@@ -46,3 +47,4 @@ Better in Rust:
 - Settings no longer start again when another program has `settings.json` for a moment (`Preferences.Load`). It waits up to a second.
 - New videos of a followed list are noted as seen only after they are in the queue (`Following.look_and`). Before, a stop in between lost them.
 - `queue.json`, `links.json`, and `following.json` are not written over when another program has them for a moment.
+- Ctrl+C during `update` also ends the app that was asked. `follow --now` loses no new videos when it is stopped.

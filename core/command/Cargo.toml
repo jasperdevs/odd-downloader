@@ -8,12 +8,25 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[lib]
+name = "odd_command"
+
+[[bin]]
+name = "odddownloader"
+path = "src/main.rs"
+# Its page would take the name of the library's.
+doc = false
+
 [dependencies]
 odd-base.workspace = true
 odd-tools.workspace = true
 odd-settings.workspace = true
 odd-queue.workspace = true
 odd-commands.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+odd-tools = { workspace = true, features = ["made-up"] }
 serde_json.workspace = true
 
 [lints]
