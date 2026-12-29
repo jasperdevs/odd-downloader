@@ -171,11 +171,10 @@ public partial class MainWindow : Window
             tab.IsChecked = true;
         if (!IsLoaded)
             ShowPage(tab, animate: false);
-        if (tab == SettingsTab && _groups.TryGetValue(page, out var group))
+        if (tab == SettingsTab && Array.IndexOf(Groups, page) is >= 0 and var group)
         {
-            var settings = PageOf(tab);
-            settings.UpdateLayout();
-            settings.ScrollToVerticalOffset(group.TranslatePoint(default, (UIElement)settings.Content).Y);
+            _ = PageOf(tab);
+            ShowGroup(group);
         }
     }
 

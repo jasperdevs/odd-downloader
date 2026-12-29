@@ -207,7 +207,7 @@ All three come from the same code. [ARCHITECTURE.md](ARCHITECTURE.md) explains h
 
 ## Contributing
 
-Pull requests are welcome. For a larger change, open an issue first. For questions there is [Discord](https://discord.gg/SbqR2C2wBC). OddDownloader is part of [OddSuite](https://jasperdevs.github.io/odd-suite/), and donations help keep it free.
+Pull requests are welcome. For a larger change, open an issue first. Questions are welcome there too. OddDownloader is part of [OddSuite](https://jasperdevs.github.io/odd-suite/), and donations help keep it free.
 
 <p>
   <a href="https://github.com/jasperdevs/odd-downloader/issues/new/choose"><img src="assets/readme/report.png" alt="Report a problem" height="48" /></a>

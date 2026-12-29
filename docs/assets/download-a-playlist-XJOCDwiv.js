@@ -8,7 +8,7 @@ const e={html:`<p>A playlist with 80 videos is 80 times copy, paste, and wait. I
 <li>Choose a size, or only the sound, and press the button.</li>
 </ol>
 <p><picture><source media="(prefers-reduced-motion: reduce)" srcset="/odd-downloader/assets/site/list-still.webp" /><img src="/odd-downloader/assets/site/list.webp" alt="Picking videos from a playlist in OddDownloader" width="1200" height="800" loading="lazy" decoding="async" /></picture></p>
-<p>The videos go into a folder with the name of the playlist, numbered in their order. If you&#39;d rather have them all in one place, turn that off in settings under <strong>Files</strong>.</p>
+<p>The videos go into a folder with the name of the playlist, numbered in their order. If you&#39;d rather have them all in one place, turn that off in settings under <strong>Downloading</strong>.</p>
 <p>If you copied the link of a video that is part of a playlist, you get that video. Choose <strong>Show the whole list</strong> to see the rest.</p>
 <h3 id="later-when-there-are-new-videos">Later, when there are new videos</h3>
 <p>Paste the same link again. What you already have is not ticked, so you only get the new ones.</p>

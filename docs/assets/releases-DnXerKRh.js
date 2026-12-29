@@ -1,4 +1,25 @@
-const e=[{id:497794744,tag_name:"v0.1.0",published_at:"2026-12-25T22:41:30Z",body:`| Your computer | Download |
+const e=[{id:497937936,tag_name:"v0.1.1",published_at:"2026-12-26T02:00:47Z",body:`| Your computer | Download |
+| --- | --- |
+| Windows, most PCs | [Installer](https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.1/OddDownloader-Setup-x64.exe) or [portable](https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.1/OddDownloader-Portable-x64.zip) |
+| Windows on ARM | [Installer](https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.1/OddDownloader-Setup-arm64.exe) or [portable](https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.1/OddDownloader-Portable-arm64.zip) |
+| Mac with Apple silicon | [Disk image](https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.1/OddDownloader-Mac-arm64.dmg) |
+| Mac with Intel | [Disk image](https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.1/OddDownloader-Mac-x64.dmg) |
+| Linux, most computers | [AppImage](https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.1/OddDownloader-Linux-x64.AppImage) |
+| Linux on ARM | [AppImage](https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.1/OddDownloader-Linux-arm64.AppImage) |
+
+OddDownloader is not signed yet, so Windows and macOS ask before they open it the first time. [How to open it](https://jasperdevs.github.io/odd-downloader/downloads#open)
+
+Already installed? Open **About** and select **Check now**.
+
+## What's new
+
+### Fixed
+
+- The message about a finished download goes away after 4 seconds. It was 10.
+- It now slides in and out instead of appearing and vanishing all at once.
+
+Found a bug? [Report it here](https://github.com/jasperdevs/odd-downloader/issues/new/choose).
+`,html_url:"https://github.com/jasperdevs/odd-downloader/releases/tag/v0.1.1",assets:[{name:"OddDownloader-Linux-arm64.AppImage",size:50766208,browser_download_url:"https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.1/OddDownloader-Linux-arm64.AppImage"},{name:"OddDownloader-Linux-x64.AppImage",size:53687488,browser_download_url:"https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.1/OddDownloader-Linux-x64.AppImage"},{name:"OddDownloader-Mac-arm64.dmg",size:55240978,browser_download_url:"https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.1/OddDownloader-Mac-arm64.dmg"},{name:"OddDownloader-Mac-x64.dmg",size:58507288,browser_download_url:"https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.1/OddDownloader-Mac-x64.dmg"},{name:"OddDownloader-Portable-arm64.zip",size:17600749,browser_download_url:"https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.1/OddDownloader-Portable-arm64.zip"},{name:"OddDownloader-Portable-x64.zip",size:17767521,browser_download_url:"https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.1/OddDownloader-Portable-x64.zip"},{name:"OddDownloader-Setup-arm64.exe",size:20212989,browser_download_url:"https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.1/OddDownloader-Setup-arm64.exe"},{name:"OddDownloader-Setup-x64.exe",size:20379760,browser_download_url:"https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.1/OddDownloader-Setup-x64.exe"}]},{id:497794744,tag_name:"v0.1.0",published_at:"2026-12-25T22:41:30Z",body:`| Your computer | Download |
 | --- | --- |
 | Windows, most PCs | [Installer](https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.0/OddDownloader-Setup-x64.exe) or [portable](https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.0/OddDownloader-Portable-x64.zip) |
 | Windows on ARM | [Installer](https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.0/OddDownloader-Setup-arm64.exe) or [portable](https://github.com/jasperdevs/odd-downloader/releases/download/v0.1.0/OddDownloader-Portable-arm64.zip) |

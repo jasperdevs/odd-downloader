@@ -201,13 +201,13 @@ public class WindowLookTests
         AppThread.Settle();
     });
 
-    /// <summary>A list that is followed is on the page for files at once, and can be stopped there.</summary>
+    /// <summary>A list that is followed is on its page of the settings at once, and can be stopped there.</summary>
     [Fact]
     public void AFollowedListIsOnThePageAtOnce() => AppThread.Run(() =>
     {
         AppThread.UseLook(mac: false, dark: true);
         using var scenes = new Scenes(AppThread.DataFolder, Path.Combine(AppContext.BaseDirectory, "Pictures"));
-        var window = (OddDownloader.UI.MainWindow)scenes.Open("Files", Wait);
+        var window = (OddDownloader.UI.MainWindow)scenes.Open("Downloading", Wait);
         bool Offered() => Scenes.Find<Wpf.Ui.Controls.Button>(window).Single(b => b.Content as string == "Look now").IsEnabled;
         Assert.False(Offered());
         var list = scenes.Host.Fetcher.LookUpAsync(Scenes.Films, true, scenes.Host.Queue.Options, CancellationToken.None).GetAwaiter().GetResult();

@@ -105,19 +105,22 @@ public partial class MainWindow
         });
         _startAll = Do("Start all now", () => _host.Queue.StartAllNow());
         _startAll.Margin = new Thickness(0, 0, 8, 0);
-        page.Children.Add(_activeHead = Head("Downloading", _startAll, _pauseAll));
-        page.Children.Add(_active);
+        // Each head keeps its distance from the list above it. The first one has nothing above it but the choices.
+        var lists = new StackPanel { Margin = new Thickness(0, -12, 0, 0) };
+        page.Children.Add(lists);
+        lists.Children.Add(_activeHead = Head("Downloading", _startAll, _pauseAll));
+        lists.Children.Add(_active);
 
         var again = Do("Try all again", () => { foreach (var id in _bad.ToList()) _host.Queue.Resume(id); });
         again.Margin = new Thickness(0, 0, 8, 0);
-        page.Children.Add(_failedHead = Head("Did not work", again, Do("Clear", () => _host.Queue.ClearEnded(failed: true, only: _bad.ToHashSet()))));
-        page.Children.Add(_failed);
+        lists.Children.Add(_failedHead = Head("Did not work", again, Do("Clear", () => _host.Queue.ClearEnded(failed: true, only: _bad.ToHashSet()))));
+        lists.Children.Add(_failed);
 
         // Only what can be seen goes. Those that a word has hidden stay.
-        page.Children.Add(_endedHead = Head("Finished", _clear = DoTwice("Clear the list", () => IsSearching ? T("Clear these {0}?", _found.Count) : T("Clear all {0}?", _found.Count),
+        lists.Children.Add(_endedHead = Head("Finished", _clear = DoTwice("Clear the list", () => IsSearching ? T("Clear these {0}?", _found.Count) : T("Clear all {0}?", _found.Count),
             () => { _host.Queue.ClearEnded(only: _found.ToHashSet()); _linkBox?.Focus(); })));
         _clear.ToolTip = T("The files stay.");
-        page.Children.Add(_ended);
+        lists.Children.Add(_ended);
         page.Children.Add(_empty = MakeEmpty());
 
         page.AllowDrop = true;
@@ -130,15 +133,16 @@ public partial class MainWindow
     /// <summary>One link or many, Auto, and where files go.</summary>
     private Grid MakeTopRow()
     {
-        var row = new Grid { HorizontalAlignment = System.Windows.HorizontalAlignment.Center };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        // In line with what is below: the tabs at the left edge, the rest at the right one.
+        var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _modes = WithIndicator(Tabs("One link or many", _host.Settings.ManyLinks ? 1 : 0, index =>
         {
             if (_host.Settings.ManyLinks != (index == 1)) _host.Settings.Change(s => s.ManyLinks = index == 1);
         }, "One link", "Many links"));
-        _modes.Margin = new Thickness(0, 0, 16, 0);
+        _modes.Margin = new Thickness(_modes.Margin.Left, 0, 16, 0);
         row.Children.Add(_modes);
 
         _auto = Switch(_host.Settings.Auto, on =>
@@ -155,8 +159,6 @@ public partial class MainWindow
         name.Margin = new Thickness(0, 0, 8, 0);
         name.ToolTip = _auto.ToolTip;
         var auto = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { name, _auto } };
-        Grid.SetColumn(auto, 1);
-        row.Children.Add(auto);
 
         var icon = Text("\uE8B7", "SettingIconGlyph");
         (icon.FontSize, icon.Margin) = (16, new Thickness(0, 0, 8, 0));
@@ -168,10 +170,12 @@ public partial class MainWindow
         DockPanel.SetDock(icon, Dock.Left);
         inside.Children.Add(icon);
         inside.Children.Add(_folderText);
-        _folder = new Button { Content = inside, Height = Sizes.ControlHeight, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        _folder = new Button { Content = inside, Height = Sizes.ControlHeight, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(0, 0, 16, 0), HorizontalAlignment = System.Windows.HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         _folder.Click += (_, _) => ChooseFolder();
-        Grid.SetColumn(_folder, 2);
+        Grid.SetColumn(_folder, 1);
         row.Children.Add(_folder);
+        Grid.SetColumn(auto, 2);
+        row.Children.Add(auto);
         ShowFolder();
         return row;
     }

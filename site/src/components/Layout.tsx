@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
-import { DiscordIcon, GitHubIcon } from "./Icons";
+import { GitHubIcon } from "./Icons";
 import Logo, { Name } from "./Logo";
 import { useStarCount } from "../hooks/useStarCount";
 import { addressIn, blog, language, languages, start, t, type Key } from "../i18n";
 
 const titles: Record<string, Key> = { "/downloads": "nav.downloads", "/blog": "nav.blog", "/donate": "nav.donate", "/privacy": "foot.privacy" };
 const repo = "https://github.com/jasperdevs/odd-downloader";
-const discord = "https://discord.gg/SbqR2C2wBC";
 
 function Brand() {
   return (
@@ -47,7 +46,6 @@ export default function Layout() {
           <nav aria-label={t("nav.primary")}>
             <NavLink to="/downloads/">{t("nav.downloads")}</NavLink>
             <NavLink to="/donate/">{t("nav.donate")}</NavLink>
-            <a href={discord} target="_blank" rel="noopener noreferrer" aria-label="Discord" title="Discord"><DiscordIcon /></a>
             <a href={repo} target="_blank" rel="noopener noreferrer" aria-label={stars > 0 ? `${t("nav.stars")}: ${stars.toLocaleString(language)}` : "GitHub"}>
               <GitHubIcon />
               {stars > 0 && <span>{stars.toLocaleString(language)}</span>}
@@ -68,7 +66,6 @@ export default function Layout() {
           </div>
           <div>
             <a href={repo} target="_blank" rel="noopener noreferrer">GitHub</a>
-            <a href={discord} target="_blank" rel="noopener noreferrer">Discord</a>
             {start === import.meta.env.BASE_URL ? <Link to="/blog/">{t("nav.blog")}</Link> : <a href={blog}>{t("nav.blog")}</a>}
             <a href={`${repo}/releases`} target="_blank" rel="noopener noreferrer">{t("foot.changelog")}</a>
             <Link to="/privacy/">{t("foot.privacy")}</Link>

@@ -90,7 +90,7 @@ Whatever the window can do, a script can do too. A test reads the source of the 
 
 | In the window | Why |
 |---|---|
-| "Website", "Report a problem" with "Open GitHub", "Discord" with "Join the Discord", "More Odd apps", "Support the work" with "Donate" | They open a page in your browser. The addresses are in the [README](../README.md) |
+| "Website", "Report a problem" with "Open GitHub", "More Odd apps", "Support the work" with "Donate" | They open a page in your browser. The addresses are in the [README](../README.md) |
 | "Close" | It closes a window |
 | "More", "Presets, and when to start" | They open a menu |
 

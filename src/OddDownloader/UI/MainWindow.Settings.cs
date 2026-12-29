@@ -22,22 +22,33 @@ public partial class MainWindow
 {
     private Preferences Settings => _host.Settings;
 
-    /// <summary>The groups of the page, to go to one of them from elsewhere.</summary>
-    private readonly Dictionary<string, FrameworkElement> _groups = [];
+    /// <summary>The groups of the page. One is seen at a time, so that nobody scrolls past the others.</summary>
+    private static readonly string[] Groups = ["General", "Downloading", "Files", "Sites"];
+    private StackPanel? _groupTabs;
+    private int _group;
 
     private StackPanel BuildSettings()
     {
-        var page = new StackPanel();
-        foreach (var (name, group) in ((string, StackPanel)[])[("General", BuildGeneral()), ("Files", BuildFiles()), ("Sites", BuildSites())])
+        StackPanel[] all = [BuildGeneral(), BuildDownloading(), BuildFiles(), BuildSites()];
+        void Show()
         {
-            var title = Text(T(name));
-            (title.FontSize, title.FontWeight, title.Margin) = (Sizes.Subtitle, FontWeights.SemiBold, new Thickness(0, page.Children.Count == 0 ? 0 : 36, 0, 12));
-            AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
-            page.Children.Add(_groups[name] = title);
-            page.Children.Add(group);
+            for (var i = 0; i < all.Length; i++) all[i].Visibility = i == _group ? Visibility.Visible : Visibility.Collapsed;
         }
-        return page;
+        _groupTabs = Tabs("Settings", _group, index =>
+        {
+            _group = index;
+            Show();
+            if (_pages.TryGetValue(SettingsTab, out var page)) page.ScrollToVerticalOffset(0);
+        }, Groups);
+        var tabs = WithIndicator(_groupTabs);
+        tabs.Margin = new Thickness(tabs.Margin.Left, 0, 0, 16);
+        Show();
+        var whole = new StackPanel { Children = { tabs } };
+        foreach (var group in all) whole.Children.Add(group);
+        return whole;
     }
+
+    private void ShowGroup(int index) => ((System.Windows.Controls.RadioButton)_groupTabs!.Children[index]).IsChecked = true;
 
     // ── General ──────────────────────────────────────────────────
 
@@ -51,30 +62,11 @@ public partial class MainWindow
         page.Children.Add(Setting("\uE7AD", "Disable animations", "Turn off movement and fades.",
             Switch(Settings.NoAnimations, on => { Settings.Change(s => s.NoAnimations = on); Motion.Disabled = on; })));
 
-        page.Children.Add(Heading("Downloading"));
-
-        var where = Note(Settings.RealFolder);
-        OddSnap.Services.LocalizationService.SetIsLeftToRight(where, true);
-        page.Children.Add(Setting("\uE8B7", "Folder", "", Do("Change", () => { ChooseFolder(); where.Text = Settings.RealFolder; }), below: where));
-        page.Children.Add(Setting("\uE8A7", "Notice copied links", "Copy the address of a video in your browser, and it is in here already. Links without a video are left alone.",
-            Switch(Settings.NoticeLinks, on => { Settings.Change(s => s.NoticeLinks = on); ListenToClipboard(); })));
-        page.Children.Add(Setting("\uE896", "Downloads at the same time", "More at once is not always faster, and some sites do not like it.",
-            Choice(Settings.AtOnce, n => Settings.Change(s => s.AtOnce = n), [.. new[] { 1, 2, 3, 4, 5, 6, 8, 10 }.Union([Settings.AtOnce]).Order().Select(n => (n.ToString(), n))])));
-        page.Children.Add(Setting("\uE945", "Speed limit", "For each download, so that the rest of your home can use the internet too.",
-            Choice(Settings.SpeedLimit ?? 0, n => Settings.Change(s => s.SpeedLimit = n == 0 ? null : n),
-                [(T("No limit"), 0L), .. new long[] { 500 << 10, 1 << 20, 2 << 20, 5 << 20, 10 << 20 }.Union(Settings.SpeedLimit is { } own ? [own] : []).Order().Select(n => (T("{0}/s", Words.Size(n)), n))])));
+        page.Children.Add(Heading("When you do something else"));
         page.Children.Add(Setting("\uE7E8", "Keep going when the window is closed", "Downloads that are running finish first. Then OddDownloader ends by itself.",
             Switch(Settings.KeepRunning, on => Settings.Change(s => s.KeepRunning = on))));
         page.Children.Add(Setting("\uEA8F", "Tell me when a download is done", "A small message in the corner, when you are doing something else.",
             Switch(Settings.TellWhenDone, on => Settings.Change(s => s.TellWhenDone = on))));
-
-        Button? forget = null;
-        forget = DoTwice("Forget all", () => T("Forget everything?"), () =>
-        {
-            _host.ForgetDone();
-            forget!.IsEnabled = false;
-        });
-        page.Children.Add(Setting("\uE81C", "Downloaded before", "OddDownloader remembers what you have, and leaves it out of playlists. If it forgets, your files stay.", forget));
 
         if (TerminalCommand.IsPossible)
         {
@@ -117,6 +109,42 @@ public partial class MainWindow
         return Setting("\uE765", "Use in the terminal", "Type odddownloader and a link in any new terminal. It does all the window does, also in scripts.", box, below: state);
     }
 
+    // ── Downloading ──────────────────────────────────────────────
+
+    private StackPanel BuildDownloading()
+    {
+        var page = new StackPanel();
+        page.Children.Add(Heading("Where files go", first: true));
+        var where = Note(Settings.RealFolder);
+        OddSnap.Services.LocalizationService.SetIsLeftToRight(where, true);
+        page.Children.Add(Setting("\uE8B7", "Folder", "", Do("Change", () => { ChooseFolder(); where.Text = Settings.RealFolder; }), below: where));
+        page.Children.Add(Setting("\uE8F4", "A folder for each playlist", "With the videos numbered in their order.", Switch(Settings.ListFolders, on => Settings.Change(s => s.ListFolders = on))));
+
+        page.Children.Add(Heading("Speed"));
+        page.Children.Add(Setting("\uE896", "Downloads at the same time", "More at once is not always faster, and some sites do not like it.",
+            Choice(Settings.AtOnce, n => Settings.Change(s => s.AtOnce = n), [.. new[] { 1, 2, 3, 4, 5, 6, 8, 10 }.Union([Settings.AtOnce]).Order().Select(n => (n.ToString(), n))])));
+        page.Children.Add(Setting("\uE945", "Speed limit", "For each download, so that the rest of your home can use the internet too.",
+            Choice(Settings.SpeedLimit ?? 0, n => Settings.Change(s => s.SpeedLimit = n == 0 ? null : n),
+                [(T("No limit"), 0L), .. new long[] { 500 << 10, 1 << 20, 2 << 20, 5 << 20, 10 << 20 }.Union(Settings.SpeedLimit is { } own ? [own] : []).Order().Select(n => (T("{0}/s", Words.Size(n)), n))])));
+
+        page.Children.Add(Heading("Links"));
+        page.Children.Add(Setting("\uE8A7", "Notice copied links", "Copy the address of a video in your browser, and it is in here already. Links without a video are left alone.",
+            Switch(Settings.NoticeLinks, on => { Settings.Change(s => s.NoticeLinks = on); ListenToClipboard(); })));
+        Button? forget = null;
+        forget = DoTwice("Forget all", () => T("Forget everything?"), () =>
+        {
+            _host.ForgetDone();
+            forget!.IsEnabled = false;
+        });
+        page.Children.Add(Setting("\uE81C", "Downloaded before", "OddDownloader remembers what you have, and leaves it out of playlists. If it forgets, your files stay.", forget));
+
+        page.Children.Add(Heading("Playlists and channels"));
+        _followed = new StackPanel();
+        page.Children.Add(_followed);
+        ShowFollowed();
+        return page;
+    }
+
     // ── Files ────────────────────────────────────────────────────
 
     private StackPanel BuildFiles()
@@ -125,11 +153,11 @@ public partial class MainWindow
         page.Children.Add(Heading("Names", first: true));
         page.Children.Add(MakeNames());
 
-        page.Children.Add(Heading("In the file"));
-        page.Children.Add(Setting("\uE946", "Details", "Title, author, date, and the link it came from.", Switch(Settings.Details, on => Settings.Change(s => s.Details = on))));
-        page.Children.Add(Setting("\uE91B", "Cover", "The picture of the video, for your music player and file manager.", Switch(Settings.Cover, on => Settings.Change(s => s.Cover = on))));
-        page.Children.Add(Setting("\uE8FD", "Chapters", "Jump to them in players that show chapters.", Switch(Settings.Chapters, on => Settings.Change(s => s.Chapters = on))));
-
+        page.Children.Add(Heading("Inside the file"));
+        page.Children.Add(Fold("\uE946", "Title, cover, and chapters", "What players and file managers show about it.",
+            Setting("\uE946", "Details", "Title, author, date, and the link it came from.", Switch(Settings.Details, on => Settings.Change(s => s.Details = on))),
+            Setting("\uE91B", "Cover", "The picture of the video, for your music player and file manager.", Switch(Settings.Cover, on => Settings.Change(s => s.Cover = on))),
+            Setting("\uE8FD", "Chapters", "Jump to them in players that show chapters.", Switch(Settings.Chapters, on => Settings.Change(s => s.Chapters = on)))));
         page.Children.Add(Setting("\uE8C6", "Sponsor parts", "The parts that viewers have marked in SponsorBlock, for videos from YouTube.",
             Choice(Settings.Sponsors, parts => Settings.Change(s => s.Sponsors = parts), (T("Keep"), SponsorParts.Keep), (T("Mark as chapters"), SponsorParts.Mark), (T("Cut out"), SponsorParts.Remove), (T("Cut out, with intros and endings"), SponsorParts.More))));
         page.Children.Add(Setting("\uE767", "Language of the sound", "Some videos come in several. Where yours is missing, you get the original.",
@@ -157,14 +185,6 @@ public partial class MainWindow
         page.Children.Add(automatic);
         ShowMore();
 
-        page.Children.Add(Heading("Playlists"));
-        page.Children.Add(Setting("\uE8F4", "A folder for each playlist", "With the videos numbered in their order.", Switch(Settings.ListFolders, on => Settings.Change(s => s.ListFolders = on))));
-        _followed = new StackPanel();
-        page.Children.Add(_followed);
-        ShowFollowed();
-
-        page.Children.Add(Heading("For people who know yt-dlp"));
-        page.Children.Add(MakeOptions());
         return page;
     }
 
@@ -286,8 +306,7 @@ public partial class MainWindow
         page.Children.Add(MakeSignIn());
 
         page.Children.Add(Heading("Helpers"));
-        var about = Text(T("These do the work, and are updated apart from OddDownloader, because sites change all the time. Each file is checked before it is used."), "SectionDescription");
-        page.Children.Add(about);
+        var inside = new List<UIElement>();
         foreach (var (tool, text) in ((Tool, string)[])[(Tool.YtDlp, "Knows the sites and downloads from them."), (Tool.Ffmpeg, "Joins picture and sound, and makes audio files."), (Tool.Deno, "Runs the small programs that YouTube needs, shut off from your files.")])
         {
             var state = Note("");
@@ -304,14 +323,18 @@ public partial class MainWindow
                 ShowHelpers();
             });
             back.ToolTip = T("Use the version from before the last update");
-            page.Children.Add(Setting("\uE90F", Downloader.Name(tool), text, back, below: state));
+            inside.Add(Setting("\uE90F", Downloader.Name(tool), text, back, below: state));
             _helperCards[tool] = (state, back);
         }
 
         _updateHelpers = Do("Update now", () => _ = UpdateHelpersAsync());
-        page.Children.Add(Setting("\uE895", "Look for newer ones", "This also happens by itself every few days, and when a site stops working.", _updateHelpers));
-        page.Children.Add(Setting("\uE945", "Use the daily yt-dlp when needed", "When a site has changed, the fix is often there the same day. OddDownloader only takes it when the usual one fails.",
+        inside.Add(Setting("\uE895", "Look for newer ones", "This also happens by itself every few days, and when a site stops working.", _updateHelpers));
+        inside.Add(Setting("\uE945", "Use the daily yt-dlp when needed", "When a site has changed, the fix is often there the same day. OddDownloader only takes it when the usual one fails.",
             Switch(Settings.DailyWhenNeeded, on => Settings.Change(s => s.DailyWhenNeeded = on))));
+        page.Children.Add(Fold("\uE90F", "yt-dlp, FFmpeg, and Deno", "These do the work. They keep themselves up to date, and each file is checked before it is used.", [.. inside]));
+
+        page.Children.Add(Heading("For people who know yt-dlp"));
+        page.Children.Add(MakeOptions());
         return page;
     }
 
@@ -416,7 +439,6 @@ public partial class MainWindow
         page.Children.Add(Heading("Help"));
         page.Children.Add(Setting("\uE8A7", "Website", "", Do("Open", () => AppSystem.Open(Updates.Website))));
         page.Children.Add(Setting("\uEBE8", "Report a problem", "Ideas are welcome too.", Do("Open GitHub", () => AppSystem.Open(Updates.Repository + "/issues/new/choose"))));
-        page.Children.Add(Setting("\uE76E", "Discord", "Ask for help, share ideas, and see what comes next.", Do("Join the Discord", () => AppSystem.Open(Updates.Discord))));
         page.Children.Add(Setting("\uE923", "More Odd apps", "OddDownloader is part of OddSuite.", Do("Open", () => AppSystem.Open(Updates.Suite))));
         page.Children.Add(Setting("\uE734", "Support the work", "OddDownloader is free. A small donation helps to keep it that way.", Do("Donate", () => AppSystem.Open(Updates.Website + "donate"))));
         page.Children.Add(Setting("\uE8A5", "Log", "What went wrong lately, for a report. There are no links and no titles in it.", Do("Show", () =>

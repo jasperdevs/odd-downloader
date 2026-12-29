@@ -18,7 +18,7 @@ internal sealed class ChoicesCard : Border
     private readonly Preferences _settings;
     private readonly WrapPanel _line = new();
     private readonly StackPanel _more = new() { Visibility = Visibility.Collapsed };
-    private readonly ComboBox _quality = new() { MinWidth = 188 }, _format = new() { MinWidth = 96 }, _preset = new() { MinWidth = 140 };
+    private readonly ComboBox _quality = new() { MinWidth = 160 }, _format = new() { MinWidth = 96 }, _preset = new() { MinWidth = 140 };
     private readonly TextBlock _qualityName, _startNote = Note(""), _presetNote = Note("");
     private readonly TextBlock _autoNote = Note(T("Auto downloads a link at once. Turn it off to see the video first, or to get only a part of it."));
     private readonly StackPanel _qualityPart;
@@ -42,7 +42,14 @@ internal sealed class ChoicesCard : Border
         var quality = _qualityPart = Named("Quality", _quality);
         _qualityName = (TextBlock)quality.Children[0];
         _line.Children.Add(quality);
-        _line.Children.Add(Named("Format", _format));
+        var format = Named("Format", _format);
+        _line.Children.Add(format);
+        // "1080p" and "MP4" say what they are. Without the words before them all of it stays on one line in a narrow window.
+        SizeChanged += (_, _) =>
+        {
+            _qualityName!.Visibility = format.Children[0].Visibility = ActualWidth < 620 ? Visibility.Collapsed : Visibility.Visible;
+            _quality.MinWidth = ActualWidth < 480 ? 112 : 160;
+        };
         _quality.SelectionChanged += (_, _) => QualityChosen();
         _format.SelectionChanged += (_, _) => FormatChosen();
 

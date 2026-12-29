@@ -13,7 +13,6 @@ namespace OddDownloader.Services;
 /// <summary>Newer versions of OddDownloader itself, from the releases on GitHub.</summary>
 internal static class Updates
 {
-    public const string Discord = "https://discord.gg/SbqR2C2wBC";
     public const string Suite = "https://jasperdevs.github.io/odd-suite/";
     public const string Repository = "https://github.com/jasperdevs/odd-downloader";
     public const string Website = "https://jasperdevs.github.io/odd-downloader/";

@@ -16,7 +16,7 @@ namespace OddDownloader.Looks;
 internal sealed class Scenes : IDisposable
 {
     public static readonly string[] Names =
-        ["Start", "Helpers", "Found", "NotFound", "Empty", "Smallest", "More", "Search", "Video", "Audio", "Part", "List", "Many", "Failed", "Live", "Later", "Downloads", "General", "Files", "Sites", "About", "Narrow", "NarrowMenu", "NarrowFound", "Toast", "ToastLive", "News"];
+        ["Start", "Helpers", "Found", "NotFound", "Empty", "Smallest", "More", "Search", "Video", "Audio", "Part", "List", "Many", "Failed", "Live", "Later", "Downloads", "General", "Downloading", "HelpersOpen", "Files", "Sites", "About", "Narrow", "NarrowMenu", "NarrowFound", "Toast", "ToastLive", "News"];
 
     /// <summary>For a quick look at some of them: "mac-dark-Empty,Video". Without it, all are drawn.</summary>
     public static bool IsWanted(string picture) => Environment.GetEnvironmentVariable("ODDDOWNLOADER_LOOKS") is not { Length: > 0 } wanted
@@ -205,7 +205,12 @@ internal sealed class Scenes : IDisposable
             case "Failed": window.AddText(Gone, typed: false); window.AddText(Gone + "-too", typed: false); break;
             case "Live": window.AddText(Live, typed: false); break;
             case "NarrowMenu": Press((System.Windows.Controls.Primitives.ButtonBase)window.FindName("MenuButton")); break;
-            case "General" or "Files" or "Sites" or "About": window.Open(name); break;
+            case "HelpersOpen":
+                window.Open("Sites");
+                settle();
+                Press(Find<Wpf.Ui.Controls.Button>(window).Single(b => b.IsVisible && System.Windows.Automation.AutomationProperties.GetName(b) == "yt-dlp, FFmpeg, and Deno"));
+                break;
+            case "General" or "Downloading" or "Files" or "Sites" or "About": window.Open(name); break;
         }
 
         settle();

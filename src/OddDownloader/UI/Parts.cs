@@ -126,6 +126,34 @@ internal static partial class Parts
         return Card(row);
     }
 
+    /// <summary>A row with others behind it, which most people never need. They come below it with a click.</summary>
+    public static StackPanel Fold(string glyph, string title, string about, params UIElement[] inside)
+    {
+        var body = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(24, 0, 0, 0) };
+        foreach (var one in inside) body.Children.Add(one);
+        Button? arrow = null;
+        void Turn()
+        {
+            var open = body.Visibility != Visibility.Visible;
+            body.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            // The same arrow turned around: Linux and the Mac have none that points up.
+            arrow!.RenderTransform = new System.Windows.Media.RotateTransform(open ? 180 : 0);
+            AutomationProperties.SetHelpText(arrow, T(open ? "Open" : "Closed"));
+        }
+        arrow = Icon("\uE70D", T(title), Turn);
+        arrow.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
+        var row = Setting(glyph, title, about, arrow);
+        AutomationProperties.SetHelpText(arrow, T("Closed"));
+        row.Cursor = System.Windows.Input.Cursors.Hand;
+        // The button keeps its own clicks to itself.
+        row.MouseLeftButtonUp += (_, _) => Turn();
+        var both = new StackPanel { Children = { row, body } };
+        // Linux and the Mac join cards that touch, and these are boxes of their own.
+        if (System.Windows.Application.Current?.TryFindResource("#HistoryTabIndicator") is not null)
+            (body.Margin, both.Margin) = (new Thickness(24, 8, 0, 0), new Thickness(0, 0, 0, 8));
+        return both;
+    }
+
     /// <summary>For what can't be taken back: the first click asks, and a second one within a few seconds does it.</summary>
     /// <remarks>What is asked about can change in between. Then <see cref="TakeBack"/> takes the question away.</remarks>
     public static Button DoTwice(string text, Func<string> ask, Action clicked)

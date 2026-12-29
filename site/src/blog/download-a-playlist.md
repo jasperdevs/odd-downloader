@@ -19,7 +19,7 @@ As always, only download what you have the right to. Your own channel, for examp
 
 ![Picking videos from a playlist in OddDownloader](list)
 
-The videos go into a folder with the name of the playlist, numbered in their order. If you'd rather have them all in one place, turn that off in settings under **Files**.
+The videos go into a folder with the name of the playlist, numbered in their order. If you'd rather have them all in one place, turn that off in settings under **Downloading**.
 
 If you copied the link of a video that is part of a playlist, you get that video. Choose **Show the whole list** to see the rest.
 
