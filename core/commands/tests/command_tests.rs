@@ -496,10 +496,11 @@ fn a_result_that_cannot_be_written_is_no_success() {
 }
 
 fn example() -> String {
-    // Beside the folder of the tests: target/debug/deps, and target/debug/examples.
+    // In target/debug/examples. Where in target/debug the tests are depends on the version of cargo.
     let here = std::env::current_exe().unwrap();
     let name = format!("oddcheck{}", std::env::consts::EXE_SUFFIX);
-    here.parent().unwrap().with_file_name("examples").join(name).to_str().unwrap().to_owned()
+    let found = here.ancestors().map(|folder| folder.join("examples").join(&name)).find(|file| file.is_file());
+    found.expect("cargo test makes the examples too").to_str().unwrap().to_owned()
 }
 
 fn find(name: &str) -> Option<String> {

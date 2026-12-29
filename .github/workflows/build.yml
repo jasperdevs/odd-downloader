@@ -47,14 +47,15 @@ jobs:
           dotnet list OddDownloader.sln package --vulnerable --include-transitive | tee packages.txt
           ! grep -q "has the following vulnerable packages" packages.txt
       - name: Engine and command line
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked --no-fail-fast
         working-directory: core
       - name: Windows of Linux and macOS, in memory
+        if: ${{ !cancelled() }}
         run: dotnet test src/OddDownloader.Desktop.Tests --logger "console;verbosity=normal"
         env:
           ODDDOWNLOADER_TEST_PICTURES: ${{ github.workspace }}/pictures
       - name: Windows of Windows
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: dotnet test src/OddDownloader.Windows.Tests --logger "console;verbosity=normal"
         env:
           ODDDOWNLOADER_TEST_PICTURES: ${{ github.workspace }}/pictures
