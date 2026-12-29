@@ -620,7 +620,7 @@ dependencies = [
 
 [[package]]
 name = "odd-base"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -631,11 +631,11 @@ dependencies = [
 
 [[package]]
 name = "odd-border"
-version = "0.1.1"
+version = "0.2.0"
 
 [[package]]
 name = "odd-commands"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "libc",
  "serde",
@@ -645,7 +645,7 @@ dependencies = [
 
 [[package]]
 name = "odd-engine"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "odd-base",
  "odd-border",
@@ -658,7 +658,7 @@ dependencies = [
 
 [[package]]
 name = "odd-queue"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "libc",
  "odd-base",
@@ -671,7 +671,7 @@ dependencies = [
 
 [[package]]
 name = "odd-settings"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "libc",
  "odd-base",
@@ -685,7 +685,7 @@ dependencies = [
 
 [[package]]
 name = "odd-tools"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "libc",
  "rsa",
@@ -704,7 +704,7 @@ dependencies = [
 
 [[package]]
 name = "odddownloader"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "odd-base",
  "odd-commands",

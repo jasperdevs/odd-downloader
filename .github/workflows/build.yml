@@ -92,6 +92,9 @@ jobs:
       - name: Install, use, update and remove it
         shell: pwsh
         run: ./scripts/try/try.ps1 -Setup (Get-Item dist-old/*-Setup.exe) -Releases dist -Pictures pictures
+      - name: Update from the version that people have
+        shell: pwsh
+        run: ./scripts/try/upgrade.ps1 -Releases dist -Processor ("${{ matrix.rid }}".Split('-')[1])
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'Try-${{ matrix.rid }}', path: pictures/, if-no-files-found: ignore }
@@ -135,6 +138,8 @@ jobs:
           # Unpacked, because there is no FUSE here.
           export APPIMAGE_EXTRACT_AND_RUN=1 NO_CLEANUP=1
           xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash session.sh
+          rid=${{ matrix.rid }}
+          xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- scripts/try/upgrade.sh dist "${rid#*-}"
       - name: Use and update it on macOS
         if: runner.os == 'macOS'
         run: |
@@ -143,6 +148,8 @@ jobs:
           ls -l image; hdiutil detach image
           ditto -x -k dist-old/*-Portable.zip /Applications
           scripts/try/try.sh /Applications/OddDownloader.app/Contents/MacOS/OddDownloader dist pictures
+          rid=${{ matrix.rid }}
+          scripts/try/upgrade.sh dist "${rid#*-}"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'Try-${{ matrix.rid }}', path: pictures/, if-no-files-found: ignore }
