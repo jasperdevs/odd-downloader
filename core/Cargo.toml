@@ -1,5 +1,5 @@
 [workspace]
-members = ["border", "base", "tools", "queue", "commands", "command", "engine"]
+members = ["border", "base", "tools", "settings", "queue", "commands", "command", "engine"]
 resolver = "3"
 
 [workspace.package]
@@ -14,6 +14,7 @@ publish = false
 odd-border = { path = "border" }
 odd-base = { path = "base" }
 odd-tools = { path = "tools" }
+odd-settings = { path = "settings" }
 odd-queue = { path = "queue" }
 odd-commands = { path = "commands" }
 serde = { version = "1", features = ["derive"] }

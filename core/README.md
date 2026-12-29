@@ -6,7 +6,8 @@ Everything OddDownloader does, except its windows. They stay native and ask this
 |---|---|---|
 | `base` | `Engine/{Links,Files,Media}`, `Engine/YtDlp` without `ProcessRunner` | no network, starts nothing |
 | `tools` | `Engine/Tools`, `ProcessRunner`, `AppFolders`, `SafeFile` | programs, the web, the helpers |
-| `queue` | `Engine/Queue`, `Converter`, and the services that both the window and the command line use | the list, the settings |
+| `settings` | `Preferences`, `Preset`, `SettingNames`, `Clock`, `Log`, `TerminalCommand`, `AsCommand` | what the person has chosen |
+| `queue` | `Engine/Queue`, `Converter`, `Helpers`, `WindowLine` | looking up, downloading, the list |
 | `commands` | `Odd.Commands` | how commands read and look |
 | `command` | `OddDownloader.Cli` | `odddownloader` |
 | `engine` | | what the window calls, over `border` |
@@ -23,3 +24,18 @@ Everything OddDownloader does, except its windows. They stay native and ask this
 - Comments are short and say why.
 
 ## Found
+
+The same in Rust, so that both stay alike until the switch:
+
+- A connection that breaks in the middle of a helper's download is not tried again (`ToolStore.SaveCheckedAsync`).
+- On Linux without `~/.local/share` the data folder ends up in the current folder (`AppFolders`).
+- A time whose rest is .9995 or more is written wrong for yt-dlp: 1.9996 s becomes `0:00:011` (`YtDlpArgs.Clock`).
+- `Times.Read("-Infinity")` is a time.
+- `C:*.txt` looks in the current folder, and then for `C:\name` (`Run.Files`).
+- "Copy as command" does not quote a word that ends in a line break.
+- `--files-from -` keeps a byte order mark in front of the first name.
+
+Better in Rust:
+
+- A title with half an emoji no longer loses the finished file (`OutputReader.TryFile`).
+- Ctrl+C ends an open question, `ü` can be typed into `-`, and `-o NUL` says a sentence.

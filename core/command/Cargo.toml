@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 odd-base.workspace = true
 odd-tools.workspace = true
+odd-settings.workspace = true
 odd-queue.workspace = true
 odd-commands.workspace = true
 serde_json.workspace = true
