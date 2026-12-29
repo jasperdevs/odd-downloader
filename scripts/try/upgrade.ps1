@@ -7,6 +7,9 @@ param(
     [Parameter(Mandatory)] [ValidateSet('x64', 'arm64')] [string] $Processor
 )
 $ErrorActionPreference = 'Stop'
+# GitHub does not answer now and then.
+$PSDefaultParameterValues["Invoke-WebRequest:MaximumRetryCount"] = 6
+$PSDefaultParameterValues["Invoke-WebRequest:RetryIntervalSec"] = 10
 if (-not $env:GITHUB_ACTIONS) { throw 'This writes over the settings of OddDownloader. Only for the Actions.' }
 $app = Join-Path $env:LOCALAPPDATA 'JasperDevs.OddDownloader'
 $data = Join-Path $env:LOCALAPPDATA 'OddDownloaderData'

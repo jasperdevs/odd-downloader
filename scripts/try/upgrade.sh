@@ -8,7 +8,7 @@ set -euo pipefail
 [ -n "${GITHUB_ACTIONS:-}" ] || { echo "This writes over the settings of OddDownloader. Only for the Actions." >&2; exit 1; }
 releases=$(realpath "$1")
 new=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$(dirname "$0")/../../Directory.Build.props" | head -1)
-public=$(curl -fsSI https://github.com/jasperdevs/odd-downloader/releases/latest | tr -d '\r' | sed -n 's:^[Ll]ocation\: .*/v::p')
+public=$(curl --retry 6 --retry-delay 10 --retry-all-errors -fsSI https://github.com/jasperdevs/odd-downloader/releases/latest | tr -d '\r' | sed -n 's:^[Ll]ocation\: .*/v::p')
 [ "$public" != "$new" ] || { echo "Version $new is out already. There is nothing to update."; exit 0; }
 from=https://github.com/jasperdevs/odd-downloader/releases/latest/download
 command=$HOME/.local/bin/odddownloader
@@ -17,7 +17,7 @@ pkill -x OddDownloader || true
 if [ "$(uname)" = Darwin ]; then
     data="$HOME/Library/Application Support/OddDownloader"
     program=/Applications/OddDownloader.app/Contents/MacOS/OddDownloader
-    curl -fsSL -o "$folder/before.dmg" "$from/OddDownloader-Mac-$2.dmg"
+    curl --retry 6 --retry-delay 10 --retry-all-errors -fsSL -o "$folder/before.dmg" "$from/OddDownloader-Mac-$2.dmg"
     # What try.sh has left.
     [ ! -e /Applications/OddDownloader.app ] || mv /Applications/OddDownloader.app "$folder/tried.app"
     hdiutil attach "$folder/before.dmg" -nobrowse -quiet -mountpoint "$folder/image"
@@ -26,7 +26,7 @@ if [ "$(uname)" = Darwin ]; then
 else
     data=${XDG_DATA_HOME:-$HOME/.local/share}/OddDownloader
     program=$folder/OddDownloader.AppImage
-    curl -fsSL -o "$program" "$from/OddDownloader-Linux-$2.AppImage"
+    curl --retry 6 --retry-delay 10 --retry-all-errors -fsSL -o "$program" "$from/OddDownloader-Linux-$2.AppImage"
     chmod +x "$program"
 fi
 [ ! -e "$data" ] || mv "$data" "$folder/tried-data"
