@@ -53,10 +53,14 @@ public sealed class Downloader : IDisposable
 
     public void Add(IEnumerable<Job> jobs) => Add(jobs, StartAt);
 
+    /// <summary>Somebody has given it something to download.</summary>
+    public event Action? Added;
+
     /// <summary>With the time that was chosen when the link was given.</summary>
     public void Add(IEnumerable<Job> jobs, DateTimeOffset? at)
     {
         Queue.Add(jobs.Select(job => at is null ? job : job with { StartAt = at }));
+        Added?.Invoke();
     }
 
     /// <summary>Gets what is new in the lists that are followed. All of them, or those whose time has come.</summary>

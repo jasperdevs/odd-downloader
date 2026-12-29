@@ -139,6 +139,9 @@ public partial class App : Application
         ApplyFluentControlTheme();
         Theme.Changed += ApplyFluentControlTheme;
         UiScale.Set(settings.UiScale);
+        Sounds.Use(settings.Sounds);
+        settings.Changed += () => Sounds.Use(settings.Sounds);
+        _host.Added += Sounds.Started;
 
         _host.Queue.Changed += () => Dispatcher.BeginInvoke(QueueChanged);
         _host.Queue.Ended += job => Dispatcher.BeginInvoke(() => JobEnded(job));
@@ -325,6 +328,7 @@ public partial class App : Application
     {
         if (_quitting || job.Failure == OddDownloader.Engine.YtDlp.FailureKind.Stopped)
             return;
+        Sounds.Ended(job);
         bool hidden = _window is not { IsVisible: true };
         if (_host!.Settings.TellWhenDone && (hidden || _window is { IsActive: false }))
             DoneToast.Tell(_host, job, ShowWindow);
@@ -354,6 +358,7 @@ public partial class App : Application
             await _host.Queue.CloseAsync();
         _awake?.Dispose();
         _host?.Dispose();
+        Sounds.Close();
         Shutdown();
     }
 }

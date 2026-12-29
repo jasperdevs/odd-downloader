@@ -91,8 +91,17 @@
                                 <RadioButton x:Name="DownloadsTab" Tag="&#xE896;" Content="Downloads" GroupName="Main" IsChecked="True"
                                              Checked="TabChanged" Style="{StaticResource NavItem}"/>
                                 <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="8"/>
-                                <RadioButton x:Name="SettingsTab" Tag="&#xE713;" Content="Settings" GroupName="Main"
+                                <TextBlock Text="Settings" FontSize="12" Margin="12,4,8,4" FontFamily="{DynamicResource UiFontFamily}"
+                                           Foreground="{DynamicResource ThemeTextSecondaryBrush}"/>
+                                <RadioButton x:Name="GeneralTab" Tag="&#xE9E9;" Content="General" GroupName="Main"
                                              Checked="TabChanged" Style="{StaticResource NavItem}"/>
+                                <RadioButton x:Name="DownloadingTab" Tag="&#xE945;" Content="Downloading" GroupName="Main"
+                                             Checked="TabChanged" Style="{StaticResource NavItem}"/>
+                                <RadioButton x:Name="FilesTab" Tag="&#xE8A5;" Content="Files" GroupName="Main"
+                                             Checked="TabChanged" Style="{StaticResource NavItem}"/>
+                                <RadioButton x:Name="SitesTab" Tag="&#xE8A7;" Content="Sites" GroupName="Main"
+                                             Checked="TabChanged" Style="{StaticResource NavItem}"/>
+                                <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="8"/>
                                 <RadioButton x:Name="AboutTab" Tag="&#xE946;" Content="About" GroupName="Main"
                                              Checked="TabChanged" Style="{StaticResource NavItem}"/>
                             </StackPanel>

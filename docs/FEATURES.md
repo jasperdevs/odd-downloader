@@ -55,6 +55,7 @@ Whatever the window can do, a script can do too. A test reads the source of the 
 | "Speed limit" | `odddownloader settings speed-limit 2MB`, or `--speed` for one time |
 | "Keep going when the window is closed" | `odddownloader settings keep-going off` |
 | "Tell me when a download is done" | `odddownloader settings tell-when-done off` |
+| "Sounds" | `odddownloader settings sounds chime`, or `off` |
 | "Downloaded before", with "Forget all" | `odddownloader forget` |
 | "Use in the terminal" | `odddownloader settings terminal off` |
 | "File names" | `odddownloader settings file-names "{author} - {title}"`, or `--names` for one time |

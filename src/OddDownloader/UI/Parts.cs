@@ -298,12 +298,12 @@ internal static partial class Parts
     }
 
     /// <summary>A clipboard. The icons of Linux and the Mac do not have one.</summary>
-    public static Grid ClipboardIcon()
+    public static Grid ClipboardIcon(string brush = "ThemeTextPrimaryBrush")
     {
         var board = new System.Windows.Shapes.Rectangle { Width = 14, Height = 16, RadiusX = 2.5, RadiusY = 2.5, StrokeThickness = 1.5, Margin = new Thickness(0, 2, 0, 0) };
-        board.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "ThemeTextPrimaryBrush");
+        board.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, brush);
         var clip = new System.Windows.Shapes.Rectangle { Width = 8, Height = 4, RadiusX = 1.5, RadiusY = 1.5, VerticalAlignment = VerticalAlignment.Top };
-        clip.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "ThemeTextPrimaryBrush");
+        clip.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brush);
         return new Grid { Width = 20, Height = 18, VerticalAlignment = VerticalAlignment.Center, Children = { board, clip } };
     }
 

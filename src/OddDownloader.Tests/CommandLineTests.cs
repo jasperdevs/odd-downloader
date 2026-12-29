@@ -320,7 +320,7 @@ public sealed class CommandLineTests : IDisposable
         {
             ["folder"] = folder, ["at-once"] = "4", ["speed-limit"] = "2000000", ["subtitle-languages"] = "de,pt-BR", ["sign-in"] = "firefox", ["scale"] = "110",
             ["kind"] = "audio", ["quality"] = "720", ["format"] = "webm", ["audio-quality"] = "192", ["audio-format"] = "flac", ["search-site"] = "soundcloud", ["file-names"] = "{author} - {title}",
-            ["sponsor-parts"] = "more", ["sound-language"] = "es", ["yt-dlp-options"] = "-N 8",
+            ["sponsor-parts"] = "more", ["sound-language"] = "es", ["yt-dlp-options"] = "-N 8", ["sounds"] = "chime",
         };
         foreach (var setting in SettingNames.All.Where(s => s.Name != SettingNames.Terminal))
         {

@@ -13,6 +13,7 @@ using Velopack;
 using static OddDownloader.UI.Parts;
 using Button = Wpf.Ui.Controls.Button;
 using Image = System.Windows.Controls.Image;
+using RadioButton = System.Windows.Controls.RadioButton;
 using ProgressBar = System.Windows.Controls.ProgressBar;
 using TextBlock = System.Windows.Controls.TextBlock;
 
@@ -22,33 +23,8 @@ public partial class MainWindow
 {
     private Preferences Settings => _host.Settings;
 
-    /// <summary>The groups of the page. One is seen at a time, so that nobody scrolls past the others.</summary>
-    private static readonly string[] Groups = ["General", "Downloading", "Files", "Sites"];
-    private StackPanel? _groupTabs;
-    private int _group;
-
-    private StackPanel BuildSettings()
-    {
-        StackPanel[] all = [BuildGeneral(), BuildDownloading(), BuildFiles(), BuildSites()];
-        void Show()
-        {
-            for (var i = 0; i < all.Length; i++) all[i].Visibility = i == _group ? Visibility.Visible : Visibility.Collapsed;
-        }
-        _groupTabs = Tabs("Settings", _group, index =>
-        {
-            _group = index;
-            Show();
-            if (_pages.TryGetValue(SettingsTab, out var page)) page.ScrollToVerticalOffset(0);
-        }, Groups);
-        var tabs = WithIndicator(_groupTabs);
-        tabs.Margin = new Thickness(tabs.Margin.Left, 0, 0, 16);
-        Show();
-        var whole = new StackPanel { Children = { tabs } };
-        foreach (var group in all) whole.Children.Add(group);
-        return whole;
-    }
-
-    private void ShowGroup(int index) => ((System.Windows.Controls.RadioButton)_groupTabs!.Children[index]).IsChecked = true;
+    /// <summary>The settings, a page for each group, as in OddSnap.</summary>
+    private RadioButton[] SettingsTabs => [GeneralTab, DownloadingTab, FilesTab, SitesTab];
 
     // ── General ──────────────────────────────────────────────────
 
@@ -67,6 +43,8 @@ public partial class MainWindow
             Switch(Settings.KeepRunning, on => Settings.Change(s => s.KeepRunning = on))));
         page.Children.Add(Setting("\uEA8F", "Tell me when a download is done", "A small message in the corner, when you are doing something else.",
             Switch(Settings.TellWhenDone, on => Settings.Change(s => s.TellWhenDone = on))));
+        page.Children.Add(Setting("\uE767", "Sounds", "When a download starts, is done, or did not work.",
+            Choice(Settings.Sounds, choice => { Settings.Change(s => s.Sounds = choice); Sounds.Use(choice); Sounds.Preview(); }, (T("Default"), SoundChoice.Default), (T("Soft"), SoundChoice.Soft), (T("Retro"), SoundChoice.Retro), (T("Chime"), SoundChoice.Chime), (T("Pop"), SoundChoice.Pop), (T("Click"), SoundChoice.Click), (T("Arcade"), SoundChoice.Arcade), (T("Off"), SoundChoice.Off))));
 
         if (TerminalCommand.IsPossible)
         {

@@ -17,6 +17,7 @@ public partial class MainWindow
 {
     /// <summary>More links than this get one card together.</summary>
     private const int MostCards = 4;
+    private const double MainHeight = 40;
     private const int RowsAtOnce = 60;
 
     private readonly StackPanel _cards = new(), _active = new(), _failed = new(), _ended = new();
@@ -47,24 +48,31 @@ public partial class MainWindow
         var page = _top = new StackPanel();
         page.Children.Add(MakeTopRow());
 
-        // The main thing: one click
+        // The main thing: one click. The link, the button, and how to get it are one card.
         var words = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Center };
-        var clip = ClipboardIcon();
-        clip.Margin = new Thickness(0, 0, 12, 0);
+        var clip = ClipboardIcon("TextOnAccentFillColorPrimaryBrush");
+        clip.Margin = new Thickness(0, 0, 8, 0);
         words.Children.Add(clip);
         _pasteText = Text("");
-        (_pasteText.FontSize, _pasteText.FontWeight, _pasteText.TextWrapping) = (16, FontWeights.SemiBold, TextWrapping.NoWrap);
+        (_pasteText.FontWeight, _pasteText.TextWrapping) = (FontWeights.SemiBold, TextWrapping.NoWrap);
+        _pasteText.SetResourceReference(TextBlock.ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
         words.Children.Add(_pasteText);
-        var keys = Keys("Ctrl+V");
-        keys.Margin = new Thickness(16, 0, 0, 0);
-        words.Children.Add(keys);
-        _paste = new Button { Content = words, Height = 72, HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch, HorizontalContentAlignment = System.Windows.HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 12), ToolTip = T("Takes the link that you have copied") };
+        _paste = new Button
+        {
+            Content = words, Height = MainHeight, Padding = new Thickness(16, 0, 16, 0), Appearance = Wpf.Ui.Controls.ControlAppearance.Primary, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, 0, 0, 0),
+            ToolTip = T("Takes the link that you have copied") + " (" + OddSnap.Helpers.HotkeyFormatter.Shown("Ctrl+V") + ")",
+        };
         _paste.Click += (_, _) => Paste();
-        page.Children.Add(_paste);
-
-        page.Children.Add(MakeOneLink());
-        page.Children.Add(MakeManyLinks());
+        var line = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } } };
+        line.Children.Add(MakeOneLink());
+        line.Children.Add(MakeManyLinks());
+        Grid.SetColumn(_paste, 1);
+        line.Children.Add(_paste);
         ShowMode();
+        _choices = new ChoicesCard(_host);
+        var card = new Border { Child = new StackPanel { Children = { line, _choices } }, Margin = new Thickness(0, 12, 0, 12) }.Styled("SettingCard");
+        card.Padding = new Thickness(16, 16, 16, 8);
+        page.Children.Add(card);
 
         _notice = Note("");
         _notice.Margin = new Thickness(0, 0, 0, 12);
@@ -72,8 +80,6 @@ public partial class MainWindow
         _notice.Visibility = Visibility.Collapsed;
         Announce(_notice, AutomationLiveSetting.Assertive);
         page.Children.Add(_notice);
-
-        page.Children.Add(_choices = new ChoicesCard(_host));
 
         // In a narrow window the box with the words is out of sight, and nobody should wonder where the rest of the page went.
         _foundFor = Text("");
@@ -198,7 +204,7 @@ public partial class MainWindow
     /// <summary>For those who type a link, or do not have one yet.</summary>
     private StackPanel MakeOneLink()
     {
-        _linkBox = new Wpf.Ui.Controls.TextBox { PlaceholderText = T("Or type a link, or words to search for"), Height = Sizes.ControlHeight, FontSize = Sizes.Text, ClearButtonEnabled = false };
+        _linkBox = new Wpf.Ui.Controls.TextBox { PlaceholderText = T("Type a link, or words to search for"), Height = MainHeight, VerticalContentAlignment = VerticalAlignment.Center, FontSize = Sizes.Text, ClearButtonEnabled = false };
         AutomationProperties.SetName(_linkBox, T("Link, or words to search for"));
         _linkBox.PreviewKeyDown += (_, e) =>
         {
@@ -217,7 +223,7 @@ public partial class MainWindow
             if (length > before + 10 && LinkReader.Find(_linkBox.Text).Count == 1 || LinkReader.Find(_linkBox.Text).Count > 1)
                 AddText(_linkBox.Text, typed: true);
         };
-        return _oneLink = new StackPanel { Margin = new Thickness(0, 0, 0, 12), Children = { _linkBox } };
+        return _oneLink = new StackPanel { Children = { _linkBox } };
     }
 
     /// <summary>One word with a dot in it is a link that is not whole, and not a search.</summary>
@@ -235,11 +241,11 @@ public partial class MainWindow
         _manyBox = new Wpf.Ui.Controls.TextBox { PlaceholderText = T("One link on each line"), Height = 112, FontSize = Sizes.Text, ClearButtonEnabled = false, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, VerticalContentAlignment = VerticalAlignment.Top, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(12, 8, 12, 8) };
         AutomationProperties.SetName(_manyBox, T("Links"));
         _getMany = Do("Download", TakeMany, main: true);
-        _getMany.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
+        _getMany.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
         _getMany.Margin = new Thickness(0, 8, 0, 0);
         _manyBox.TextChanged += (_, _) => { Say(""); CountMany(); SaveOpenLinks(); };
         CountMany();
-        return _manyLinks = new StackPanel { Margin = new Thickness(0, 0, 0, 12), Children = { _manyBox, _getMany } };
+        return _manyLinks = new StackPanel { Children = { _manyBox, _getMany } };
     }
 
     private void CountMany()
@@ -290,7 +296,9 @@ public partial class MainWindow
         Announce(_emptyTitle);
         _emptyHow = Quiet(T("Copy the address of a video, a song, or a playlist, and paste it above."));
         (_emptyHow.TextAlignment, _emptyHow.MaxWidth, _emptyHow.Margin) = (TextAlignment.Center, 360, new Thickness(0, 4, 0, 0));
-        return new StackPanel { Margin = new Thickness(0, 56, 0, 0), Children = { _emptyTitle, _emptyHow } };
+        var arrow = Text("\uE896", "SettingIconGlyph");
+        (arrow.FontSize, arrow.Margin, arrow.HorizontalAlignment, arrow.Opacity) = (40, new Thickness(0, 0, 0, 16), System.Windows.HorizontalAlignment.Center, 0.6);
+        return new StackPanel { Margin = new Thickness(0, 56, 0, 0), Children = { arrow, _emptyTitle, _emptyHow } };
     }
 
     private void ShowFoundHead()
@@ -619,6 +627,6 @@ public partial class MainWindow
 
     private void HelperChanged(Tool tool) => Dispatcher.BeginInvoke(() =>
     {
-        if (!_isClosed && _currentTab == SettingsTab) ShowHelpers();
+        if (!_isClosed && SettingsTabs.Contains(_currentTab)) ShowHelpers();
     });
 }

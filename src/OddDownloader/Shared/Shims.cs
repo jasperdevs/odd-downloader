@@ -6,6 +6,9 @@ namespace OddSnap.Models
     /// <summary>The corner of the screen where OddSnap's previews appear. PopupWindowHelper names it.</summary>
     public enum ToastPosition { Right, Left, TopLeft, TopRight }
 
+    /// <summary>OddSnap's sounds. Custom is a file of the person, which OddDownloader does not ask for.</summary>
+    public enum SoundPack { Default, Soft, Retro, Shutter, Chime, Pop, Click, Arcade, Custom }
+
     /// <summary>UiScale reads its limits from OddSnap's settings.</summary>
     internal static class AppSettings
     {

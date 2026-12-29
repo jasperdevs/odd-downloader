@@ -28,7 +28,7 @@
 
     <!-- From OddSnap, for Linux and macOS only. -->
     <FromOddSnap Include="$(SharedDesktop)Presentation\*.cs;$(SharedDesktop)UI\OddSnapWindowChrome.cs;$(SharedDesktop)UI\ButtonBorder.Desktop.cs" />
-    <FromOddSnap Include="$(SharedDesktop)Platform\**\*.cs" Exclude="$(SharedDesktop)Platform\Linux\PulseSound.cs;$(SharedDesktop)Platform\Mac\MacDesktopSound.cs;$(SharedDesktop)Platform\Mac\MacSound.cs;$(SharedDesktop)Platform\Mac\MacTextReader.cs" />
+    <FromOddSnap Include="$(SharedDesktop)Platform\**\*.cs" Exclude="$(SharedDesktop)Platform\Mac\MacTextReader.cs" />
     <FromOddSnap Include="$(SharedDesktop)Native\*.cs;$(SharedDesktop)Helpers\HelperParts.cs;$(SharedDesktop)Helpers\TrayMenu.cs" />
     <FromOddSnap Include="$(SharedDesktop)Services\LocalizationService.Desktop.cs" />
     <Compile Include="@(FromOddSnap)" Link="OddSnap\%(Filename)%(Extension)" />

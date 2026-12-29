@@ -542,6 +542,7 @@ odddownloader completions fish > ~/.config/fish/completions/odddownloader.fish
 | `yt-dlp-options` | Options for yt-dlp | options such as "-N 8", or off |
 | `keep-going` | Keep going when the window is closed | on or off |
 | `tell-when-done` | Tell me when a download is done | on or off |
+| `sounds` | Sounds | default, soft, retro, chime, pop, click, arcade, off |
 | `scale` | UI scale | a number from 80 to 140 |
 | `animations` | Disable animations | on or off |
 | `look-for-updates` | Look for updates when it starts | on or off |

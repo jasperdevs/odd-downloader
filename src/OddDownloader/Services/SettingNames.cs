@@ -57,6 +57,7 @@ internal static class SettingNames
             (s, v) => s.YtDlpOptions = v == "off" ? "" : v),
         Switch("keep-going", "Keep going when the window is closed", s => s.KeepRunning, (s, on) => s.KeepRunning = on),
         Switch("tell-when-done", "Tell me when a download is done", s => s.TellWhenDone, (s, on) => s.TellWhenDone = on),
+        One("sounds", "Sounds", s => s.Sounds, (s, v) => s.Sounds = v),
         new("scale", "UI scale", "a number from 80 to 140", s => Text((int)Math.Round(s.UiScale * 100)), v => Whole(v.TrimEnd('%', ' '), 80, 140), (s, v) => s.UiScale = Number(v) / 100d),
         Switch("animations", "Disable animations", s => !s.NoAnimations, (s, on) => s.NoAnimations = !on),
         Switch("look-for-updates", "Look for updates when it starts", s => s.CheckForUpdates, (s, on) => s.CheckForUpdates = on),

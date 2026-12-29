@@ -7,6 +7,7 @@
 | [OddSnap](https://github.com/jasperdevs/odd-snap): the look, window parts and toolkit | GPL-3.0 |
 | [.NET](https://github.com/dotnet/runtime) (part of the Linux and macOS packages) | MIT |
 | [Velopack](https://github.com/velopack/velopack) | MIT |
+| [NAudio](https://github.com/naudio/NAudio) | MIT |
 | [WPF-UI](https://github.com/lepoco/wpfui) (Windows) | MIT |
 | [Avalonia](https://github.com/AvaloniaUI/Avalonia) (Linux, macOS) | MIT |
 | [SkiaSharp](https://github.com/mono/SkiaSharp) and [Skia](https://skia.org) (Linux, macOS) | MIT, BSD-3-Clause |

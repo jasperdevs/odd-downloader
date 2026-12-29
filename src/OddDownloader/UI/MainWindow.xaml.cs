@@ -119,7 +119,7 @@ public partial class MainWindow : Window
         (_currentTab, _shownIndex) = (tab, index);
         FitPagesToWidth();
         MenuChanged();
-        if (tab != SettingsTab) return;
+        if (!SettingsTabs.Contains(tab)) return;
         ShowHelpers();
         if (!_lookingForNew) ShowFollowed();
     }
@@ -161,21 +161,16 @@ public partial class MainWindow : Window
     }
 
     private StackPanel Build(RadioButton tab) =>
-        tab == DownloadsTab ? BuildDownloads() : tab == SettingsTab ? BuildSettings() : BuildAbout();
+        tab == DownloadsTab ? BuildDownloads() : tab == GeneralTab ? BuildGeneral() : tab == DownloadingTab ? BuildDownloading() : tab == FilesTab ? BuildFiles() : tab == SitesTab ? BuildSites() : BuildAbout();
 
-    /// <param name="page">Downloads, Settings, About, or one of the groups of the settings.</param>
+    /// <param name="page">Downloads, About, or one of the groups of the settings. "Settings" is the first of those.</param>
     internal void Open(string page)
     {
-        var tab = NavItems.Children.OfType<RadioButton>().FirstOrDefault(item => item.Name == page + "Tab") ?? SettingsTab;
+        var tab = NavItems.Children.OfType<RadioButton>().FirstOrDefault(item => item.Name == page + "Tab") ?? GeneralTab;
         if (tab.IsChecked != true)
             tab.IsChecked = true;
         if (!IsLoaded)
             ShowPage(tab, animate: false);
-        if (tab == SettingsTab && Array.IndexOf(Groups, page) is >= 0 and var group)
-        {
-            _ = PageOf(tab);
-            ShowGroup(group);
-        }
     }
 
     /// <summary>The page under this name was changed from elsewhere, so it is built again when it is opened.</summary>
@@ -197,7 +192,7 @@ public partial class MainWindow : Window
     internal void SettingsChanged()
     {
         ListenToClipboard();
-        foreach (var tab in new[] { SettingsTab, AboutTab })
+        foreach (var tab in (RadioButton[])[.. SettingsTabs, AboutTab])
             Forget(tab);
     }
 
@@ -236,6 +231,8 @@ public partial class MainWindow : Window
         else
             SidebarPane.Background = null;
         PutSidebarOnGlass(narrow);
+        // In a wide window the name is in the menu already.
+        TitleText.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
         MenuButton.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
         SetMenuOpen(false);
     }

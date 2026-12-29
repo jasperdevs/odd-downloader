@@ -266,7 +266,7 @@ public class Films
             case "files" or "sites" or "general":
                 string page = char.ToUpperInvariant(name[0]) + name[1..];
                 film.Show(700);
-                film.Click(film.Tab("Settings"), name == "general" ? 1500 : 600, () =>
+                film.Click(film.Tab("General"), name == "general" ? 1500 : 600, () =>
                 {
                     film.Window.Open("Settings");
                     Wait();

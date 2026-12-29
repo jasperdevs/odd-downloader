@@ -12,7 +12,7 @@ using TextBlock = System.Windows.Controls.TextBlock;
 namespace OddDownloader.UI;
 
 /// <summary>Video or audio, how good, and in what kind of file. For the next link, and remembered.</summary>
-internal sealed class ChoicesCard : Border
+internal sealed class ChoicesCard : StackPanel
 {
     private readonly Downloader _host;
     private readonly Preferences _settings;
@@ -36,8 +36,7 @@ internal sealed class ChoicesCard : Border
     public ChoicesCard(Downloader host)
     {
         (_host, _settings) = (host, host.Settings);
-        this.Styled("SettingCard");
-        Padding = new Thickness(16, 4, 12, 4);
+        Margin = new Thickness(0, 8, 0, 0);
 
         var quality = _qualityPart = Named("Quality", _quality);
         _qualityName = (TextBlock)quality.Children[0];
@@ -47,8 +46,8 @@ internal sealed class ChoicesCard : Border
         // "1080p" and "MP4" say what they are. Without the words before them all of it stays on one line in a narrow window.
         SizeChanged += (_, _) =>
         {
-            _qualityName!.Visibility = format.Children[0].Visibility = ActualWidth < 620 ? Visibility.Collapsed : Visibility.Visible;
-            _quality.MinWidth = ActualWidth < 480 ? 112 : 160;
+            _qualityName!.Visibility = format.Children[0].Visibility = ActualWidth < 588 ? Visibility.Collapsed : Visibility.Visible;
+            _quality.MinWidth = ActualWidth < 448 ? 112 : 160;
         };
         _quality.SelectionChanged += (_, _) => QualityChosen();
         _format.SelectionChanged += (_, _) => FormatChosen();
@@ -63,7 +62,7 @@ internal sealed class ChoicesCard : Border
         top.Children.Add(_moreButton);
         BuildMore();
         // The time stays in sight when the rest is closed: a download that waits has to have a reason.
-        Child = new StackPanel { Children = { top, _more, _startNote } };
+        foreach (var part in (UIElement[])[top, _more, _startNote]) Children.Add(part);
         Refresh();
     }
 

@@ -9,6 +9,9 @@ using OddDownloader.Engine.YtDlp;
 
 namespace OddDownloader.Services;
 
+/// <summary>OddSnap's sound packs under their names there, without those that are made for taking pictures.</summary>
+public enum SoundChoice { Default, Soft, Retro, Chime, Pop, Click, Arcade, Off }
+
 /// <summary>What the person chose. Saved as soon as it changes.</summary>
 public sealed class Preferences
 {
@@ -73,6 +76,7 @@ public sealed class Preferences
     public bool NoAnimations { get; set; }
     public bool KeepRunning { get; set; } = true;
     public bool TellWhenDone { get; set; } = true;
+    public SoundChoice Sounds { get; set; } = SoundChoice.Default;
     public bool CheckForUpdates { get; set; } = true;
     public bool ShowNews { get; set; } = true;
     public string LastNewsSeen { get; set; } = "";
@@ -135,6 +139,7 @@ public sealed class Preferences
         if (MaxHeight is <= 0) MaxHeight = null;
         if (!Enum.IsDefined(Audio)) Audio = AudioKind.Mp3;
         if (!Enum.IsDefined(Video)) Video = VideoKind.Mp4;
+        if (!Enum.IsDefined(Sounds)) Sounds = SoundChoice.Default;
         if (!Enum.IsDefined(Sponsors)) Sponsors = SponsorParts.Keep;
         if (AudioRate is < 32 or > 512) AudioRate = null;
         if (SearchSite is null || !YtDlpArgs.Searches.ContainsKey(SearchSite)) SearchSite = "youtube";

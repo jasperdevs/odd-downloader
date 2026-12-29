@@ -63,7 +63,7 @@ public class WindowLookTests
         using var scenes = new Scenes(AppThread.DataFolder, Path.Combine(AppContext.BaseDirectory, "Pictures"));
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var window = scenes.Open("Toast", () => { });
-        var seen = new List<(double Time, double Top, double Opacity)>();
+        var seen = new List<(double Time, double Left, double Opacity)>();
         var closed = false;
         window.Closed += (_, _) => closed = true;
         while (!closed && watch.Elapsed.TotalSeconds < 15)
@@ -73,10 +73,10 @@ public class WindowLookTests
             using (new Timer(_ => Avalonia.Threading.Dispatcher.UIThread.Post(() => turn.Continue = false), null, 10, Timeout.Infinite))
                 Avalonia.Threading.Dispatcher.UIThread.PushFrame(turn);
             AppThread.Settle();
-            if (!closed) seen.Add((watch.Elapsed.TotalSeconds, window.Top, window.Opacity));
+            if (!closed) seen.Add((watch.Elapsed.TotalSeconds, window.Left, window.Opacity));
         }
         var stayed = watch.Elapsed.TotalSeconds;
-        var said = $"{stayed:0.00} s, " + string.Join(" ", seen.Where(s => s.Opacity < 1).Select(s => $"{s.Time:0.00}:{s.Top:0}/{s.Opacity:0.00}"));
+        var said = $"{stayed:0.00} s, " + string.Join(" ", seen.Where(s => s.Opacity < 1).Select(s => $"{s.Time:0.00}:{s.Left:0}/{s.Opacity:0.00}"));
         TestContext.Current.SendDiagnosticMessage(said);
         if (Environment.GetEnvironmentVariable("ODDDOWNLOADER_TEST_PICTURES") is { Length: > 0 } folder)
             File.WriteAllText(Path.Combine(Directory.CreateDirectory(folder).FullName, "message.txt"), said);
@@ -85,8 +85,8 @@ public class WindowLookTests
         var there = seen.First(s => s.Opacity == 1);
         Assert.InRange(stayed - there.Time, 3, 9);
         Assert.True(seen[0].Opacity < 1);
-        Assert.True(seen[^1].Opacity < 1);
-        Assert.NotEqual(there.Top, seen[^1].Top);
+
+        Assert.True(seen[^1].Left > there.Left);
     }
 
     /// <summary>The answer is there at once here, as it is for a link that was pasted a moment before.</summary>

@@ -79,10 +79,10 @@ public class WindowLookTests
         using var scenes = new Scenes(Data, Path.Combine(AppContext.BaseDirectory, "Pictures"));
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var window = scenes.Open("Toast", () => { });
-        var seen = new List<(double Time, double Top, double Opacity)>();
+        var seen = new List<(double Time, double Left, double Opacity)>();
         var closed = false;
         window.Closed += (_, _) => closed = true;
-        EventHandler frame = (_, _) => seen.Add((watch.Elapsed.TotalSeconds, window.Top, window.Opacity));
+        EventHandler frame = (_, _) => seen.Add((watch.Elapsed.TotalSeconds, window.Left, window.Opacity));
         CompositionTarget.Rendering += frame;
         while (!closed && watch.Elapsed.TotalSeconds < 15)
         {
@@ -92,7 +92,7 @@ public class WindowLookTests
         CompositionTarget.Rendering -= frame;
         var stayed = watch.Elapsed.TotalSeconds;
         OddSnap.UI.Motion.Disabled = true;
-        var said = $"{stayed:0.00} s, " + string.Join(" ", seen.Where(s => s.Opacity < 1).Select(s => $"{s.Time:0.00}:{s.Top:0}/{s.Opacity:0.00}"));
+        var said = $"{stayed:0.00} s, " + string.Join(" ", seen.Where(s => s.Opacity < 1).Select(s => $"{s.Time:0.00}:{s.Left:0}/{s.Opacity:0.00}"));
         TestContext.Current.SendDiagnosticMessage(said);
         if (Environment.GetEnvironmentVariable("ODDDOWNLOADER_TEST_PICTURES") is { Length: > 0 } folder)
             File.WriteAllText(Path.Combine(Directory.CreateDirectory(folder).FullName, "message.txt"), said);
@@ -101,8 +101,8 @@ public class WindowLookTests
         var there = seen.First(s => s.Opacity == 1);
         Assert.InRange(stayed - there.Time, 3, 9);
         Assert.True(seen[0].Opacity < 1);
-        Assert.True(seen[^1].Opacity < 1);
-        Assert.NotEqual(there.Top, seen[^1].Top);
+
+        Assert.True(seen[^1].Left > there.Left);
     });
 
     [Fact]
@@ -133,7 +133,7 @@ public class WindowLookTests
         UseLook(true);
         using var scenes = new Scenes(Data, Path.Combine(AppContext.BaseDirectory, "Pictures"));
         var window = scenes.Open("Downloads", Wait);
-        var pages = new[] { "SettingsTab", "AboutTab", "DownloadsTab" };
+        var pages = new[] { "GeneralTab", "AboutTab", "DownloadsTab" };
         var rounds = new List<double[]>();
         for (var round = 0; round < 6; round++)
         {
