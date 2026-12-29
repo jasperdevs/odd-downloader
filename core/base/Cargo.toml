@@ -1,0 +1,16 @@
+[package]
+name = "odd-base"
+description = "Links, names of files, what yt-dlp says, and what a person can choose. Touches no network and starts nothing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

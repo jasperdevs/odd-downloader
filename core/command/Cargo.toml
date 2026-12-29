@@ -1,0 +1,19 @@
+[package]
+name = "odddownloader"
+description = "odddownloader, the command line"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+odd-base.workspace = true
+odd-tools.workspace = true
+odd-queue.workspace = true
+odd-commands.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

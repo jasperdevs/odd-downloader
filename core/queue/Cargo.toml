@@ -1,0 +1,18 @@
+[package]
+name = "odd-queue"
+description = "Looking up, downloading, the list, what is followed, and the settings"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+odd-base.workspace = true
+odd-tools.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
