@@ -30,4 +30,6 @@
     <None Include="Pictures\*.jpg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <Import Project="..\..\core\csharp\Native.targets" />
+
 </Project>

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What the window calls: the types it shows, and the way to the engine, which is written in Rust (../../core/engine).
+       Nothing is decided here. Each call writes its question in the order in which the function of that name reads it. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <RootNamespace>OddDownloader</RootNamespace>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\core\csharp\Odd.Core\Odd.Core.csproj" />
+    <!-- "Engine" alone is a namespace here. -->
+    <Using Include="Odd.Core" />
+    <Using Include="Odd.Core.Engine" Alias="Rust" />
+    <InternalsVisibleTo Include="OddDownloader.Windows.Tests" />
+    <InternalsVisibleTo Include="OddDownloader.Desktop.Tests" />
+  </ItemGroup>
+
+</Project>

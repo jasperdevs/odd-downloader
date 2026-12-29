@@ -35,6 +35,7 @@ jobs:
         with: { submodules: true }
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: "9.0.x\n10.0.x" }
+      - uses: dtolnay/rust-toolchain@stable
       - name: The list of texts is complete
         if: runner.os == 'Linux'
         run: python3 scripts/texts.py --check
@@ -45,6 +46,9 @@ jobs:
           dotnet restore OddDownloader.sln
           dotnet list OddDownloader.sln package --vulnerable --include-transitive | tee packages.txt
           ! grep -q "has the following vulnerable packages" packages.txt
+      - name: Engine and command line in Rust
+        run: cargo test --workspace --locked
+        working-directory: core
       - name: Engine and command line
         run: dotnet test src/OddDownloader.Tests --logger "console;verbosity=normal"
       - name: Windows of Linux and macOS, in memory
@@ -78,6 +82,7 @@ jobs:
         with: { submodules: true }
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: "9.0.x\n10.0.x" }
+      - uses: dtolnay/rust-toolchain@stable
       - name: Package
         shell: pwsh
         run: |
@@ -109,6 +114,7 @@ jobs:
         with: { submodules: true }
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: "9.0.x\n10.0.x" }
+      - uses: dtolnay/rust-toolchain@stable
       - name: Package
         run: |
           dotnet tool install -g vpk --version 0.0.1298

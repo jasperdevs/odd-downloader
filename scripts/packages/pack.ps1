@@ -2,7 +2,7 @@
 #
 #   scripts/packages/pack.ps1 -Rid win-x64|win-arm64 [-Out <folder>] [-OldVersion 0.0.1]
 #
-# Needs the .NET SDK and "dotnet tool install -g vpk --version 0.0.1298". To sign, set SIGN_PARAMS to what signtool gets.
+# Needs the .NET SDK, Rust with the target below, and "dotnet tool install -g vpk --version 0.0.1298". To sign, set SIGN_PARAMS to what signtool gets.
 param(
     [Parameter(Mandatory)] [ValidateSet('win-x64', 'win-arm64')] [string] $Rid,
     [string] $Out = "artifacts/$Rid",
@@ -17,13 +17,16 @@ $processor = $Rid.Split('-')[1]
 $work = "artifacts/build-$Rid"
 if (Test-Path $work) { Remove-Item -Recurse -Force $work }
 
+# What is in Rust brings its own C library, because not every PC has the one of Visual Studio.
+$target = @{ 'win-x64' = 'x86_64-pc-windows-msvc'; 'win-arm64' = 'aarch64-pc-windows-msvc' }[$Rid]
+Set-Item "env:CARGO_TARGET_$($target.ToUpperInvariant().Replace('-', '_'))_RUSTFLAGS" '-C target-feature=+crt-static'
+
 # The app uses the .NET that setup installs when it is missing. It is not in the package, which keeps that small.
 dotnet publish src/OddDownloader/OddDownloader.csproj -c Release -r $Rid --self-contained false -p:PublishSingleFile=true -o $work
 # The command line, in a folder of its own: Windows takes odddownloader.exe and OddDownloader.exe for the same file.
-# As native code it answers in 40 ms instead of 150, and needs no .NET. That takes the C++ tools of Visual Studio.
-$env:PATH += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
-dotnet publish src/OddDownloader.Cli/OddDownloader.Cli.csproj -c Release -r $Rid -p:PublishAot=true -p:DebugType=none -o "$work/command"
-Get-ChildItem "$work/command" -Exclude odddownloader.exe | Remove-Item -Recurse
+cargo build --release --locked --quiet --manifest-path core/Cargo.toml -p odddownloader --target $target --target-dir core/target
+New-Item -ItemType Directory "$work/command" | Out-Null
+Copy-Item "core/target/$target/release/odddownloader.exe" "$work/command"
 Get-ChildItem $work -Recurse -File | Select-Object @{ n = 'KB'; e = { [int]($_.Length / 1KB) } }, Name | Out-String | Write-Host
 
 $options = @(

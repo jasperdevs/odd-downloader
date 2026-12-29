@@ -13,18 +13,19 @@
     <RollForward>Major</RollForward>
     <Own>..\OddDownloader\</Own>
     <Shared>$(OddSnap)OddSnap\</Shared>
+    <!-- The engine does these now. The files are still there for ../OddDownloader.Cli, and go with it. -->
+    <NowInRust>$(Own)Services\AsCommand.cs;$(Own)Services\Clock.cs;$(Own)Services\Log.cs;$(Own)Services\Preferences.cs;$(Own)Services\Preset.cs;$(Own)Services\SettingNames.cs;$(Own)Services\TerminalCommand.cs;$(Own)Services\WindowLine.cs</NowInRust>
     <SharedDesktop>$(OddSnap)OddSnap.Desktop\</SharedDesktop>
     <PublishReadyToRun Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
     <NoWarn>$(NoWarn);CS0436</NoWarn>
   </PropertyGroup>
 
   <Import Project="..\Shared.props" />
+  <Import Project="..\..\core\csharp\Native.targets" />
 
   <ItemGroup>
     <!-- OddDownloader itself. Files that end in .Windows.cs are for Windows only, and have a counterpart here. -->
-    <Compile Include="$(Own)**\*.cs" Exclude="$(Own)**\*.Windows.cs;$(Own)bin\**;$(Own)obj\**" Link="App\%(RecursiveDir)%(Filename)%(Extension)" />
-    <!-- The command line: "OddDownloader cli". Windows has a program of its own for it, because one with a window can't write to a terminal there. -->
-    <Compile Include="..\OddDownloader.Cli\*.cs" Exclude="..\OddDownloader.Cli\Program.cs" Link="Cli\%(Filename)%(Extension)" />
+    <Compile Include="$(Own)**\*.cs" Exclude="$(Own)**\*.Windows.cs;$(Own)bin\**;$(Own)obj\**;$(NowInRust)" Link="App\%(RecursiveDir)%(Filename)%(Extension)" />
 
     <!-- From OddSnap, for Linux and macOS only. -->
     <FromOddSnap Include="$(SharedDesktop)Presentation\*.cs;$(SharedDesktop)UI\OddSnapWindowChrome.cs;$(SharedDesktop)UI\ButtonBorder.Desktop.cs" />
@@ -56,8 +57,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OddDownloader.Toolkit\OddDownloader.Toolkit.csproj" />
-    <ProjectReference Include="..\OddDownloader.Engine\OddDownloader.Engine.csproj" />
-    <ProjectReference Include="..\Odd.Commands\Odd.Commands.csproj" />
+    <ProjectReference Include="..\OddDownloader.Core\OddDownloader.Core.csproj" />
     <PackageReference Include="Avalonia.Native" Version="12.2.2" />
     <PackageReference Include="Avalonia.X11" Version="12.2.2" />
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />

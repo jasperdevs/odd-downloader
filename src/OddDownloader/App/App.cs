@@ -154,7 +154,9 @@ public partial class App : Application
                 _window!.AddText(text, typed: false);
         }));
 
-        _one?.Answer(Answer);
+        _host.OnWindow = act => Dispatcher.BeginInvoke(act);
+        _host.Commanded += Commanded;
+        if (_one is not null) _host.AnswerCommands();
 
         ListenForReopen();
         // Nobody switches in the first moment, and the window should be there sooner.
@@ -180,28 +182,12 @@ public partial class App : Application
         Quit();
     }
 
-    /// <summary>What the command line wants from the window that is open.</summary>
-    private QueueAnswer Answer(QueueRequest request)
+    /// <summary>The command line has changed the settings of the window that is open.</summary>
+    private void Commanded()
     {
-        if (request is { What: SettingNames.SetInWindow, Names: [var name, var value] } && SettingNames.Find(name) is { } setting)
-        {
-            Dispatcher.Invoke(() =>
-            {
-                _host!.Settings.Change(s => setting.Put(s, value));
-                Motion.Disabled = _host.Settings.NoAnimations;
-                UiScale.Set(_host.Settings.UiScale);
-                _window?.SettingsChanged();
-            });
-            return new QueueAnswer([], []);
-        }
-        if (request is { What: Preset.Save or Preset.Remove or Preset.Use, Names: [var preset] })
-        {
-            Dispatcher.Invoke(() => { Preset.Do(_host!.Settings, request.What, preset); _window?.SettingsChanged(); });
-            return new QueueAnswer([], []);
-        }
-        if (request.What == QueueControl.Forget)
-            _host!.ForgetDone();
-        return QueueControl.Do(_host!.Queue, request);
+        Motion.Disabled = _host!.Settings.NoAnimations;
+        UiScale.Set(_host.Settings.UiScale);
+        _window?.SettingsChanged();
     }
 
     private void Begin()
@@ -250,12 +236,12 @@ public partial class App : Application
                 await ShowNewsAsync();
             if (_host.Settings.CheckForUpdates && _window is not null)
                 await _window.LookForUpdateAsync();
-            await Task.Run(() => _host.RefreshHelpersAsync());
+            await _host.RefreshHelpersAsync();
             // Not all apps at the moment they start, and then every half hour a look at what is due.
             await Task.Delay(TimeSpan.FromMinutes(1));
             while (!_quitting)
             {
-                if (_host.Following.All.Count > 0) await Task.Run(() => _host.LookAtFollowedAsync(all: false));
+                if (_host.Following.All.Count > 0) await _host.LookAtFollowedAsync(all: false);
                 await Task.Delay(TimeSpan.FromMinutes(30));
             }
         });

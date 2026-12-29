@@ -264,9 +264,10 @@ public partial class MainWindow
         OddSnap.Services.LocalizationService.SetIsLeftToRight(box, true);
         box.TextChanged += (_, _) =>
         {
-            var good = PassedOn.TryRead(box.Text, out _, out var problem);
+            var problem = PassedOn.Check(box.Text);
+            var good = problem is null;
             if (good) Settings.Change(s => s.YtDlpOptions = box.Text.Trim());
-            Complain(note, good ? "" : problem);
+            Complain(note, problem ?? "");
             note.Visibility = good ? Visibility.Collapsed : Visibility.Visible;
         };
         return Setting("\uE943", "Options for yt-dlp", "They are added to every download, as in a terminal. Those that run programs, read other files, or hide who you are don't work here.", null, below: new StackPanel { Children = { box, note } });

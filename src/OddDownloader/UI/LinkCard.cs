@@ -118,7 +118,7 @@ internal sealed class LinkCard : Border
         Known?.Invoke();
         try
         {
-            var info = await _host.Fetcher.LookUpAsync(Link, _wholeList, _host.Queue.Options, _stop.Token);
+            var info = await _host.Fetcher.LookUpAsync(Link, _wholeList, _stop.Token);
             if (_stop.IsCancellationRequested)
                 return;
             _info = info;
@@ -376,7 +376,7 @@ internal sealed class LinkCard : Border
         _quality.Visibility = sizes ? Visibility.Visible : Visibility.Collapsed;
         _sound!.Visibility = sizes ? Visibility.Collapsed : Visibility.Visible;
         if (sizes)
-            Fill(_quality, ChoiceMaker.Expected(_videos, Final)?.Height ?? 0, [.. _videos.Select(o => (Words.Say(o, share), o.Height ?? 0))]);
+            Fill(_quality, ChoiceMaker.Expected(_info, Final)?.Height ?? 0, [.. _videos.Select(o => (Words.Say(o, share), o.Height ?? 0))]);
         else if (!_info.IsList)
             _sound.Text = Words.Say(new Job { Id = "", Link = Link, Folder = "", Choice = final with { Part = null } })
                 + (!final.OnlySubtitles && ChoiceMaker.AudioBytes(_info, Final) is { } bytes ? " · " + T("about {0}", Words.Size((long)(bytes * share))) : "");
@@ -680,7 +680,7 @@ internal sealed class LinkCard : Border
         }
         else
         {
-            var known = choice.OnlySubtitles ? null : choice.AudioOnly ? ChoiceMaker.AudioBytes(_info, choice) : ChoiceMaker.Expected(_videos, choice)?.Bytes;
+            var known = choice.OnlySubtitles ? null : choice.AudioOnly ? ChoiceMaker.AudioBytes(_info, choice) : ChoiceMaker.Expected(_info, choice)?.Bytes;
             _host.Add([_host.Queue.MakeJob(_info, choice, known is { } size ? (long)(size * ChoiceMaker.PartShare(_info, _part)) : null)], _asked is null ? _host.StartAt : _askedFor);
         }
 

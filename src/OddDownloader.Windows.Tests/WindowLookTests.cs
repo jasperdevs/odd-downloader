@@ -157,6 +157,49 @@ public class WindowLookTests
         Assert.InRange(rounds.SelectMany(r => r).Order().ElementAt(9), 0, 400);
     });
 
+    /// <summary>
+    /// How long the settings and a list of 2,000 take to be there, and the page to be filled with them. The first round is
+    /// the one of a start. The numbers go into start.txt.
+    /// </summary>
+    [Fact]
+    public void ALongListIsThereAtOnce() => Run(() =>
+    {
+        UseLook(true);
+        var folder = Directory.CreateDirectory(Path.Combine(Data, "long-list")).FullName;
+        File.WriteAllText(Path.Combine(folder, "settings.json"), """{"folder":"C:\\Videos","maxHeight":1080}""");
+        File.WriteAllText(Path.Combine(folder, "queue.json"), System.Text.Json.JsonSerializer.Serialize(new
+        {
+            jobs = Enumerable.Range(0, 2000).Select(n => new
+            {
+                id = "job" + n, link = "https://videos.example/watch?v=" + n, mediaId = "v" + n, site = "Example", title = $"The film with the number {n} \u00e4", seconds = 61.5 + n,
+                choice = new { maxHeight = 1080, audio = "Mp3", video = "Mp4", sponsors = "Keep", more = Array.Empty<string>() }, height = 1080, folder = @"C:\Videos", state = n % 20 == 0 ? "Paused" : n % 9 == 0 ? "Failed" : "Done",
+                failure = n % 20 != 0 && n % 9 == 0 ? "NoNetwork" : null, files = new[] { $@"C:\Videos\The film with the number {n}.mp4" }, addedAt = "2026-12-24T10:00:00+00:00", endedAt = "2026-12-24T11:00:00+00:00",
+            }),
+            done = Array.Empty<object>(),
+        }));
+        var rounds = new List<double[]>();
+        for (var round = 0; round < 8; round++)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            using var host = new OddDownloader.Services.Downloader(folder, OddDownloader.Services.Preferences.Load(folder));
+            Assert.Equal(2000, host.Queue.Jobs.Count);
+            var loaded = watch.Elapsed.TotalMilliseconds;
+            watch.Restart();
+            var window = new OddDownloader.UI.MainWindow(host) { ShowActivated = false };
+            window.Show();
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+            rounds.Add([loaded, watch.Elapsed.TotalMilliseconds]);
+            Wait();
+            window.Close();
+            Wait();
+        }
+        var said = rounds.Select(round => string.Join(", ", round.Select(t => t.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)))).ToList();
+        foreach (var line in said) TestContext.Current.SendDiagnosticMessage(line + " ms");
+        if (Environment.GetEnvironmentVariable("ODDDOWNLOADER_TEST_PICTURES") is { Length: > 0 } folderOf)
+            File.WriteAllLines(Path.Combine(Directory.CreateDirectory(folderOf).FullName, "start.txt"), said);
+        Assert.InRange(rounds.Select(r => r[0]).Order().ElementAt(4), 0, 200);
+    });
+
     /// <summary>With the colors of a Windows contrast theme ("Aquatic"), and with everything as large as it gets.</summary>
     [Theory]
     [InlineData("Downloads")]

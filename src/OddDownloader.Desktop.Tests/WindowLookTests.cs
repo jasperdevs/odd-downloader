@@ -210,7 +210,7 @@ public class WindowLookTests
         var window = (OddDownloader.UI.MainWindow)scenes.Open("Downloading", Wait);
         bool Offered() => Scenes.Find<Wpf.Ui.Controls.Button>(window).Single(b => b.Content as string == "Look now").IsEnabled;
         Assert.False(Offered());
-        var list = scenes.Host.Fetcher.LookUpAsync(Scenes.Films, true, scenes.Host.Queue.Options, CancellationToken.None).GetAwaiter().GetResult();
+        var list = scenes.Host.Fetcher.LookUpAsync(Scenes.Films, true, CancellationToken.None).GetAwaiter().GetResult();
         scenes.Host.Following.Add(list, new(), scenes.Host.Settings.RealFolder);
         Wait();
         Assert.True(Offered());

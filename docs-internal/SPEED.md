@@ -66,7 +66,15 @@ The main job of the other apps wasn't measured. They have no way to start it wit
 
 ## Rust instead of C#
 
-The idea is to move the engine's own heavy work to Rust, wherever that makes it faster or smaller. The heaviest part is reading what yt-dlp says about a link. It was written in Rust, gave the same results on 4,000 odd answers and all recorded ones, and was measured as the apps are built.
+Since December 29, 2026, the engine is Rust. The whole app was measured before and after, as it is packaged, with 2,000 downloads in the list. The middle of 9 starts that took turns, on a busy PC with an Intel Core Ultra 7 265K, until `--check-start` says that the window is there:
+
+| | C# | Rust |
+|---|---|---|
+| Start | 3.44 s | 3.44 s |
+
+So the window opens as quickly as before. What follows was measured earlier, on December 24, when only one part was tried.
+
+The idea was to move the engine's own heavy work to Rust, wherever that makes it faster or smaller. The heaviest part is reading what yt-dlp says about a link. It was written in Rust, gave the same results on 4,000 odd answers and all recorded ones, and was measured as the apps are built.
 
 | The best of 201 runs, in 3 rounds | C# | Rust |
 |---|---|---|
@@ -76,7 +84,7 @@ The idea is to move the engine's own heavy work to Rust, wherever that makes it 
 | A list of 5,000 videos, on the command line | 8.6 to 11.0 ms | 12.0 to 13.1 ms |
 | Added to each package before compression | 0 | 490 KB |
 
-So Rust saves a millisecond with a video, and loses 2 to 3 with a long list. The reading is quicker in Rust, but the results have to be carried over to C# text by text. For a person who waits 600 ms for a site, neither matters. That's why this part stays in C#.
+So Rust saves a millisecond with a video, and loses 2 to 3 with a long list. The reading is quicker in Rust, but the results have to be carried over to C# text by text. For a person who waits 600 ms for a site, neither matters.
 
 The other parts were measured alone, without the way between the two languages:
 

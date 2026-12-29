@@ -32,7 +32,7 @@ public partial class App
     static partial void RunWithoutWindow(string[] args)
     {
         if (args is ["cli", ..])
-            Environment.Exit(OddDownloader.Cli.Runner.RunAsync(args[1..]).GetAwaiter().GetResult());
+            Environment.Exit(CommandLine.Run(args[1..]));
     }
 
     partial void FollowLook() => Desktop.Current.LookChanged += () => Dispatcher.BeginInvoke(Theme.OnSystemThemeChanged);

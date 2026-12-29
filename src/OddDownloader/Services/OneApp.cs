@@ -1,7 +1,7 @@
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
-using OddDownloader.Engine.Queue;
+using OddDownloader.Engine;
 
 namespace OddDownloader.Services;
 
@@ -9,23 +9,21 @@ namespace OddDownloader.Services;
 internal sealed class OneApp : IDisposable
 {
     private const int MostText = 256 * 1024;
-    private static string Name => WindowLine.Name;
 
-    private readonly Mutex _mutex;
+    private readonly WindowLine _line;
     private readonly CancellationTokenSource _stop = new();
 
-    private OneApp(Mutex mutex) => _mutex = mutex;
+    private OneApp(WindowLine line) => _line = line;
 
     /// <summary>Null when another one runs, which then has the links.</summary>
     public static OneApp? Start(string[] args)
     {
-        var mutex = new Mutex(false, WindowLine.MutexName, out bool isFirst);
-        if (isFirst)
-            return new OneApp(mutex);
-        mutex.Dispose();
+        var line = WindowLine.Open(AppFolders.Data);
+        if (line.IsOurs)
+            return new OneApp(line);
         try
         {
-            using var pipe = new NamedPipeClientStream(".", Name, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+            using var pipe = new NamedPipeClientStream(".", line.Name, PipeDirection.Out, PipeOptions.CurrentUserOnly);
             pipe.Connect(3000);
             AppSystem.LetOthersComeToFront();
             var text = Encoding.UTF8.GetBytes(string.Join('\n', args));
@@ -39,9 +37,6 @@ internal sealed class OneApp : IDisposable
         return null;
     }
 
-    /// <summary>Answers the command line, on any thread.</summary>
-    public void Answer(Func<QueueRequest, QueueAnswer> answer) => _ = Task.Run(() => WindowLine.ListenAsync(answer, _stop.Token));
-
     /// <summary>Calls back on any thread with what a second one was started with.</summary>
     public void Listen(Action<string> called) => _ = Task.Run(async () =>
     {
@@ -49,7 +44,7 @@ internal sealed class OneApp : IDisposable
         {
             try
             {
-                using var pipe = new NamedPipeServerStream(Name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                using var pipe = new NamedPipeServerStream(_line.Name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.WaitForConnectionAsync(_stop.Token).ConfigureAwait(false);
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
                 limit.CancelAfter(5000);
@@ -71,6 +66,6 @@ internal sealed class OneApp : IDisposable
     public void Dispose()
     {
         _stop.Cancel();
-        _mutex.Dispose();
+        _line.Dispose();
     }
 }

@@ -81,7 +81,7 @@ internal sealed class ManyCard : Border
                 await few.WaitAsync(_stop.Token);
                 try
                 {
-                    var info = await _host.Fetcher.LookUpAsync(link, false, _host.Queue.Options, _stop.Token);
+                    var info = await _host.Fetcher.LookUpAsync(link, false, _stop.Token);
                     if (info.Live == LiveState.LiveNow)
                         throw new FetchException(new Failure(FailureKind.LiveNow, Remedy.WaitUntilOver, ""));
                     var able = choice with { AudioOnly = choice.AudioOnly || !info.IsList && info.Formats.Count > 0 && ChoiceMaker.VideoOffers(info).Count == 0 };

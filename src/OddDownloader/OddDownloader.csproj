@@ -59,9 +59,12 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="OddDownloader.Windows.Tests" />
-    <ProjectReference Include="..\OddDownloader.Engine\OddDownloader.Engine.csproj" />
-    <ProjectReference Include="..\Odd.Commands\Odd.Commands.csproj" />
+    <ProjectReference Include="..\OddDownloader.Core\OddDownloader.Core.csproj" />
+    <!-- The engine does these now. The files are still here for ../OddDownloader.Cli, and go with it. -->
+    <Compile Remove="Services\AsCommand.cs;Services\Clock.cs;Services\Log.cs;Services\Preferences.cs;Services\Preset.cs;Services\SettingNames.cs;Services\TerminalCommand.cs;Services\TerminalCommand.Windows.cs;Services\WindowLine.cs" />
   </ItemGroup>
+
+  <Import Project="..\..\core\csharp\Native.targets" />
 
   <ItemGroup>
     <PackageReference Include="WPF-UI" Version="4.3.0" />

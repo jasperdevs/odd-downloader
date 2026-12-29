@@ -175,7 +175,7 @@ internal sealed class Scenes : IDisposable
             FillQueue();
         if (name is "Live")
         {
-            var stream = _host.Fetcher.LookUpAsync(Live, false, _host.Queue.Options, CancellationToken.None).GetAwaiter().GetResult();
+            var stream = _host.Fetcher.LookUpAsync(Live, false, CancellationToken.None).GetAwaiter().GetResult();
             _host.Add([_host.Queue.MakeJob(stream, new DownloadChoice { MaxHeight = 1080 }, null)]);
             for (var i = 0; i < 100 && !(_host.Queue.Jobs[0].Id is var id && _host.Queue.Progress(id)?.Bytes > 0); i++) Thread.Sleep(50);
         }

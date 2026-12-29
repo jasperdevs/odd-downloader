@@ -33,7 +33,7 @@ internal sealed class FoundCard : Border
         DockPanel.SetDock(close, Dock.Right);
         top.Children.Add(close);
         var site = Choice(host.Settings.SearchSite, name => { if (name != host.Settings.SearchSite) { host.Settings.Change(s => s.SearchSite = name); _ = SearchAsync(); } },
-            [.. YtDlpArgs.Searches.Keys.Select(name => (Name(name), name))]);
+            [.. YtDlpArgs.Searches.Select(name => (Name(name), name))]);
         site.MinWidth = 128;
         site.Margin = new Thickness(8, 0, 8, 0);
         AutomationProperties.SetName(site, T("Search on"));
@@ -69,7 +69,7 @@ internal sealed class FoundCard : Border
         Failure? failure = null;
         try
         {
-            var found = await _host.Fetcher.SearchAsync(_words, _host.Settings.SearchSite, Most, _host.Queue.Options, stop);
+            var found = await _host.Fetcher.SearchAsync(_words, _host.Settings.SearchSite, Most, stop);
             if (stop.IsCancellationRequested) return;
             _content.Children.Clear();
             if (found.Entries.Count == 0)

@@ -108,7 +108,7 @@ internal sealed class ChoicesCard : StackPanel
         _qualityPart.Visibility = !audio && _settings.OnlySubtitles ? Visibility.Collapsed : Visibility.Visible;
         ShowAutoNote();
 
-        var current = _settings.Presets.FirstOrDefault(p => Preset.Of(_settings, p.Name) == p)?.Name ?? "";
+        var current = Preset.Current(_settings) ?? "";
         Fill(_preset, current, [(T(_settings.Presets.Count == 0 ? "None yet" : "None"), ""), .. _settings.Presets.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).Select(p => (p.Name, p.Name))]);
         _removePreset!.Visibility = current.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         _filling = false;
@@ -156,14 +156,16 @@ internal sealed class ChoicesCard : StackPanel
         _preset.SelectionChanged += (_, _) =>
         {
             if (_filling || (_preset.SelectedItem as ComboBoxItem)?.Content is not string name || _preset.SelectedIndex == 0) return;
-            if (_settings.FindPreset(name) is { } one) Change(one.PutInto);
+            Preset.Use(_settings, name);
+            Refresh();
         };
         preset.Children.Add(Icon("\uE74E", T("Save the choices and the folder as a preset"), () => { _naming!.Visibility = Visibility.Visible; _naming.Children.OfType<Wpf.Ui.Controls.TextBox>().First().Focus(); }));
         _removePreset = Icon("\uE74D", T("Delete this preset"), () =>
         {
             if ((_preset.SelectedItem as ComboBoxItem)?.Content is not string name) return;
             if (!Sure("- " + name, T("Click once more to delete {0}.", name))) return;
-            Change(s => s.Presets = [.. s.Presets.Where(p => p.Name != name)]);
+            Preset.Remove(_settings, name);
+            Refresh();
         });
         preset.Children.Add(_removePreset);
         line.Children.Add(preset);

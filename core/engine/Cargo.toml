@@ -20,5 +20,11 @@ odd-settings.workspace = true
 odd-queue.workspace = true
 serde_json.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.6"
+
+[dev-dependencies]
+odd-tools = { workspace = true, features = ["made-up"] }
+
 [lints]
 workspace = true

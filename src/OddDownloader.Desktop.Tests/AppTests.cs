@@ -64,7 +64,7 @@ public partial class AppTests
         using var host = new Downloader(folder, Preferences.Load(folder), web, new OddDownloader.Tests.FakeRunner((_, _, _, _) => throw new InvalidOperationException()));
         var stop = TestContext.Current.CancellationToken;
         host.Helpers.GoOn();
-        var link = host.Fetcher.LookUpAsync("https://videos.example/one", false, host.Queue.Options, stop);
+        var link = host.Fetcher.LookUpAsync("https://videos.example/one", false, stop);
         await Until(() => host.Helpers.IsAsking);
         await Task.Delay(100, stop);
         Assert.Equal(0, web.Asked);
@@ -102,7 +102,7 @@ public partial class AppTests
             var web = new SilentWeb();
             web.Breaks.SetResult();
             using var host = new Downloader(folder, Preferences.Load(folder), web, new OddDownloader.Tests.FakeRunner((_, _, _, _) => throw new InvalidOperationException()));
-            var links = Enumerable.Range(0, 8).Select(i => host.Fetcher.LookUpAsync($"https://videos.example/{i}", false, host.Queue.Options, stop)).ToList();
+            var links = Enumerable.Range(0, 8).Select(i => host.Fetcher.LookUpAsync($"https://videos.example/{i}", false, stop)).ToList();
             for (var i = 0; i < 400 && !host.Helpers.IsAsking; i++) await Task.Delay(5, stop);
             host.Helpers.Get();
             foreach (var link in links)
@@ -171,7 +171,7 @@ public partial class AppTests
         Assert.Null(settings.SignInBrowser);
         Assert.Equal("", settings.Folder);
         Assert.InRange(settings.UiScale, 0.8, 1.4);
-        Assert.NotEmpty(settings.ToOptions().SubtitleLanguages);
+        Assert.NotEmpty(Preferences.Languages(settings.SubtitleLanguages));
     }
 
     [Theory]

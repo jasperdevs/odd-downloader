@@ -3,7 +3,7 @@
 #
 #   scripts/packages/pack.sh linux-x64|linux-arm64|osx-arm64|osx-x64 [folder for the result]
 #
-# Linux packages can be made on every system, those for macOS only on a Mac. Needs the .NET SDK and
+# Packages for Linux are made on Linux, those for macOS on a Mac. Needs the .NET SDK, Rust for that system, and
 # "dotnet tool install -g vpk --version 0.0.1298". After OddSnap's scripts/desktop/pack.sh.
 #
 # Without a certificate a Mac asks people to allow OddDownloader in System Settings. To sign, set MAC_SIGN_APP to the
@@ -20,7 +20,22 @@ processor=${rid#*-}
 
 rm -rf "$work"
 mkdir -p "$out"
+case $rid in
+linux-x64) target=x86_64-unknown-linux-gnu ;;
+linux-arm64) target=aarch64-unknown-linux-gnu ;;
+osx-arm64) target=aarch64-apple-darwin ;;
+osx-x64) target=x86_64-apple-darwin ;;
+*)
+    echo "OddDownloader has no package for $rid here." >&2
+    exit 1
+    ;;
+esac
+# This also builds the engine and puts it beside the app.
 dotnet publish src/OddDownloader.Desktop -c Release -r "$rid" --self-contained -p:DebugType=none -o "$work/publish"
+# The command line, in a folder of its own: most Macs take odddownloader and OddDownloader for the same file.
+cargo build --release --locked --quiet --manifest-path core/Cargo.toml -p odddownloader --target "$target" --target-dir core/target
+mkdir -p "$work/publish/command"
+cp "core/target/$target/release/odddownloader" "$work/publish/command/"
 
 options=(--packId JasperDevs.OddDownloader --packTitle OddDownloader --packAuthors jasperdevs --mainExe OddDownloader
     --channel "$rid" --runtime "$rid" --releaseNotes docs-internal/CHANGELOG.md)
@@ -36,6 +51,8 @@ osx-*)
     cp -R "$work/publish/." "$app/Contents/MacOS/"
     # macOS gives its newest look only to programs that say they were made for it. This number is where it looks.
     vtool -set-build-version macos 12.0 26.0 -replace -output "$app/Contents/MacOS/OddDownloader" "$app/Contents/MacOS/OddDownloader"
+    # On its own, so that it is signed whether or not vpk looks into this folder.
+    codesign --force --options runtime --sign "${MAC_SIGN_APP:--}" ${MAC_SIGN_APP:+--timestamp} ${MAC_KEYCHAIN:+--keychain "$MAC_KEYCHAIN"} "$app/Contents/MacOS/command/odddownloader"
     cp src/OddDownloader.Desktop/Assets/odddownloader.icns "$app/Contents/Resources/"
     sed "s/@VERSION@/$version/" scripts/packages/Info.plist > "$app/Contents/Info.plist"
     # "-" signs without a certificate, so that the program runs under the same rules everywhere.
@@ -43,10 +60,6 @@ osx-*)
     [ -z "${MAC_NOTARY_PROFILE:-}" ] || options+=(--notaryProfile "$MAC_NOTARY_PROFILE")
     [ -z "${MAC_KEYCHAIN:-}" ] || options+=(--keychain "$MAC_KEYCHAIN")
     pack=(vpk pack "${options[@]}")
-    ;;
-*)
-    echo "OddDownloader has no package for $rid here." >&2
-    exit 1
     ;;
 esac
 

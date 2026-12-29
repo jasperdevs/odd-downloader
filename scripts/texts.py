@@ -6,8 +6,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ENGINE = ROOT / "src/OddDownloader.Engine"
-SOURCES = [*(ROOT / "src/OddDownloader/UI").glob("*.cs"), ROOT / "src/OddDownloader.Engine/YtDlp/FailureWords.cs", *(ROOT / "src/OddDownloader.Desktop").glob("*.cs")]
+ENGINE = ROOT / "core"
+SOURCES = [*(ROOT / "src/OddDownloader/UI").glob("*.cs"), *(ROOT / "src/OddDownloader.Desktop").glob("*.cs")]
 LIST = ROOT / "src/OddDownloader/Localization/en.json"
 # Names, keys and what is written for the log or the program itself.
 NOT_TEXT = re.compile(r"^(OddDownloader|OddDownloader\.png|FFmpeg|Deno|MP3|M4A|INFO|WARN|ERROR|GNOME|P0|UTF-?8|Opus|Tab|Left|Segoe .*|[A-Z][A-Za-z]*(Brush|Key|Family|Radius|Tab|Button)|Setting[A-Z]\w*|Section[A-Z]\w*|Sub[A-Z]\w*|Ui[A-Z]\w*|XDG_\w+|Assets/.*|Theme\w+)$")
@@ -30,9 +30,11 @@ def texts():
                 elif raw in SMALL.findall(line) and re.search(r"[a-z]", text):
                     found.add(text)
     # What the engine hands to the window to say.
-    for source, about in ((ENGINE / "Queue/Fetcher.cs", "note"), (ENGINE / "Files/NamePattern.cs", "return")):
+    words = (ENGINE / "base/src/failure_words.rs").read_text(encoding="utf-8").split("pub fn say(", 1)[1]
+    found.update(text for text in LITERAL.findall(words) if text)
+    for source in (ENGINE / "queue/src/fetcher/download.rs", ENGINE / "base/src/name_pattern.rs"):
         for line in source.read_text(encoding="utf-8").splitlines():
-            if about in line:
+            if ("note" in line or "Some(" in line or ".then(" in line) and "format!" not in line:
                 found.update(text for text in LITERAL.findall(line) if re.match(r"[A-Z].*\.$", text) and " " in text)
     for name, text in re.findall(r'(Content|Text|ToolTip|AutomationProperties\.Name)="([^"{]*[a-z][^"]*)"', (ROOT / "src/OddDownloader/UI/MainWindow.xaml").read_text(encoding="utf-8")):
         found.add(text)
