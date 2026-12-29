@@ -8,6 +8,8 @@ set -euo pipefail
 [ -n "${GITHUB_ACTIONS:-}" ] || { echo "This writes over the settings of OddDownloader. Only for the Actions." >&2; exit 1; }
 releases=$(realpath "$1")
 new=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$(dirname "$0")/../../Directory.Build.props" | head -1)
+public=$(curl -fsSI https://github.com/jasperdevs/odd-downloader/releases/latest | tr -d '\r' | sed -n 's:^[Ll]ocation\: .*/v::p')
+[ "$public" != "$new" ] || { echo "Version $new is out already. There is nothing to update."; exit 0; }
 from=https://github.com/jasperdevs/odd-downloader/releases/latest/download
 command=$HOME/.local/bin/odddownloader
 folder=$(mktemp -d)
@@ -29,6 +31,10 @@ else
 fi
 [ ! -e "$data" ] || mv "$data" "$folder/tried-data"
 [ ! -e "$command" ] || mv "$command" "$folder/tried-command"
+# Updates that were fetched lie there, and the next start of any version puts in the newest of them.
+for fetched in "$HOME/Library/Caches/velopack" "${TMPDIR:-/tmp}/velopack" /tmp/velopack /var/tmp/velopack; do
+    [ ! -e "$fetched" ] || mv "$fetched" "$(mktemp -d)/"
+done
 mkdir -p "$data"
 echo '{"isSetUp":true,"checkForUpdates":false}' > "$data/settings.json"
 # The first window puts the command where terminals find it. That script stays through the update.
@@ -37,7 +43,7 @@ sleep 10; pkill -x OddDownloader || true; sleep 2
 [ -x "$command" ] || { echo "The old version did not add the command." >&2; cat "$folder/app.log" >&2; exit 1; }
 old=$("$command" --version)
 echo "Before: $old"
-case $old in *"$new"*) echo "Version $new is out already. There is nothing to update."; exit 0 ;; esac
+case $old in *"$public"*) ;; *) echo "This is not $public, the version that people have." >&2; exit 1 ;; esac
 
 "$command" settings at-once 5
 "$command" settings quality 720
