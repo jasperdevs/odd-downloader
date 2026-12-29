@@ -710,6 +710,7 @@ dependencies = [
  "odd-queue",
  "odd-settings",
  "odd-tools",
+ "serde",
  "serde_json",
 ]
 

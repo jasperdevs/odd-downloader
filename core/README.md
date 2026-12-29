@@ -33,6 +33,9 @@ The same in Rust, so that both stay alike until the switch:
 - `Times.Read("-Infinity")` is a time.
 - `C:*.txt` looks in the current folder, and then for `C:\name` (`Run.Files`).
 - `"sounds": "Chime,Pop"` is read as `Off` (`Preferences`).
+- The command line changes the list without the window's lock (`TheList.AskAsync`), other than ARCHITECTURE.md says. A window that starts at that moment can write over the change.
+- Converting to "Original" sound gives a file without an extension.
+- An earlier start time does not shorten a wait that is already set: up to a minute late.
 - "Copy as command" does not quote a word that ends in a line break.
 - `--files-from -` keeps a byte order mark in front of the first name.
 
@@ -41,3 +44,5 @@ Better in Rust:
 - A title with half an emoji no longer loses the finished file (`OutputReader.TryFile`).
 - Ctrl+C ends an open question, `ü` can be typed into `-`, and `-o NUL` says a sentence.
 - Settings no longer start again when another program has `settings.json` for a moment (`Preferences.Load`). It waits up to a second.
+- New videos of a followed list are noted as seen only after they are in the queue (`Following.look_and`). Before, a stop in between lost them.
+- `queue.json`, `links.json`, and `following.json` are not written over when another program has them for a moment.
