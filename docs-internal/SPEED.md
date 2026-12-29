@@ -60,19 +60,34 @@ Two things save the time. One yt-dlp is started ahead, because starting it takes
 
 On the command line there is less to gain, because it starts for one link and ends. A download there took 1340 ms.
 
-To repeat it, start `python scripts/try/server.py`. Then set `ODDDOWNLOADER_SPEED` to the data folder of an OddDownloader, a bar, and a link, and run the test `BesideYtDlpByItself` of `src/OddDownloader.Tests`.
+To repeat it, start `python scripts/try/server.py`. Then set `ODDDOWNLOADER_SPEED` to the data folder of an OddDownloader, a bar, and a link, and run `cargo test -p odd-queue beside_yt_dlp_by_itself` in `core`.
 
 The main job of the other apps wasn't measured. They have no way to start it without a person at the screen.
 
 ## Rust instead of C#
 
-Since December 29, 2026, the engine is Rust. The whole app was measured before and after, as it is packaged, with 2,000 downloads in the list. The middle of 9 starts that took turns, on a busy PC with an Intel Core Ultra 7 265K, until `--check-start` says that the window is there:
+Since December 29, 2026, the engine and the command line are Rust. Measured that day on a busy PC with an Intel Core Ultra 7 265K, with versions that took turns:
 
 | | C# | Rust |
 |---|---|---|
-| Start | 3.44 s | 3.44 s |
+| Start with 2,000 downloads in the list, until everything is there (middle of 9) | 3.44 s | 3.44 s |
+| Read the settings and that list, the first time | 119 to 259 ms | 49 to 100 ms |
+| Paste a link until the choices are there (middle of 7) | 666 ms | 584 ms |
+| Download the same video of 4.4 MB | 353 ms | 335 ms |
+| `odddownloader help`, from start to end (middle of 21) | 45 ms | 42 ms |
+| Memory of the command line at most | 16 to 20 MB | 11 to 13 MB |
+| Size of the command line | 10.7 MB | 4.1 MB |
 
-So the window opens as quickly as before. What follows was measured earlier, on December 24, when only one part was tried.
+The differences in the middle are smaller than those between two runs. The language was not what people waited for. This was: the page made all of its rows, up to 180, before the window was shown. Now it makes those that can be seen, and the rest in small batches.
+
+| 2,000 downloads in the list, middle of 5 | All rows first | What can be seen first |
+|---|---|---|
+| The window can be seen | 1.92 s | 0.80 s |
+| All of its rows are there | 1.98 s | 1.76 s |
+
+With an empty list the window can be seen after 0.8 s too. That is spread evenly over .NET, the styles, the page, and the first drawing.
+
+What follows was measured on December 24, when only one part was tried.
 
 The idea was to move the engine's own heavy work to Rust, wherever that makes it faster or smaller. The heaviest part is reading what yt-dlp says about a link. It was written in Rust, gave the same results on 4,000 odd answers and all recorded ones, and was measured as the apps are built.
 

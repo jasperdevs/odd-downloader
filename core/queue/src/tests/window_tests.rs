@@ -103,3 +103,21 @@ fn a_window_that_does_not_answer_is_said() {
     });
     assert!(start.elapsed() < Duration::from_secs(5));
 }
+
+/// Something that cleans up can take the socket away. The app must end all the same.
+#[cfg(unix)]
+#[test]
+fn a_window_ends_without_its_socket_too() {
+    let folder = odd_tools::made_up::TemporaryFolder::new();
+    let line = WindowLine::new(folder.path());
+    let _open = line.open().unwrap().unwrap();
+    let stop = Stop::new();
+    std::thread::scope(|scope| {
+        let listens = scope.spawn(|| line.listen(&|_| QueueAnswer::default(), &|_| (), &stop));
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let base = std::env::var_os("TMPDIR").unwrap_or_else(|| "/tmp".into());
+        _ = std::fs::remove_file(std::path::Path::new(&base).join(format!("CoreFxPipe_{}", line.name())));
+        stop.stop();
+        listens.join().unwrap();
+    });
+}

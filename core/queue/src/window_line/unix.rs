@@ -111,11 +111,20 @@ impl Door {
             }
         };
         let socket = self.socket.insert(socket);
-        let path = self.path.clone();
-        // Nothing else wakes up who waits here.
-        let _on_stop = stop.on_stop(move || _ = UnixStream::connect(path));
-        let (pipe, _) = socket.accept()?;
+        // Nothing else wakes up who waits here. Not through the path: something can have taken that away.
+        let (ours, theirs) = UnixStream::pair()?;
+        let _on_stop = stop.on_stop(move || drop(theirs));
+        let mut both =
+            [socket.as_raw_fd(), ours.as_raw_fd()].map(|fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 });
+        // SAFETY: both places live through the call, and so do the two that are waited for.
+        while unsafe { libc::poll(both.as_mut_ptr(), 2, -1) } < 0 {
+            let e = io::Error::last_os_error();
+            if e.kind() != io::ErrorKind::Interrupted {
+                return Err(e.into());
+            }
+        }
         stop.check()?;
+        let (pipe, _) = socket.accept()?;
         Ok(Pipe(checked(pipe)?))
     }
 }

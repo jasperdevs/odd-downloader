@@ -36,7 +36,8 @@ public partial class MainWindow
     private DockPanel? _activeHead, _failedHead, _endedHead;
     private Button? _pauseAll, _startAll, _downloadAll, _clear;
     private int _syncAsked;
-    private int _rowsShown = RowsAtOnce;
+    /// <summary>For each of the lists, so that more of one does not push it down with more of those above.</summary>
+    private readonly Dictionary<StackPanel, int> _rowsShown = [];
     private int _typedBefore;
 
     /// <summary>For tests, which leave the clipboard of the person alone.</summary>
@@ -542,14 +543,15 @@ public partial class MainWindow
     /// <summary>From any thread. Many changes at once are shown once.</summary>
     private void AskSync()
     {
-        if (Interlocked.Exchange(ref _syncAsked, 1) == 0)
-            Dispatcher.BeginInvoke(() =>
-            {
-                Interlocked.Exchange(ref _syncAsked, 0);
-                if (!_isClosed)
-                    Sync();
-            });
+        if (Interlocked.Exchange(ref _syncAsked, 1) == 0) AskSync(DispatcherPriority.Normal);
     }
+
+    private void AskSync(DispatcherPriority when) => Dispatcher.BeginInvoke(when, () =>
+    {
+        if (when == DispatcherPriority.Normal) Interlocked.Exchange(ref _syncAsked, 0);
+        if (!_isClosed)
+            Sync();
+    });
 
     private void Sync()
     {
@@ -567,9 +569,12 @@ public partial class MainWindow
         foreach (var gone in _rows.Keys.Where(id => !known.Contains(id)).ToList())
             _rows.Remove(gone);
         (_found, _bad) = ([.. over.Select(j => j.Id)], [.. failed.Select(j => j.Id)]);
-        Arrange(_active, going);
-        Arrange(_failed, failed);
-        Arrange(_ended, over);
+        // Making a row takes far longer than showing it. What can be seen comes first, and the rest once nobody waits.
+        var mayMake = _rows.Count == 0 ? Math.Max(12, (int)(ActualHeight / 60)) : 8;
+        Arrange(_active, going, ref mayMake);
+        Arrange(_failed, failed, ref mayMake);
+        Arrange(_ended, over, ref mayMake);
+        if (mayMake < 0) AskSync(DispatcherPriority.Background);
         var asking = _host.Helpers.HoldUpLinks;
         foreach (var card in _cards.Children.OfType<LinkCard>()) card.WaitForHelpers(asking);
 
@@ -593,25 +598,35 @@ public partial class MainWindow
     }
 
     /// <summary>Puts the rows into this order, and leaves those alone that are already in their place.</summary>
-    private void Arrange(StackPanel panel, List<Job> jobs)
+    /// <param name="mayMake">How many rows may still be made. Below 0 when some are missing.</param>
+    private void Arrange(StackPanel panel, List<Job> jobs, ref int mayMake)
     {
-        int count = Math.Min(jobs.Count, _rowsShown);
-        for (int i = 0; i < count; i++)
+        int place = 0, most = _rowsShown.GetValueOrDefault(panel, RowsAtOnce);
+        foreach (var job in jobs.Take(most))
         {
-            if (!_rows.TryGetValue(jobs[i].Id, out var row))
-                _rows[jobs[i].Id] = row = new JobRow(_host, jobs[i], () => Open("Sites"), link => ShowCard(link, wholeList: true), link => ShowCard(link, wholeList: false));
+            if (_rows.TryGetValue(job.Id, out var row))
+                row.Show(job);
+            else if (mayMake <= 0)
+            {
+                mayMake = -1;
+                continue;
+            }
             else
-                row.Show(jobs[i]);
-            if (i < panel.Children.Count && ReferenceEquals(panel.Children[i], row))
+            {
+                mayMake--;
+                _rows[job.Id] = row = new JobRow(_host, job, () => Open("Sites"), link => ShowCard(link, wholeList: true), link => ShowCard(link, wholeList: false));
+            }
+            int at = place++;
+            if (at < panel.Children.Count && ReferenceEquals(panel.Children[at], row))
                 continue;
             (row.Parent as StackPanel)?.Children.Remove(row);
-            panel.Children.Insert(Math.Min(i, panel.Children.Count), row);
+            panel.Children.Insert(Math.Min(at, panel.Children.Count), row);
         }
 
-        while (panel.Children.Count > count)
+        while (panel.Children.Count > place)
             panel.Children.RemoveAt(panel.Children.Count - 1);
-        if (jobs.Count > count)
-            panel.Children.Add(Do(T("Show {0} more", Math.Min(jobs.Count - count, RowsAtOnce)), () => { _rowsShown += RowsAtOnce; Sync(); }));
+        if (jobs.Count > most)
+            panel.Children.Add(Do(T("Show {0} more", Math.Min(jobs.Count - most, RowsAtOnce)), () => { _rowsShown[panel] = most + RowsAtOnce; Sync(); }));
     }
 
     internal void Tick()

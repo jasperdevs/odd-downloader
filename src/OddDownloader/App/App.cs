@@ -164,21 +164,32 @@ public partial class App : Application
         if (_arguments.Contains(CheckStart))
         {
             ShowWindow();
-            _window!.ContentRendered += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => _ = SayStartedAsync());
+            _window!.ContentRendered += (_, _) =>
+            {
+                var seen = SinceStart();
+                Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => _ = SayStartedAsync(seen));
+            };
             return;
         }
 
         Begin();
     }
 
-    private async Task SayStartedAsync()
+    private static double SinceStart()
     {
         using var me = Process.GetCurrentProcess();
-        double seconds = (DateTime.Now - me.StartTime).TotalSeconds;
+        return (DateTime.Now - me.StartTime).TotalSeconds;
+    }
+
+    /// <param name="seen">When the window could be seen. All of its list is there a little later.</param>
+    private async Task SayStartedAsync(double seen)
+    {
+        double seconds = SinceStart();
+        using var me = Process.GetCurrentProcess();
         await Task.Delay(3000);
         GC.Collect();
         me.Refresh();
-        Console.WriteLine($"OddDownloader {Updates.Version} started in {seconds:0.00} s, {me.WorkingSet64 / 1e6:0} MB in use, {me.PrivateMemorySize64 / 1e6:0} MB its own");
+        Console.WriteLine($"OddDownloader {Updates.Version} can be seen after {seen:0.00} s, started in {seconds:0.00} s, {me.WorkingSet64 / 1e6:0} MB in use, {me.PrivateMemorySize64 / 1e6:0} MB its own");
         Quit();
     }
 

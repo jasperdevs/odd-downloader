@@ -4,7 +4,8 @@
 #   scripts/packages/pack.sh linux-x64|linux-arm64|osx-arm64|osx-x64 [folder for the result]
 #
 # Packages for Linux are made on Linux, those for macOS on a Mac. Needs the .NET SDK, Rust for that system, and
-# "dotnet tool install -g vpk --version 0.0.1298". After OddSnap's scripts/desktop/pack.sh.
+# "dotnet tool install -g vpk --version 0.0.1298", and on Linux "pip install cargo-zigbuild ziglang".
+# After OddSnap's scripts/desktop/pack.sh.
 #
 # Without a certificate a Mac asks people to allow OddDownloader in System Settings. To sign, set MAC_SIGN_APP to the
 # name of the "Developer ID Application" certificate, MAC_NOTARY_PROFILE to a notarytool profile, and MAC_KEYCHAIN when
@@ -30,10 +31,18 @@ osx-x64) target=x86_64-apple-darwin ;;
     exit 1
     ;;
 esac
-# This also builds the engine and puts it beside the app.
-dotnet publish src/OddDownloader.Desktop -c Release -r "$rid" --self-contained -p:DebugType=none -o "$work/publish"
+# What is in Rust. On Linux it is linked for a glibc of 2018, the oldest that .NET takes too. Otherwise it would only
+# start where the system is as new as the one that builds.
+build=(cargo build)
+[[ $rid != linux-* ]] || build=(cargo zigbuild)
+glibc=
+[[ $rid != linux-* ]] || glibc=.2.27
+"${build[@]}" --release --locked --quiet --manifest-path core/Cargo.toml -p odd-engine -p odddownloader --target "$target$glibc" --target-dir core/target
+engines=$PWD/artifacts/engines
+mkdir -p "$engines/$rid"
+cp "core/target/$target/release/libodd_engine".* "$engines/$rid/"
+dotnet publish src/OddDownloader.Desktop -c Release -r "$rid" --self-contained -p:DebugType=none -p:OddEngineFolder="$engines" -o "$work/publish"
 # The command line, in a folder of its own: most Macs take odddownloader and OddDownloader for the same file.
-cargo build --release --locked --quiet --manifest-path core/Cargo.toml -p odddownloader --target "$target" --target-dir core/target
 mkdir -p "$work/publish/command"
 cp "core/target/$target/release/odddownloader" "$work/publish/command/"
 
