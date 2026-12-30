@@ -11,8 +11,12 @@ use std::time::{Duration, Instant};
 /// Does this while a window listens.
 fn beside(line: &WindowLine, answer: &(dyn Fn(QueueRequest) -> QueueAnswer + Sync), work: impl FnOnce()) -> usize {
     let (stop, troubles) = (Stop::new(), AtomicUsize::new(0));
+    let trouble = |what: &str| {
+        eprintln!("Trouble: {what}");
+        troubles.fetch_add(1, SeqCst);
+    };
     thread::scope(|threads| {
-        threads.spawn(|| line.listen(answer, &|_| _ = troubles.fetch_add(1, SeqCst), &stop));
+        threads.spawn(|| line.listen(answer, &trouble, &stop));
         // Also when the work breaks off.
         struct Ends<'a>(&'a Stop);
         impl Drop for Ends<'_> {

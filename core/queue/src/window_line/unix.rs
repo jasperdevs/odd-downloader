@@ -211,8 +211,13 @@ impl Pipe {
         if left.is_zero() {
             return Err(io::Error::from(io::ErrorKind::TimedOut).into());
         }
-        self.0.set_read_timeout(Some(left))?;
-        self.0.set_write_timeout(Some(left))?;
+        for set in [self.0.set_read_timeout(Some(left)), self.0.set_write_timeout(Some(left))] {
+            match set {
+                // What macOS says when the other side has closed already. Then nothing waits any more.
+                Err(e) if e.kind() == io::ErrorKind::InvalidInput => {}
+                set => set?,
+            }
+        }
         let of_stop = self.0.try_clone()?;
         let _on_stop = stop.on_stop(move || _ = of_stop.shutdown(Shutdown::Both));
         let done = run(&mut self.0);
